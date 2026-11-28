@@ -10,7 +10,11 @@ export const PORTS = {
   browser: E2E_PORT + 2,
   /** Served under /studio (docs/design/subpath.md), reached with the prefix kept. */
   subpath: E2E_PORT + 3,
-  /** A reverse proxy that serves the subpath studio under /rideo and strips the prefix, like nginx. */
+  /**
+   * A reverse proxy that serves the subpath studio under /rideo and strips the prefix, like nginx; it rewrites `Host` to
+   * the studio's address and adds the browser's to `X-Forwarded-Host`, as Apache httpd does without `ProxyPreserveHost`
+   * (docs/design/subpath.md#the-browsers-host-and-port).
+   */
   proxy: E2E_PORT + 4,
   /** Studios whose settings a spec changes (docs/design/settings.md): one per viewport, as they run at once. */
   settings: E2E_PORT + 5,
@@ -28,6 +32,12 @@ export const PORTS = {
   outageMobile: E2E_PORT + 12,
   /** The studio whose desk is the fake desk in units mode, `desk.html?units=1` (docs/design/director-desk.md#tests). */
   units: E2E_PORT + 13,
+  /**
+   * A reverse proxy that serves the subpath studio under /mcp, a path whose first segment is one of the studio's own,
+   * and strips the prefix (docs/design/subpath.md#the-base-path); it passes the browser's `Host` on as it came, as the
+   * shipped proxy files do.
+   */
+  ownPathProxy: E2E_PORT + 14,
 } as const;
 
 export const at = (port: number, path = '') => `http://127.0.0.1:${port}${path}`;

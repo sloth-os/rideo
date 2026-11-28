@@ -82,6 +82,41 @@ describe('embedding origins (docs/design/embedding.md#talking-to-a-server-on-ano
     expect(sameSiteOrAllowed(req('https://studio.example', '127.0.0.1:8787', 'studio.example'), [])).toBe(
       true,
     );
+    // the studio on 8443 (docs/design/subpath.md#the-browsers-host-and-port)
+    const page = 'https://studio.example:8443';
+    // the browser's Host as it came, port included, as the shipped nginx, Apache httpd and Caddy files pass it: the
+    // studio's own page is accepted, the pages of the same host on the default ports are not
+    expect(sameSiteOrAllowed(req(page, 'studio.example:8443'), [])).toBe(true);
+    expect(sameSiteOrAllowed(req('https://studio.example', 'studio.example:8443'), [])).toBe(false);
+    expect(sameSiteOrAllowed(req('http://studio.example', 'studio.example:8443'), [])).toBe(false);
+    // a proxy that rewrites Host to its upstream's address and adds the browser's host and port to X-Forwarded-Host
+    // (Apache httpd without ProxyPreserveHost, in front of the studio or of the nginx location), after any value the
+    // client sent: the studio's own page is accepted, a page of the same host on a default port is not
+    expect(sameSiteOrAllowed(req(page, '127.0.0.1:8080', 'studio.example:8443'), [])).toBe(true);
+    expect(sameSiteOrAllowed(req(page, '127.0.0.1:8080', 'evil.example, studio.example:8443'), [])).toBe(
+      true,
+    );
+    expect(
+      sameSiteOrAllowed(req('https://studio.example', '127.0.0.1:8080', 'studio.example:8443'), []),
+    ).toBe(false);
+    // a proxy that sends Host without the port and the browser's host and port in X-Forwarded-Host (nginx with
+    // `Host $host` and `X-Forwarded-Host $http_host`): the studio's own page is accepted; the port-less Host alone
+    // refuses it, and another host behind the same X-Forwarded-Host is refused
+    expect(sameSiteOrAllowed(req(page, 'studio.example', 'studio.example:8443'), [])).toBe(true);
+    expect(sameSiteOrAllowed(req(page, 'studio.example'), [])).toBe(false);
+    expect(
+      sameSiteOrAllowed(req('https://b.example:8443', 'studio.example', 'studio.example:8443'), []),
+    ).toBe(false);
+    // a match with either header is enough: the browser's Host as it came, beside an X-Forwarded-Host that names
+    // another host (a client's, or a proxy's in front, which nginx passes on)
+    expect(sameSiteOrAllowed(req(page, 'studio.example:8443', 'other.example'), [])).toBe(true);
+    // every value of the list is read: two proxies that rewrite Host in a row, the first adding the browser's host and
+    // port, the second the address the first one reached it at
+    expect(sameSiteOrAllowed(req(page, '127.0.0.1:8080', 'studio.example:8443, 10.0.0.2:8080'), [])).toBe(
+      true,
+    );
+    // letter case is ignored: a Host as a client may send it, which nginx passes on as it came
+    expect(sameSiteOrAllowed(req(page, 'STUDIO.Example:8443'), [])).toBe(true);
     expect(sameSiteOrAllowed(req('https://b.example', 'a.example'), [])).toBe(false);
     expect(sameSiteOrAllowed(req('https://b.example', 'a.example'), ['https://b.example'])).toBe(true);
     expect(sameSiteOrAllowed(req('https://b.example', 'a.example'), ['*'])).toBe(true);

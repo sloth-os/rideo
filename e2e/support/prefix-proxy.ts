@@ -1,14 +1,41 @@
-import { createServer, request, type Server } from 'node:http';
+import {
+  createServer,
+  type IncomingHttpHeaders,
+  type IncomingMessage,
+  request,
+  type Server,
+} from 'node:http';
 import { connect } from 'node:net';
 
 /**
  * A reverse proxy like `location /rideo/ { proxy_pass http://upstream/; }` in nginx (docs/design/subpath.md#proxy-configurations):
  * it serves the upstream under a prefix, strips the prefix, says it with X-Forwarded-Prefix, redirects the bare prefix
- * to its slash, and forwards WebSocket upgrades.
+ * to its slash, and forwards WebSocket upgrades. It passes the browser's `Host` on as it came, and a client's
+ * `X-Forwarded-Host` too, as deploy/nginx/rideo.conf does (docs/design/subpath.md#the-browsers-host-and-port).
+ *
+ * `rewriteHost`: send the upstream's address as `Host` and add the browser's `Host` to `X-Forwarded-Host`, after any
+ * value the client sent, as Apache httpd does without `ProxyPreserveHost`, whether it is in front of the studio or of
+ * the nginx location.
  */
-export function startPrefixProxy(opts: { port: number; prefix: string; upstream: number }): Promise<Server> {
+export function startPrefixProxy(opts: {
+  port: number;
+  prefix: string;
+  upstream: number;
+  rewriteHost?: boolean;
+}): Promise<Server> {
   const { prefix, upstream } = opts;
   const strip = (url: string) => url.slice(prefix.length) || '/';
+  /** The headers the upstream gets: the client's, with the proxy's own. */
+  const forwarded = (req: IncomingMessage): IncomingHttpHeaders => {
+    const headers: IncomingHttpHeaders = { ...req.headers, 'x-forwarded-prefix': prefix };
+    if (opts.rewriteHost) {
+      headers.host = `127.0.0.1:${upstream}`;
+      const browser = req.headers.host;
+      const client = req.headers['x-forwarded-host'];
+      if (browser) headers['x-forwarded-host'] = [client ?? []].flat().concat(browser).join(', ');
+    }
+    return headers;
+  };
   const server = createServer((req, res) => {
     const url = req.url ?? '/';
     if (url === prefix) {
@@ -25,7 +52,7 @@ export function startPrefixProxy(opts: { port: number; prefix: string; upstream:
         port: upstream,
         method: req.method,
         path: strip(url),
-        headers: { ...req.headers, 'x-forwarded-prefix': prefix, 'x-forwarded-proto': 'http' },
+        headers: { ...forwarded(req), 'x-forwarded-proto': 'http' },
       },
       (r) => {
         res.writeHead(r.statusCode ?? 502, r.headers);
@@ -42,7 +69,7 @@ export function startPrefixProxy(opts: { port: number; prefix: string; upstream:
     const url = req.url ?? '/';
     if (!url.startsWith(`${prefix}/`)) return socket.destroy();
     const target = connect(upstream, '127.0.0.1', () => {
-      const headers = { ...req.headers, 'x-forwarded-prefix': prefix };
+      const headers = forwarded(req);
       const lines = [`${req.method} ${strip(url)} HTTP/1.1`];
       for (const [k, v] of Object.entries(headers))
         for (const value of Array.isArray(v) ? v : [v]) if (value !== undefined) lines.push(`${k}: ${value}`);

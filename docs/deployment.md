@@ -9,10 +9,13 @@ the process needs before it can serve a page, and it can pin any setting (the UI
 ## Docker Compose
 
 ```bash
-cp .env.example .env                                 # optional: only what must be fixed before start
+cp .env.example .env                                 # needed (may stay as it is): only what must be fixed before start
 cp deploy/mm-gateway.example.yaml mm-gateway.yaml    # gateway backends, proxies and keys
 docker compose up -d        # rideo on :8787 (UI, API, /mcp, /dav) + mm-gateway + the 3D-Editor's desk
 ```
+
+`docker-compose.yml` reads `.env` for its services, so the file must exist (copied from `.env.example`, it changes
+nothing); the one-command start without any file is the demo, `docker compose -f docker-compose.demo.yml up`.
 
 Then open the studio at http://localhost:8787, go to Settings (the gear in the header) and choose where projects are
 stored and which models to use. `docker-compose.yml` sets `MM_GATEWAY_URL` to the compose service, so the gateway
@@ -59,20 +62,70 @@ on its own.
   `desk.example.com` proxied to `127.0.0.1:8788`) and set both in `.env`: `RIDEO_DESK_URL=https://desk.example.com/desk.html`
   and `DESK_EMBED_ORIGINS=https://studio.example.com`. `DESK_EMBED_ORIGINS` is comma-separated: list every origin the
   studio is opened on, and the pages that embed the studio ([embedding](design/embedding.md)).
-- **Versions.** The image is `ghcr.io/sloth-os/3d-editor:latest`; `DESK_IMAGE` in `.env` pins another one (a
-  `:sha-<commit>` tag of the 3D-Editor's CI, or an image you built). The studio and the desk share only the versioned
-  [protocol](design/director-desk.md#the-protocol).
-- **Without the desk**, set `RIDEO_DESK_URL=` (empty) in `.env` and start `docker compose up -d rideo mm-gateway`.
+- **The desk page wins over Settings.** The compose files set `RIDEO_DESK_URL`, which takes the place of a desk page
+  saved in Settings and locks that field ([settings](design/settings.md)). An empty `RIDEO_DESK_URL=` in `.env` hands
+  the setting back to Settings: the studio then has the desk page saved there, or no desk when none is.
+- **Other machines.** `127.0.0.1:8788` is the browser's own machine, so the default serves a browser on the Docker
+  host. A browser elsewhere (the studio opened by the host's LAN address, or through an SSH tunnel of port 8787 only)
+  needs a desk page it can reach: publish the 3D-Editor for it and set `RIDEO_DESK_URL` and `DESK_EMBED_ORIGINS` as
+  on a server.
+- **The 3D-Editor's other services stay closed.** The desk page calls no server, so the compose files turn the
+  3D-Editor's MCP endpoint off (`DESK_MCP_ENABLED=true` turns it on) and pass `DESK_AUTH_TOKEN` as its `AUTH_TOKEN`:
+  set one on a server, and its API, live sync and WebDAV answer only with that token, while the desk page and its
+  files stay public. The `3d-editor` service runs on a network of its own (`desk`): it reaches neither the studio nor
+  mm-gateway, which it never needs.
+- **Versions.** The image is `ghcr.io/sloth-os/3d-editor:latest`; `DESK_IMAGE` in `.env` pins another one (a tag of
+  the 3D-Editor's CI such as `:sha-cd51694`, the first seven characters of a commit on its `main`, or an image you
+  built). Compose keeps an image it already has: `docker compose pull 3d-editor && docker compose up -d 3d-editor`
+  takes the latest. The studio and the desk share only the versioned [protocol](design/director-desk.md#the-protocol).
+- **The demo reads `.env` too.** Compose fills the `${…}` values of `docker-compose.demo.yml` from `.env` as well, so
+  values set there for a server (`DESK_EMBED_ORIGINS=https://studio.example.com`) apply to the demo; start the demo
+  from a checkout without them.
+- **Without the desk**, set `RIDEO_DESK_URL=` (empty) in `.env` with no desk page in Settings, and start only the
+  studio and its gateway: `docker compose up -d rideo mm-gateway` (`docker compose -f docker-compose.demo.yml up
+  rideo mock-gateway` for the demo). `docker compose stop 3d-editor` stops a 3D-Editor an earlier `up` started.
 - **The 3D Editor itself** is at http://127.0.0.1:8788/ as well. It keeps its own projects on the `3d-editor-data`
   volume; the desk needs none of them (rideo keeps each clip's [desk state](design/director-desk.md#the-desk-state)).
 
 ## Behind a reverse proxy, under a subpath
 
 Rideo can be served under a path of another site (`https://example.com/rideo/`) behind Caddy, nginx or Apache
-httpd, with the prefix stripped by the proxy or kept. Set `RIDEO_PUBLIC_URL=https://example.com/rideo` (or
-`RIDEO_BASE_PATH=/rideo`), or let the proxy send `X-Forwarded-Prefix`. Ready-made configurations are in
-`deploy/caddy/Caddyfile`, `deploy/nginx/rideo.conf` and `deploy/httpd/rideo.conf`; see
-[serving under a subpath](design/subpath.md).
+httpd, with the prefix stripped by the proxy or kept:
+
+- **A proxy that strips the prefix must send `X-Forwarded-Prefix`**, replacing what the client sent, and deliver it
+  whatever the client sends, including the headers a client names in `Connection` (a request that arrives without it
+  has the configured base path removed again). Tested with the shipped configurations: nginx 1.24 and Caddy v2.11.9 do;
+  Apache httpd 2.4.58 drops the headers a client names in `Connection` and does only with the configuration's
+  `RequestHeader unset Connection "expr=…"` line ([a stripping proxy delivers its
+  header](design/subpath.md#a-stripping-proxy-delivers-its-header)).
+- **A proxy that keeps the prefix must not send `X-Forwarded-Prefix`, must drop a client's, and needs
+  `RIDEO_BASE_PATH=/rideo`** (or a `RIDEO_PUBLIC_URL` with the path). It drops the header with
+  `proxy_set_header X-Forwarded-Prefix "";` (nginx, in the `location` beside its other `proxy_set_header` lines),
+  `header_up -X-Forwarded-Prefix` (Caddy) or `RequestHeader unset X-Forwarded-Prefix` (Apache httpd).
+- **Either style, and a proxy at the root too, must pass the browser's host and port** in `Host` or in
+  `X-Forwarded-Host`: the studio opens the live channel only to pages whose origin is one of `RIDEO_CORS_ORIGINS` or
+  has a host and port that one of these two headers names (a default port left out, the scheme not compared), and
+  closes it for others with `4003`, leaving the page offline. The shipped configurations pass the browser's `Host` as
+  it came. nginx's `proxy_set_header Host $host;` drops the port: on a port other than 80 and 443 the studio's own page
+  is then refused, and the pages of the same host on 80 and 443 are let in. `deploy/nginx/rideo.conf` sends
+  `$http_host` through a `map` that sends the `server_name` for a request without a `Host`. A proxy in front of nginx
+  must keep the browser's `Host` or send it in `X-Forwarded-Host`. One that sends its upstream's address as `Host`
+  (Apache httpd with its default `ProxyPreserveHost Off`), in front of nginx or of the studio, has the studio take that
+  address for its own as well, so the pages of that origin are let in too (`http://127.0.0.1:8080` when it reaches
+  nginx there); one that keeps the browser's `Host` lets in no such page ([the browser's host and
+  port](design/subpath.md#the-browsers-host-and-port)).
+
+**Upgrading:** earlier versions also removed the base path from requests that carried `X-Forwarded-Prefix`, so a
+keeping proxy that sent the header worked. Now such a request is routed as it came and reaches no route (the API
+answers with the app's page); the studio logs a warning, at most once every 10 minutes, when a request with the header
+has a path under its configured base path or under the header's own (unless that one starts with one of the studio's
+own paths) ([upgrading](design/subpath.md#upgrading-from-an-earlier-version)).
+
+Set `RIDEO_PUBLIC_URL=https://example.com/rideo` with either style, so links that leave the browser carry the subpath.
+The first segment of `RIDEO_BASE_PATH` is none of the studio's own paths (`/api`, `/mcp`, `/metrics`, `/dav`,
+`/assets`, …); only a stripping proxy serves the studio under such a path (`/mcp/`), with its `X-Forwarded-Prefix`.
+Ready-made configurations (all of them stripping) are in `deploy/caddy/Caddyfile`, `deploy/nginx/rideo.conf` and
+`deploy/httpd/rideo.conf`; see [serving under a subpath](design/subpath.md).
 
 **Serve it over HTTPS with HTTP/2** when people edit long cuts. Over HTTP/1.1 a browser opens at most six connections
 to a host, and the editor's media reads can take five of them, so the API, the heartbeats of a running export and an
@@ -92,8 +145,8 @@ that is set in the environment wins and shows locked there; one that is not can 
 | Variable | Default | Meaning |
 |---|---|---|
 | `RIDEO_HOST` / `RIDEO_PORT` | `0.0.0.0` / `8787` | listen address (*environment only*) |
-| `RIDEO_PUBLIC_URL` | `http://localhost:8787` + the base path | external base URL, with the subpath (links in MCP results, share links, the OIDC redirect URI) (*environment only*) |
-| `RIDEO_BASE_PATH` | the path of `RIDEO_PUBLIC_URL` | serve under a subpath, e.g. `/rideo` ([subpath](design/subpath.md)); a proxy's `X-Forwarded-Prefix` overrides it per request (*environment only*) |
+| `RIDEO_PUBLIC_URL` | `http://localhost:8787` + the base path | external base URL, with the subpath (links in MCP results, share links, the OIDC redirect URI); a path that cannot be a base path (over 256 characters, other characters, or a first segment that is one of the studio's own) is not used as the base path, and the studio says why in a warning at start: one whose first segment is one of the studio's own is served under that path only behind a stripping proxy that sends it in `X-Forwarded-Prefix`, any other by nothing (*environment only*) |
+| `RIDEO_BASE_PATH` | the path of `RIDEO_PUBLIC_URL` | serve under a subpath, e.g. `/rideo`, at most 256 characters, whose first segment is none of the studio's own (`api`, `mcp`, `metrics`, `dav`, the app's files; otherwise the server does not start) ([subpath](design/subpath.md#the-base-path)): removed from the front of request paths that come without `X-Forwarded-Prefix` (a proxy that keeps the prefix); a stripping proxy's `X-Forwarded-Prefix` overrides it in pages and links (*environment only*) |
 | `RIDEO_CORS_ORIGINS` | – | comma-separated origins (or `*`) whose pages may use this server through the studio library ([embedding](design/embedding.md#talking-to-a-server-on-another-origin)) |
 | `RIDEO_DESK_URL` | – | the 3D-Editor's desk page the Storyboard view embeds (`https://…/desk.html`, or `http://` on `localhost` or `127.0.0.1`; on its own host, never another port of rideo's host, since browsers send rideo's session cookie to every port of it: with `RIDEO_OIDC_ISSUER` set, a desk whose host name is the one of `RIDEO_PUBLIC_URL` is refused; served with `Cross-Origin-Embedder-Policy: require-corp`, `Cross-Origin-Resource-Policy: cross-origin` and a `Content-Security-Policy: frame-ancestors` naming rideo's origins); empty: no desk ([director's desk](design/director-desk.md#topology-and-headers)). The compose files set it to the 3D-Editor they run ([the director's desk](#the-directors-desk)) |
 | `RIDEO_THEME` | – | the studio theme as JSON: default mode, colors, fonts, radii, brand ([themes](design/embedding.md#themes)) |

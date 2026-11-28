@@ -92,7 +92,10 @@ await start(
     RIDEO_CORS_ORIGINS: `http://127.0.0.1:${PORTS.host}`,
   }),
 );
-// Under a subpath (docs/design/subpath.md): /studio directly, /rideo through a prefix-stripping proxy.
+// Under a subpath (docs/design/subpath.md): /studio directly, /rideo through a prefix-stripping proxy that rewrites Host
+// to the studio's address and passes the browser's host and port in X-Forwarded-Host only, as Apache httpd does
+// without ProxyPreserveHost, in front of the studio or of the nginx location
+// (docs/design/subpath.md#the-browsers-host-and-port).
 await start(
   'subpath studio',
   await env(PORTS.subpath, {
@@ -104,8 +107,18 @@ const proxy: Server = await startPrefixProxy({
   port: PORTS.proxy,
   prefix: '/rideo',
   upstream: PORTS.subpath,
+  rewriteHost: true,
 });
 console.log(`rideo e2e proxy: http://127.0.0.1:${PORTS.proxy}/rideo/ → :${PORTS.subpath}`);
+// A stripping proxy under one of the studio's own paths (docs/design/subpath.md#the-base-path): only its header serves
+// the studio there, since RIDEO_BASE_PATH cannot start with one. It passes the browser's Host on as it came, as the
+// shipped nginx, Apache httpd and Caddy files do.
+const ownPathProxy: Server = await startPrefixProxy({
+  port: PORTS.ownPathProxy,
+  prefix: '/mcp',
+  upstream: PORTS.subpath,
+});
+console.log(`rideo e2e proxy: http://127.0.0.1:${PORTS.ownPathProxy}/mcp/ → :${PORTS.subpath}`);
 // Settings changed in the UI (docs/design/settings.md): start without a gateway, left to the spec to connect.
 for (const [name, port] of [
   ['settings studio', PORTS.settings],
@@ -169,6 +182,7 @@ async function stop() {
   stopping = true;
   for (const s of [...servers].reverse()) await s.stop().catch(() => undefined);
   await new Promise((r) => proxy.close(() => r(null)));
+  await new Promise((r) => ownPathProxy.close(() => r(null)));
   await new Promise((r) => host.close(() => r(null)));
   await new Promise((r) => deskPage.close(() => r(null)));
   slowMedia.closeAllConnections();
