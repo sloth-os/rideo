@@ -223,11 +223,15 @@ starts, a file or a folder (by its newest file) more than a day old removed and 
   `RIDEO_PUBLIC_URL` that cannot be a base path (malformed, over 256 characters, one of the studio's own) not used,
   with the reason the start warning gives and what serves the studio under it (one of the studio's own: only a
   stripping proxy that sends it; the others: nothing); the shipped Apache httpd configuration, and its block in
-  `docs/design/subpath.md`, removing a client's `Connection` that names `X-Forwarded-Prefix`; the warning about a
-  request with `X-Forwarded-Prefix` under a base path at most once every 10 minutes on an injected clock, naming only a
-  valid base, which base it is (`configured` or `header`) and the method, never a path segment after the base (a
-  share link's secret) or the query, and silent for a header base that starts with one of the studio's own paths (the
-  app's own requests behind a stripping proxy at `/api/`)), the page's `<base>`; `loadConfig` with 200,000 slashes in
+  `docs/design/subpath.md`, removing a client's `Connection` whose value contains `x-forwarded-prefix`; the shipped
+  nginx configuration, and its block, passing the browser's `Host` as it came, port included: `Host $rideo_host` the
+  only `Host` line of the `location` that proxies (one with `proxy_set_header` lines of its own takes none from an
+  outer block), `map $http_host $rideo_host { default $http_host; '' $host; }` in the `http` context (in the file a
+  comment for the `http { }` block), no `X-Forwarded-Host` line of its own; the warning about a request with
+  `X-Forwarded-Prefix` under a base path at most once every 10 minutes on an injected clock, naming only a valid base,
+  which base it is (`configured` or `header`) and the method, never a path segment after the base (a share link's
+  secret) or the query, and silent for a header base that starts with one of the studio's own paths (the app's own
+  requests behind a stripping proxy at `/api/`)), the page's `<base>`; `loadConfig` with 200,000 slashes in
   `RIDEO_CORS_ORIGINS`, `MM_GATEWAY_URL`, `RIDEO_PUBLIC_URL`, the WebDAV root and an API base URL in time linear in
   their length.
 - **web**: every answer of the API read to its end, an empty `204` too (the desk state's read and clear, a `DELETE`,
@@ -428,7 +432,16 @@ starts, a file or a folder (by its newest file) more than a day old removed and 
   into another browser as a copy (history rewritten, media served), the trash, `storage_offline` when the tab is gone.
 - **Embedding origins** (`embedding.test.ts`): preflights and calls of `RIDEO_CORS_ORIGINS` answered with the CORS and
   CORP headers (a preflight allowing the desk state's `x-desk-state-format`, `x-desk-state-version`,
-  `x-desk-state-replace`, `if-match` and `if-none-match`), others not; the live channel refused to other sites (4003).
+  `x-desk-state-replace`, `if-match` and `if-none-match`), others not; the live channel refused to other sites (4003);
+  the studio's own origin told by host and port, from `Host` or `X-Forwarded-Host`: with the browser's `Host` passed as
+  it came (port 8443) the studio's own page accepted and the pages of the same host on the default ports refused;
+  behind a proxy that rewrites `Host` (`127.0.0.1:8080`) and adds the browser's host and port to `X-Forwarded-Host`,
+  alone or after a client's value, the studio's own page accepted and a page on the default port refused; with a
+  port-less `Host` and the port in `X-Forwarded-Host` the studio's own page accepted, with the port-less `Host` alone
+  refused, and another host behind the same `X-Forwarded-Host` refused; a match with either header enough (the
+  browser's `Host` beside an `X-Forwarded-Host` that names another host), every value of an `X-Forwarded-Host` list
+  read (the browser's first, then the address a second proxy that rewrites `Host` was reached at), and letter case
+  ignored (`Host: STUDIO.Example:8443`).
 - **Render plan** (`render.test.ts`): the shared chunk graphs and soundtrack graph run through native ffmpeg
   (a cut followed by a crossfade; a split and trimmed clip before a wipe, with speed and fades; text) and
   every chunk must have exactly its planned frame count; the concatenated chunks must equal the planned
@@ -723,14 +736,15 @@ when a new stack starts. Specs:
 | `insights.spec.ts` | (desktop and mobile) the Insights view of a generated project: cost (with `RIDEO_PRICES` on the stack) by model and job kind, the story's model calls without a price counted in a warning whose noun and verb agree with the count, times per job kind, take quality, the feedback score and the retrospective; the studio's telemetry reaching `/metrics` (`rideo_web_vitals_seconds`), its request finished, not reported as failed (the `204` read to the end); no sideways scroll on phones |
 | `settings.spec.ts` | (desktop and mobile, each on a studio of its own) without a gateway the dashboard says AI is off; Settings: sections and search, a locked value, the gateway tested, an invalid value refused under its field and its section opened, the gateway saved and applied (the dashboard and the live channel follow without a reload, a film can be started); the text model's API base URL and API key set with the gateway's admin token, registered in the mock gateway (the card says so, the vision card shares the key, **Test** answers), the key replaced and removed; then the gateway cleared again; no horizontal scroll |
 | `browser-storage.spec.ts` | (desktop and mobile, on the studio without WebDAV and gateway) a project kept in IndexedDB with its upload and poster; its project file downloaded; deleted and imported back; imported again as a copy; still there after a reload. Desktop: analysis by rules (the footage's gap in its sound suggested as "Tighten the 2.5s pause"), auto edit and an export rendered in the tab, the export stored in the browser and served by the service worker from IndexedDB |
-| `subpath.spec.ts` | (desktop and mobile) the studio under `/studio` with the prefix kept, under `/rideo` through a prefix-stripping proxy and under `/mcp`, one of the studio's own paths, through another: the bare prefix, the injected `<base>`, the live channel, a project's deep link reloaded, the MCP command, the manifest and the service worker's scope, no request outside the prefix, problems for unknown API routes; a client's `X-Forwarded-Prefix` never re-rooting the studio (`/x/api/health` and `/studio/x/api/health` with the header answer the app's page) and a path the stripping proxy stripped not stripped again (`/rideo/studio/api/health` and `/mcp/mcp/api/health` answer the app's page, `/rideo/api/health` and `/mcp/api/health` the API) |
+| `subpath.spec.ts` | (desktop and mobile) the studio under `/studio` with the prefix kept, under `/rideo` through a prefix-stripping proxy that rewrites `Host` to the studio's address and passes the browser's host and port in `X-Forwarded-Host` only (as Apache httpd does without `ProxyPreserveHost`, in front of the studio or of the nginx location) and under `/mcp`, one of the studio's own paths, through another that passes the browser's `Host` on as it came (as the shipped nginx, Apache httpd and Caddy files do): the bare prefix, the injected `<base>`, the live channel, the `Host` the studio receives, which the embedded WebDAV server's `href` names (a `PROPFIND` of `<base>dav/` with `Depth: 0`: the studio's own address through `/rideo`, the browser's through `/mcp` and at `/studio`) and on the live channel's upgrade (a handshake from the studio's own address answered `hello` through `/rideo` and closed with `4003` through `/mcp`), a project's deep link reloaded, the MCP command, the manifest and the service worker's scope, no request outside the prefix, problems for unknown API routes; a client's `X-Forwarded-Prefix` never re-rooting the studio (`/x/api/health` and `/studio/x/api/health` with the header answer the app's page) and a path the stripping proxy stripped not stripped again (`/rideo/studio/api/health` and `/mcp/mcp/api/health` answer the app's page, `/rideo/api/health` and `/mcp/api/health` the API) |
 | `embed.spec.ts` | (desktop and mobile) a host app built with Vite against `@rideo/web` on another origin: its theme and name, light mode, the host's styles and the studio's kept apart, the browser-storage studio reached across origins (live channel too), hash routes heard by the host, `navigate` and `setTheme` from the host, an upload probed by ffmpeg.wasm loaded from the host's build, the project in the host origin's IndexedDB; browser routing under the host's `/video` without the studio's header (on a phone, nor the Library its More takes from the header) |
 
 The e2e stack starts through Playwright's `webServer` (`e2e/support/stack.ts`, ports in `e2e/support/ports.ts`): the
 mock gateway, the main studio with the embedded WebDAV (temporary data dir) serving the built web app, a studio with
 accounts, one that keeps projects in browsers without a gateway (and allows the host page's origin), one under
-`/studio` with prefix-stripping proxies in front of it at `/rideo` and at `/mcp`, two whose settings the settings spec
-changes, a
+`/studio` with prefix-stripping proxies in front of it at `/rideo` (rewriting `Host` to the studio's address and adding
+the browser's to `X-Forwarded-Host`, as Apache httpd does without `ProxyPreserveHost`) and at `/mcp` (passing the
+browser's `Host` on as it came, as the shipped proxy files do), two whose settings the settings spec changes, a
 slow-media proxy in front of the main studio (`e2e/support/slow-media-proxy.ts`: HTTP/1.1, every ranged media read held
 20 s, everything else at once), the library's host page (`e2e/fixtures/embed`, built by `npm run build:e2e-host` against `dist-lib`),
 and a fake 3D desk on its own origin (`e2e/fixtures/desk`, served by `e2e/support/desk-page.ts` on `localhost` with

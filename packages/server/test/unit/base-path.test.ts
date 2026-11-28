@@ -248,7 +248,7 @@ describe('the shipped Apache httpd configuration (docs/design/subpath.md#a-strip
     /```apache\n([\s\S]*?)```/.exec(readFileSync(join(repo, 'docs/design/subpath.md'), 'utf8'))![1]!,
   );
 
-  it('removes a client’s Connection that names X-Forwarded-Prefix, which mod_proxy_http would drop after setting it', () => {
+  it('removes a client’s Connection whose value contains x-forwarded-prefix (every form that names it), which mod_proxy_http would drop after setting it', () => {
     // mod_proxy_http drops the headers a client names in Connection after mod_headers has set X-Forwarded-Prefix
     const unset = `RequestHeader unset Connection "expr=req_novary('Connection') =~ /x-forwarded-prefix/i"`;
     for (const lines of [shipped, documented]) {
@@ -259,6 +259,42 @@ describe('the shipped Apache httpd configuration (docs/design/subpath.md#a-strip
     expect(documented).toEqual(
       shipped.filter((line) => !line.startsWith('RequestHeader set X-Forwarded-Proto ')),
     );
+  });
+});
+
+describe('the shipped nginx configuration (docs/design/subpath.md#the-browsers-host-and-port)', () => {
+  const repo = fileURLToPath(new URL('../../../../', import.meta.url));
+  const file = readFileSync(join(repo, 'deploy/nginx/rideo.conf'), 'utf8');
+  const doc = /```nginx\n([\s\S]*?)```/.exec(readFileSync(join(repo, 'docs/design/subpath.md'), 'utf8'))![1]!;
+  /** The directives of the `location /rideo/` block, the one that proxies: its lines without comments and blank lines. */
+  const location = (text: string) =>
+    /\nlocation \/rideo\/ \{\n([\s\S]*?)\n\}/
+      .exec(text)![1]!
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line !== '' && !line.startsWith('#'));
+  /** The browser's Host as it came, port included; the server_name for a request without one. */
+  const MAP = `map $http_host $rideo_host { default $http_host; '' $host; }`;
+
+  it('passes the browser’s Host as it came, port included, which the live channel’s origin check needs, and none of its own X-Forwarded-Host', () => {
+    // the map belongs in the http context: in the file a comment for the http { } block, as the $connection_upgrade
+    // map is, and in the doc's block a line of its own beside that map, outside any location
+    const lines = file.split('\n');
+    expect(lines).toContain(`# ${MAP}`);
+    expect(lines[lines.indexOf(`# ${MAP}`) - 1]).toMatch(/^# \(in the http \{ \} block\) /);
+    expect(doc.split('\n')).toContain(MAP);
+    for (const directives of [location(file), location(doc)]) {
+      expect(directives).toContain('proxy_pass http://127.0.0.1:8787/;');
+      // in the location itself (one with proxy_set_header lines of its own takes none from an outer block), and the
+      // only Host it sends: `$host` has no port, `$http_host` alone sends no Host for a request without one
+      expect(directives.filter((line) => /^proxy_set_header\s+host\s/i.test(line))).toEqual([
+        'proxy_set_header Host $rideo_host;',
+      ]);
+      // an X-Forwarded-Host of nginx's own would replace the one a proxy in front sends
+      expect(directives.filter((line) => /x-forwarded-host/i.test(line))).toEqual([]);
+      // nginx takes a map in the http context only
+      expect(directives.filter((line) => line.startsWith('map '))).toEqual([]);
+    }
   });
 });
 

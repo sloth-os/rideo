@@ -84,14 +84,20 @@ header in any case, alone or in a list (commas, `;`, tabs, several `Connection` 
 |---|---|
 | nginx 1.24 | yes: `proxy_set_header Connection` replaces the client's `Connection`, and nginx drops no header it names |
 | Caddy v2.11.9 | yes: `header_up` sets the header after the headers the client names are dropped |
-| Apache httpd 2.4.58 | only with `RequestHeader unset Connection "expr=req_novary('Connection') =~ /x-forwarded-prefix/i"`: mod_proxy_http drops the headers a client names in `Connection` after mod_headers has set `X-Forwarded-Prefix`, so the configuration removes such a `Connection` header first |
+| Apache httpd 2.4.58 | only with `RequestHeader unset Connection "expr=req_novary('Connection') =~ /x-forwarded-prefix/i"`: mod_proxy_http drops the headers a client names in `Connection` after mod_headers has set `X-Forwarded-Prefix`, so the configuration first removes a `Connection` whose value contains `x-forwarded-prefix` |
 
-The Apache line removes the client's `Connection` only when it names `X-Forwarded-Prefix` (in any case, anywhere in
-it, so in every form mod_proxy_http would read as that name; the `close` or `keep-alive` of such a client goes with
-it). Removing it from every request also works, but then Apache ignores a client's `Connection: close` (it keeps the
-connection open) and an HTTP/1.0 client's `keep-alive` (it closes the connection after each answer). Either way the
-live channel still upgrades (`upgrade=websocket` follows the `Upgrade` header), and uploads (512 MiB, with a length or
-chunked) and HTTP/2 requests, which carry no `Connection` header, are not affected.
+The Apache line removes the client's `Connection` (all its lines) whenever its value contains `x-forwarded-prefix` in
+any case. That is every form in which mod_proxy_http reads the client as naming the header, and also longer names that
+contain the text (`X-Forwarded-Prefix-Old`, `Old-X-Forwarded-Prefix`), which mod_proxy_http reads as other headers.
+The `close` or `keep-alive` of such a client goes with it: Apache keeps an HTTP/1.1 connection open after
+`Connection: close, X-Forwarded-Prefix-Old` and closes an HTTP/1.0 one after
+`Connection: keep-alive, X-Forwarded-Prefix-Old`, while `Connection: close, X-Foo` and `keep-alive, X-Foo` are kept.
+A narrower expression would risk letting through a form mod_proxy_http does read as the name, and with it the paths
+the deny rules keep out; the wide one costs only the connection handling of such clients. Removing `Connection` from
+every request also works, but then Apache ignores every client's `Connection: close` (it keeps the connection open)
+and an HTTP/1.0 client's `keep-alive` (it closes the connection after each answer). Either way the live channel still
+upgrades (`upgrade=websocket` follows the `Upgrade` header), and uploads (512 MiB, with a length or chunked) and
+HTTP/2 requests, which carry no `Connection` header, are not affected.
 
 ### Upgrading from an earlier version
 
@@ -160,8 +166,9 @@ concern and is covered by the end-to-end suite against the built app.
 Copy-ready files are in `deploy/`: `deploy/caddy/Caddyfile`, `deploy/nginx/rideo.conf`, `deploy/httpd/rideo.conf`.
 Each serves `/rideo/` and redirects `/rideo` to it, strips the prefix and sets `X-Forwarded-Prefix` itself (over any a
 client sent, and whatever the client names in `Connection`: [a stripping proxy delivers its
-header](#a-stripping-proxy-delivers-its-header)), forwards WebSocket upgrades (`/api/live`, MCP streams), does not
-buffer uploads or media, and allows long requests (editor-job uploads, exports).
+header](#a-stripping-proxy-delivers-its-header)), forwards WebSocket upgrades (`/api/live`, MCP streams), passes the
+browser's `Host` on as it came, port included ([below](#the-browsers-host-and-port)), does not buffer uploads or
+media, and allows long requests (editor-job uploads, exports).
 
 ```caddy
 # Caddy: handle_path strips /rideo; the header tells Rideo where it lives
@@ -177,15 +184,16 @@ example.com {
 ```
 
 ```nginx
-# nginx: the trailing slash on proxy_pass strips /rideo
+# nginx: the trailing slash on proxy_pass strips /rideo; the two maps go in the http { } block
 map $http_upgrade $connection_upgrade { default upgrade; '' close; }
+map $http_host $rideo_host { default $http_host; '' $host; }
 location = /rideo { return 308 /rideo/; }
 location /rideo/ {
     proxy_pass http://127.0.0.1:8787/;
     proxy_http_version 1.1;
     proxy_set_header Upgrade $http_upgrade;
     proxy_set_header Connection $connection_upgrade;
-    proxy_set_header Host $host;
+    proxy_set_header Host $rideo_host;
     proxy_set_header X-Forwarded-Proto $scheme;
     proxy_set_header X-Forwarded-Prefix /rideo;
     proxy_buffering off;
@@ -201,7 +209,7 @@ RewriteEngine On
 RewriteRule ^/rideo$ /rideo/ [R=308,L]
 ProxyPreserveHost On
 RequestHeader set X-Forwarded-Prefix "/rideo"
-# mod_proxy_http drops the headers a client names in Connection: one that names X-Forwarded-Prefix goes first
+# mod_proxy_http drops the headers a client names in Connection: one that contains x-forwarded-prefix goes first
 RequestHeader unset Connection "expr=req_novary('Connection') =~ /x-forwarded-prefix/i"
 ProxyPass        /rideo/ http://127.0.0.1:8787/ upgrade=websocket flushpackets=on timeout=3600
 ProxyPassReverse /rideo/ http://127.0.0.1:8787/
@@ -209,6 +217,56 @@ ProxyPassReverse /rideo/ http://127.0.0.1:8787/
 
 Set `RIDEO_PUBLIC_URL=https://example.com/rideo` as well, so links that leave the browser (share links, MCP results,
 the OIDC redirect URI) carry the full address.
+
+### The browser's host and port
+
+The studio opens the live channel (`/api/live`) to a page only when the page's origin is one of `RIDEO_CORS_ORIGINS`,
+or when the host and port of the upgrade's `Origin` are those of the `Host` the studio receives or of a value of its
+`X-Forwarded-Host` (a comma-separated list, or several lines). It compares host and port, ignoring letter case and
+with a default port (80 for `http`, 443 for `https`) left out, as browsers leave it out of `Host`; it does not compare
+the scheme. For any other page it closes the channel with code `4003` (`origin not allowed`), and the page stays
+offline. So, behind a proxy that passes the browser's `Host` on as it came or behind none, it keeps out the pages of
+other hosts, and of the studio's host on another port, that would otherwise open the channel from a visitor's browser;
+behind a proxy that rewrites `Host`, it also lets in the pages of the address that proxy sends (below). It lets in
+every page of the studio's own host and port, other paths of the site included, and, as it does not compare the
+scheme, a studio on 443 (`Host: example.com`) also lets in the pages of `http://example.com`, on port 80.
+
+A proxy, under a path or at the root, must therefore pass the browser's host and port, in `Host` or in
+`X-Forwarded-Host`. A `Host` without the port fails both ways when the browser is on another port: behind nginx's
+`proxy_set_header Host $host;`, at `https://example.com:8443/rideo/`, the studio's own page is refused and the pages of
+`https://example.com` and `http://example.com` (the default ports) are let in. Adding the browser's `Host` in
+`X-Forwarded-Host` lets the studio's own page in but keeps those pages in too, since a match with either header is
+enough. The shipped configurations pass the browser's `Host` as it came (checked with nginx 1.24, Apache httpd 2.4.58
+and Caddy 2.6.2 on ports other than 80 and 443):
+
+| Proxy | `Host` | `X-Forwarded-Host` |
+|---|---|---|
+| nginx (`deploy/nginx/rideo.conf`) | the browser's, as it came; the `server_name` for a request without one | none of its own: a client's passes on |
+| Apache httpd (`deploy/httpd/rideo.conf`, `ProxyPreserveHost On`) | the browser's, as it came | the browser's `Host`, after any value a client sent |
+| Caddy (`deploy/caddy/Caddyfile`) | the browser's, as it came | the browser's `Host`, in place of a client's |
+
+nginx takes `Host` from a `map` in the `http` block, beside the `$connection_upgrade` map:
+`map $http_host $rideo_host { default $http_host; '' $host; }`, with `proxy_set_header Host $rideo_host;` in the
+`location`. `Host $http_host` alone would send no `Host` for a request without one (HTTP/1.0, as some health checks
+send), and the studio answers such a request `400`; the map sends the `server_name` of the `server` block instead (a
+block without one sends none, and those requests get `400` too). `Host $host` has no port.
+
+A proxy in front of the nginx location (a load balancer, another reverse proxy) must keep the browser's `Host` or send
+it in `X-Forwarded-Host`, which nginx passes on: Apache httpd with its default `ProxyPreserveHost Off` sends its
+upstream's address as `Host` and adds the browser's `Host` to `X-Forwarded-Host`, and the studio's own page behind both
+goes live. A proxy that rewrites `Host` like this, in front of nginx or of the studio itself, also has the studio take
+the address it sends as `Host` for its own, so the pages of that origin are let in too: behind Apache httpd that reaches
+nginx at `127.0.0.1:8080`, a page at `http://127.0.0.1:8080` in a visitor's browser (one that only something on the
+visitor's own machine can serve) opens the channel. A proxy in front that keeps the browser's `Host` (Apache httpd with
+`ProxyPreserveHost On`, Caddy) lets in no such page. The embedded WebDAV server writes the `Host` it receives into its
+`href`s, so behind a proxy that rewrites `Host` they name the address it sends (here nginx's), and behind one that
+keeps the browser's `Host` they name the browser's host and port.
+
+Since nginx and Apache httpd pass a client's own `X-Forwarded-Host` on (Caddy replaces it), the studio also accepts an
+`Origin` whose host and port a client sent there. A page cannot do that: the WebSocket API lets a page choose the
+subprotocols of a handshake (`Sec-WebSocket-Protocol`) and no other header, and `fetch` cannot open one. A client that
+is not a browser can send any `Origin` anyway: the check is there to keep other sites' pages in a visitor's browser off
+the channel, not other clients.
 
 ## Cross-origin isolation behind a proxy
 

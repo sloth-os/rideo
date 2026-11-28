@@ -102,6 +102,18 @@ httpd, with the prefix stripped by the proxy or kept:
   `RIDEO_BASE_PATH=/rideo`** (or a `RIDEO_PUBLIC_URL` with the path). It drops the header with
   `proxy_set_header X-Forwarded-Prefix "";` (nginx, in the `location` beside its other `proxy_set_header` lines),
   `header_up -X-Forwarded-Prefix` (Caddy) or `RequestHeader unset X-Forwarded-Prefix` (Apache httpd).
+- **Either style, and a proxy at the root too, must pass the browser's host and port** in `Host` or in
+  `X-Forwarded-Host`: the studio opens the live channel only to pages whose origin is one of `RIDEO_CORS_ORIGINS` or
+  has a host and port that one of these two headers names (a default port left out, the scheme not compared), and
+  closes it for others with `4003`, leaving the page offline. The shipped configurations pass the browser's `Host` as
+  it came. nginx's `proxy_set_header Host $host;` drops the port: on a port other than 80 and 443 the studio's own page
+  is then refused, and the pages of the same host on 80 and 443 are let in. `deploy/nginx/rideo.conf` sends
+  `$http_host` through a `map` that sends the `server_name` for a request without a `Host`. A proxy in front of nginx
+  must keep the browser's `Host` or send it in `X-Forwarded-Host`. One that sends its upstream's address as `Host`
+  (Apache httpd with its default `ProxyPreserveHost Off`), in front of nginx or of the studio, has the studio take that
+  address for its own as well, so the pages of that origin are let in too (`http://127.0.0.1:8080` when it reaches
+  nginx there); one that keeps the browser's `Host` lets in no such page ([the browser's host and
+  port](design/subpath.md#the-browsers-host-and-port)).
 
 **Upgrading:** earlier versions also removed the base path from requests that carried `X-Forwarded-Prefix`, so a
 keeping proxy that sent the header worked. Now such a request is routed as it came and reaches no route (the API
