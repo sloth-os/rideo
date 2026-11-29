@@ -15,6 +15,7 @@ import {
   type FrameReconcileOutput,
   HEAD_CROP_SHARE,
   type MediaRef,
+  PREVIZ_FRAME_LABEL,
   promptVersionOf,
   referenceLabels,
   type Shot,
@@ -51,6 +52,19 @@ export function withSceneReference(
   return {
     refs: { ...refs, referenceUris: [...refs.referenceUris, sceneReferenceUri] },
     sceneReference: true,
+  };
+}
+
+/**
+ * A storyboard frame of a previz shot: the clay render's first frame goes first, with its label, and the prompt asks to
+ * keep its layout (docs/design/director-desk.md#previz-the-take-re-renders-the-staged-shot).
+ */
+export function withPrevizFrame(refs: ShotReferences, previzFrameUri: string | null): ShotReferences {
+  if (!previzFrameUri) return refs;
+  return {
+    ...refs,
+    referenceUris: [previzFrameUri, ...refs.referenceUris],
+    referenceLabels: [PREVIZ_FRAME_LABEL, ...refs.referenceLabels.slice(0, refs.referenceUris.length)],
   };
 }
 

@@ -68,7 +68,10 @@ again.
 **The desk.** A scene staged on the [director's desk](director-desk.md) changes its shots' motion references and
 cameras, never their frames' prompts otherwise: a lens or a move the desk changed makes the shot's frame *outdated* (the
 camera line is part of the prompt hash), a new motion reference does not
-([what the image and video models get](director-desk.md#what-the-image-and-video-models-get)).
+([what the image and video models get](director-desk.md#what-the-image-and-video-models-get)). A shot whose motion
+reference is a **previz** is drawn from it: the clay render's first frame goes first, the prompt asks to keep its
+composition and change only the materials and colors, and the references follow; attaching, replacing or removing
+the previz makes the frame *outdated* ([previz](director-desk.md#previz-the-take-re-renders-the-staged-shot)).
 
 **Production scenes.** With `settings.storyboard.production`, every scene the batch makes is storyboarded the same
 way before its video, one scene at a time (`clip.storyboard`), and reviewed and approved on its own
@@ -125,7 +128,9 @@ canvas is the only way its frames can see each other ([why](first-pass.md#a-scen
 
 ## Video pass
 
-In the shot pipeline (`shot.generate`), a shot whose board is **approved and current** skips the keyframe step: the
+In the shot pipeline (`shot.generate`), a previz shot re-renders its clip from references and never starts from a
+frame ([previz](director-desk.md#previz-the-take-re-renders-the-staged-shot)). Any other shot whose board is **approved
+and current** skips the keyframe step: the
 board's keyframe is the first frame (`take.request.firstFrameSource: 'storyboard'`) and its report is the keyframe
 evidence. Continuous shots still start from the previous take's last frame when it is usable (R5), and from their
 board otherwise. A board whose dialogue mix is current (same lines, same voice locks) gives the take its TTS audio

@@ -839,7 +839,9 @@ function buildServer(studio: Studio): McpServer {
       ),
       motionReference: MotionReferenceSchema.nullable()
         .optional()
-        .describe('{resourceId, mode: motion | pose | camera}: a video resource to follow'),
+        .describe(
+          "{resourceId, mode: motion | pose | camera | performance | previz}: a video resource to follow; previz: the desk's clay render of the shot, which the take re-renders (docs/design/director-desk.md#previz-the-take-re-renders-the-staged-shot)",
+        ),
       seed: z.number().int().min(0).nullable().optional().describe('A fixed seed (null: derived)'),
     },
     (a, actor) => {

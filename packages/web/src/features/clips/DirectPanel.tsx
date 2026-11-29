@@ -195,8 +195,15 @@ export function DirectPanel({ clip, shot }: { clip: Clip; shot: Shot }) {
           <option value="pose">its poses</option>
           <option value="camera">its camera move</option>
           <option value="performance">its performance</option>
+          <option value="previz">its previz, re-rendered</option>
         </Select>
       </Field>
+      {shot.motionReference?.mode === 'previz' ? (
+        <p className="text-[12px] text-muted sm:col-span-2 lg:col-span-4" data-testid="previz-note">
+          The take re-renders this clay previz: its layout, camera and motion, with the looks of the reference
+          images. It does not start from the storyboard frame, which is drawn from the previz too.
+        </p>
+      ) : null}
       {performance && performer ? (
         <p className="text-[12px] text-muted sm:col-span-2 lg:col-span-4" data-testid="performance-model">
           {performer.available

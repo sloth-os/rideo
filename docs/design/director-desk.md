@@ -326,6 +326,43 @@ the project's frame rate and size and exactly the shot's frames. A changed lens 
 camera line, so the shot's storyboard frame is *outdated* and drawn again ([storyboard](storyboard.md)); a new motion
 reference leaves the frame current (it is part of the video prompt only).
 
+## Previz: the take re-renders the staged shot
+
+A motion reference of mode `previz` is the desk's clay render of the staged shot (look `clay`, the shot's exact frames
+at the project's size and frame rate, with its first frame as the resource's poster). The take re-renders it: the
+video model keeps its layout, camera, shot size, every object's position and the characters' paths, poses, motion and
+timing, and takes every look from the reference images. Wan 3.0 documents this as a clay re-render: a pure-white clay
+video as "the sole blueprint", the prompt saying to "change nothing except material and color"
+([Wan 3.0 prompt guide](https://www.alibabacloud.com/help/en/model-studio/wan3-video-generation-prompt-guide)).
+
+| | A previz shot | Any other shot |
+|---|---|---|
+| Video request | the cast's and the places' reference images, as many as the **video** model takes (`max_input_images`; two views a character, then the elements, a sheet beyond that), then the clip as `reference_video`; no first or last frame | the first frame (the board, a keyframe or the previous take) and, where the model allows, references |
+| Video prompt | the shot's prompt with the previz line in place of a motion phrase, what each image shows (`Image 1 is Sammy (front view); …`), where each figure stands when the plan places it (`In Video 1, Sammy is the figure on the left; …`) and what must not change | as before |
+| Storyboard frame | the clip's first frame first, "keep its composition … change only the materials and colors", then the cast's and the places' references and the scene's first frame; attaching, replacing or removing the previz makes the frame *outdated* | the references and the scene's first frame |
+| Not used | the keyframe step, the start and end frames, the previous take's last frame, the first frame's reading | – |
+
+Wan 3.0 takes reference videos only without a first or last frame (`exclusive_frames_and_references`), so a previz
+take never starts from its storyboard frame; the frame is drawn from the clip's first frame, so the board and the take show
+the same staging. The same rule holds on models that would take both: the clip is the blueprint, a first frame would
+be a second one. The provider takes the clip inline (a `data:` URI) as it does images; its documented limits are five
+clips of 1–15 s, 15 s together, and at most 30 s of input and output video, so a previz shot lasts at most 15 s.
+
+**Why.** On November 29, 2026 one staged shot (two figures walking a forest trail toward a tracking camera, 5 s,
+1280×720) was re-rendered by `wan3.0-video-prime` with two reference images and the previz line: the take kept every
+tree, bush and rock, the camera's move, both walkers' paths and gait and the light of the clay render, and drew the two
+pandas of the references (89 s with the clip inline, 137 s by URL; the same picture). Frames the image model drew from
+words alone broke a scene's geography from shot to shot (storyboard continuity 4.5–6, [first pass](first-pass.md#what-is-left)),
+and the video model added its own (doubled props, morphs): a staged set gives every shot the same places, objects and
+paths.
+
+**Attaching one.** The desk's export (`export_video {preset: 'reference'}`, look `clay`) writes a clip and a poster
+per shot. The clip is uploaded with its probe and its poster (`POST /api/projects/:id/uploads`, role `reference`, the
+poster as the `poster` file, as the bridge uploads a result) and attached with
+`PATCH /api/projects/:id/clips/:clipId/shots/:shotId {motionReference: {resourceId, mode: 'previz'}, camera: {lensMm,
+move}}` (MCP `shot_update`). In the studio, the Direct panel's **Follow** offers it as "its previz, re-rendered". The
+browser desk's Follow menu sends motion, pose or camera references, as before.
+
 ## The desk state
 
 The desk's state is opaque bytes (`format` `3d-editor.desk-state`, `version` 1, at most 64 MiB) that rideo stores per

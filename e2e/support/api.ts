@@ -65,9 +65,12 @@ export class Api {
     return p.id;
   }
 
-  /** An edit project whose timeline holds one browser-probed clip (what the studio's upload would make). */
-  async editProjectWithClip(title: string, footage: string): Promise<string> {
-    const p = await this.call<{ id: string }>('POST', '/projects', { kind: 'edit', title, settings: TINY });
+  /** A video uploaded with the browser's probe (what the studio's upload or the desk's result makes). */
+  async uploadFootage(
+    projectId: string,
+    footage: string,
+    opts: { name?: string; role?: string } = {},
+  ): Promise<{ id: string; media: unknown }> {
     let banner = '';
     try {
       execFileSync(process.env.RIDEO_FFMPEG_PATH ?? 'ffmpeg', ['-hide_banner', '-i', footage], {
@@ -76,15 +79,20 @@ export class Api {
     } catch (err) {
       banner = String((err as { stderr?: Buffer }).stderr ?? '');
     }
-    const probe = parseProbe(banner);
-    const res = await this.request.post(`/api/projects/${p.id}/uploads`, {
+    const res = await this.request.post(`/api/projects/${projectId}/uploads`, {
       multipart: {
-        meta: JSON.stringify({ probe }),
-        file: { name: 'clip.mp4', mimeType: 'video/mp4', buffer: readFileSync(footage) },
+        meta: JSON.stringify({ probe: parseProbe(banner), ...(opts.role ? { role: opts.role } : {}) }),
+        file: { name: opts.name ?? 'clip.mp4', mimeType: 'video/mp4', buffer: readFileSync(footage) },
       },
     });
     if (!res.ok()) throw new Error(`upload → ${res.status()} ${await res.text()}`);
-    const resource = await res.json();
+    return res.json();
+  }
+
+  /** An edit project whose timeline holds one browser-probed clip (what the studio's upload would make). */
+  async editProjectWithClip(title: string, footage: string): Promise<string> {
+    const p = await this.call<{ id: string }>('POST', '/projects', { kind: 'edit', title, settings: TINY });
+    const resource = await this.uploadFootage(p.id, footage);
     const track = (await this.call<any>('GET', `/projects/${p.id}/timeline`)).tracks[0].id;
     await this.call('POST', `/projects/${p.id}/timeline/ops`, {
       ops: [

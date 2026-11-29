@@ -6,8 +6,12 @@ import {
   compileKeyframeRequest,
   compileShotPrompt,
   compileVideoRequest,
+  isPrevizShot,
   lensFragment,
+  MotionReferenceSchema,
   needsOwnRequest,
+  PREVIZ_FRAME_LABEL,
+  PREVIZ_FRAME_PHRASE,
   ProjectSettingsSchema,
   ShotSchema,
   shotContextOf,
@@ -114,6 +118,99 @@ describe('camera controls (docs/design/directing.md)', () => {
     });
     expect(lite.input).toHaveLength(1);
     expect((lite.input[0] as { text: string }).text).not.toContain('reference video');
+  });
+});
+
+describe('previz (docs/design/director-desk.md#previz-the-take-re-renders-the-staged-shot)', () => {
+  const v3 = ProjectSettingsSchema.parse({ generation: { promptVersion: 3 } });
+  const sammy = f.character({ id: 'chr_00000000000000s1', name: 'Sammy' });
+  const rosie = f.character({ id: 'chr_00000000000000r1', name: 'Rosie' });
+  const previz = f.shot({
+    characterIds: [sammy.id, rosie.id],
+    motionReference: { resourceId: 'res_0000000000aaaaaa', mode: 'previz' },
+    layout: [
+      { characterId: sammy.id, side: 'left', facing: 'camera' },
+      { characterId: rosie.id, side: 'right', facing: 'left' },
+    ],
+  });
+  const vctx = (shot = previz) => ({
+    shot,
+    characters: [sammy, rosie],
+    screenplay: null,
+    settings: v3,
+    referenceLabels: ['Sammy (front view)', 'Rosie (front view)', 'the forest trail (establishing view)'],
+  });
+  // Wan 3.0's limits: a frame or references, at most 10 images
+  const wan = {
+    modality: 'video' as const,
+    supports_first_frame: true,
+    supports_last_frame: true,
+    supports_reference_image: true,
+    supports_reference_video: true,
+    exclusive_frames_and_references: true,
+    max_input_images: 2,
+  };
+
+  it('re-renders the clip from references alone, never from a frame', () => {
+    const req = compileVideoRequest(vctx(), {
+      referenceUris: ['data:sammy', 'data:rosie', 'data:trail'],
+      attempt: 0,
+      limits: wan,
+      firstFrameUri: 'data:board',
+      lastFrameUri: 'data:end',
+      referenceVideoUri: 'data:previz',
+    });
+    expect(req.input.slice(1)).toEqual([
+      { type: 'image', uri: 'data:sammy', role: 'reference_image' },
+      { type: 'image', uri: 'data:rosie', role: 'reference_image' },
+      { type: 'video', uri: 'data:previz', role: 'reference_video' },
+    ]);
+    const text = (req.input[0] as { text: string }).text;
+    expect(text).toContain('Video 1 is a white clay previz render of this shot');
+    expect(text).toContain('Change nothing except materials and colors');
+    expect(text).toContain(
+      'Reference images, for the looks only: Image 1 is Sammy (front view); Image 2 is Rosie (front view); Image 3 is the forest trail (establishing view).',
+    );
+    expect(text).toContain('In Video 1, Sammy is the figure on the left, Rosie is the figure on the right.');
+    expect(text).toContain('keep identities exactly as in their reference images');
+    expect(text).not.toContain('first frame');
+    expect(text).toContain('positions changed from Video 1');
+    expect(needsOwnRequest(previz)).toBe(true);
+    expect(isPrevizShot(previz)).toBe(true);
+  });
+
+  it('keeps a model that takes no reference video on its frames, without the previz line', () => {
+    const req = compileVideoRequest(vctx(), {
+      referenceUris: ['data:sammy'],
+      attempt: 0,
+      limits: { ...wan, supports_reference_video: false },
+      firstFrameUri: 'data:board',
+      referenceVideoUri: 'data:previz',
+    });
+    expect(req.input.slice(1)).toEqual([{ type: 'image', uri: 'data:board', role: 'first_frame' }]);
+    expect((req.input[0] as { text: string }).text).not.toContain('Video 1');
+  });
+
+  it('draws the storyboard frame from the previz, and outdates it when the previz changes', () => {
+    const frame = compileShotPrompt(
+      { ...vctx(), previzFrame: true, referenceLabels: [PREVIZ_FRAME_LABEL, 'Sammy (front view)'] },
+      'keyframe',
+    );
+    expect(frame).toContain(PREVIZ_FRAME_PHRASE);
+    expect(frame).toContain(`1 ${PREVIZ_FRAME_LABEL}; 2 Sammy (front view)`);
+    const plain = f.shot({ characterIds: previz.characterIds, layout: previz.layout });
+    const hash = (shot: typeof previz) => boardPromptHash({ ...vctx(shot), referenceLabels: [] });
+    expect(hash(previz)).not.toBe(hash(plain));
+    expect(
+      hash({ ...previz, motionReference: { resourceId: 'res_0000000000bbbbbb', mode: 'previz' } }),
+    ).not.toBe(hash(previz));
+    // any other reference leaves the frame current, as before
+    expect(hash({ ...plain, motionReference: { resourceId: 'res_0000000000bbbbbb', mode: 'camera' } })).toBe(
+      hash(plain),
+    );
+    expect(MotionReferenceSchema.parse({ resourceId: 'res_0000000000aaaaaa', mode: 'previz' }).mode).toBe(
+      'previz',
+    );
   });
 });
 

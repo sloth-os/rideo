@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import {
   absentCast,
   boardApprovable,
@@ -8,6 +10,7 @@ import {
   docPath,
   drawnOnSheet,
   headCropped,
+  isPrevizShot,
   type Job,
   type MediaRef,
   orderedShotCharacters,
@@ -24,10 +27,17 @@ import {
 } from '@rideo/shared';
 import { assertCastReady } from '../../domain/clips';
 import { notFound } from '../../errors';
+import { extractFrame } from '../../media/frames';
 import type { JobContext } from '../queue';
 import { commitAs, docsFor, type HandlerDeps } from './common';
 import { speakLines } from './dialogue';
-import { generateKeyframe, prepareShotReferences, stagingFor, withSceneReference } from './keyframe';
+import {
+  generateKeyframe,
+  prepareShotReferences,
+  stagingFor,
+  withPrevizFrame,
+  withSceneReference,
+} from './keyframe';
 import type { SheetPanel } from './sheet';
 
 /**
@@ -106,6 +116,33 @@ async function drawSheets(
 }
 
 /**
+ * The first frame of a previz shot's clay render as a PNG data URI, or null for any other shot or a clip that cannot be
+ * read (docs/design/director-desk.md#previz-the-take-re-renders-the-staged-shot).
+ */
+async function previzFrameUri(
+  deps: HandlerDeps,
+  ctx: JobContext,
+  shot: Shot,
+  docs: ProjectDocs,
+  dir: string,
+): Promise<string | null> {
+  if (!isPrevizShot(shot) || !shot.motionReference) return null;
+  const resource = docs.resources[shot.motionReference.resourceId];
+  if (resource?.kind !== 'video') return null;
+  try {
+    const local = await deps.media.localPath(ctx.job.projectId, resource.media);
+    const out = await extractFrame(deps.ff, local, 0, join(dir, 'previz-frame.png'), 1280, ctx.signal);
+    return `data:image/png;base64,${(await readFile(out)).toString('base64')}`;
+  } catch (err) {
+    ctx.log.warn(
+      { err, resourceId: resource.id },
+      'the previz clip could not be read; the frame is drawn without it',
+    );
+    return null;
+  }
+}
+
+/**
  * `shot.board` (docs/design/storyboard.md#jobs): the shot's keyframe with references, judge and retries (R4), and its
  * TTS dialogue when the speakers have locked voices; committed as the shot's unapproved storyboard frame.
  */
@@ -148,8 +185,14 @@ export async function shotBoard(deps: HandlerDeps, ctx: JobContext) {
       shotRefs,
       withScene ? await deps.media.pngDataUri(ctx.job.projectId, sceneFrame, 1024) : null,
     );
-    const refs = view.refs;
-    const shotCtx: ShotContext = { ...baseCtx, sceneReference: view.sceneReference };
+    // A previz shot is drawn from its clay render's first frame (docs/design/director-desk.md#previz-the-take-re-renders-the-staged-shot)
+    const previzFrame = await previzFrameUri(deps, ctx, shot, docs, dir);
+    const refs = withPrevizFrame(view.refs, previzFrame);
+    const shotCtx: ShotContext = {
+      ...baseCtx,
+      sceneReference: view.sceneReference,
+      previzFrame: !!previzFrame,
+    };
     const kf = await generateKeyframe(deps, ctx, {
       shotCtx,
       refs,

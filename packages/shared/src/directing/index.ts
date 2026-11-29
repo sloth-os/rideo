@@ -96,7 +96,24 @@ export const MOTION_REFERENCE_PHRASES = {
   camera: 'Reproduce the camera movement of the reference video.',
   performance:
     'Animate the characters of the first frame with the performance of the reference video: its facial expressions, lip movements, head and body motion and timing.',
+  // Wan 3.0's clay re-render (docs/design/director-desk.md#previz-the-take-re-renders-the-staged-shot)
+  previz:
+    "Video 1 is a white clay previz render of this shot: use it as the sole blueprint for the layout, the camera position and movement, the shot size, every object's position and the characters' paths, poses, motion and timing. Change nothing except materials and colors, and render it as the finished shot with the looks of the reference images.",
 } as const;
+
+/** What a previz take must not change (docs/design/director-desk.md#previz-the-take-re-renders-the-staged-shot). */
+export const PREVIZ_AVOID =
+  "objects added or removed, positions changed from Video 1, a camera other than Video 1's, costume changes, scale drift, clay or untextured surfaces";
+
+/**
+ * A storyboard frame drawn from the previz poster, the first image of its request
+ * (docs/design/director-desk.md#previz-the-take-re-renders-the-staged-shot).
+ */
+export const PREVIZ_FRAME_PHRASE =
+  "The first image is a white clay previz of this frame: keep its composition, camera angle, framing and every figure's and object's position, size, pose and facing exactly; change only the materials and colors, drawing every figure and place as the other reference images show them, with no clay or untextured surfaces.";
+
+/** The label of the previz poster in a frame's list of reference images. */
+export const PREVIZ_FRAME_LABEL = 'the clay previz of this frame (its layout only)';
 
 /** Seeds of variation `k` are offset by a prime: variations differ and stay reproducible. */
 export const VARIATION_SEED_STEP = 104_729;

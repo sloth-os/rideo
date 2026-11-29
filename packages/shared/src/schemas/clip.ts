@@ -188,12 +188,13 @@ export const EndFrameSchema = z.object({
 export type EndFrame = z.infer<typeof EndFrameSchema>;
 
 /**
- * A video resource whose motion, poses or camera movement the shot follows (`reference_video`), or a performance the
- * characters act on a performance model (docs/design/performance.md).
+ * A video resource whose motion, poses or camera movement the shot follows (`reference_video`), a performance the
+ * characters act on a performance model (docs/design/performance.md), or the desk's clay previz of the shot, which the
+ * take re-renders (docs/design/director-desk.md#previz-the-take-re-renders-the-staged-shot).
  */
 export const MotionReferenceSchema = z.object({
   resourceId: IdSchema,
-  mode: z.enum(['motion', 'pose', 'camera', 'performance']).default('motion'),
+  mode: z.enum(['motion', 'pose', 'camera', 'performance', 'previz']).default('motion'),
 });
 export type MotionReference = z.infer<typeof MotionReferenceSchema>;
 

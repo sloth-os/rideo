@@ -13,6 +13,7 @@ import {
   docPath,
   headCropped,
   isAcceptable,
+  isPrevizShot,
   type MediaRef,
   orderedShotCharacters,
   orderedShotElements,
@@ -179,6 +180,23 @@ export async function shotGenerate(deps: HandlerDeps, ctx: JobContext) {
         headCrop: headCropped({ shot, settings }),
       });
       const { referenceUris, judgeRefs, elementJudgeRefs } = refs;
+      // A previz take re-renders the desk's clay clip from references alone, on a model that takes reference videos
+      // (docs/design/director-desk.md#previz-the-take-re-renders-the-staged-shot): its images are sized for the video
+      // model and named in its prompt, and no frame is drawn, chained or read for it.
+      const previz =
+        isPrevizShot(shot) &&
+        !!shot.motionReference &&
+        videoLimits.limits?.supports_reference_video !== false;
+      const previzRefs = previz
+        ? await prepareShotReferences(deps, ctx, {
+            shot,
+            characters,
+            elements,
+            judgedElements,
+            maxInputImages: videoLimits.limits?.max_input_images,
+            dir,
+          })
+        : null;
       // Version 2 adds the scene and the previous shot's end state (docs/design/continuity.md#prompts-version-2).
       const shotCtx: ShotContext = { ...shotContextOf(shot, docs, clip), characters, elements };
       const v2 = promptVersionOf(settings) >= 2;
@@ -204,7 +222,7 @@ export async function shotGenerate(deps: HandlerDeps, ctx: JobContext) {
 
       // R5: continuity chaining from the previous shot's passing take.
       let firstFrame: { uri: string; source: Take['request']['firstFrameSource'] } | null = null;
-      if (shot.continuity === 'continuous') {
+      if (!previz && shot.continuity === 'continuous') {
         const prev = clip.shots.find((s) => s.index === shot.index - 1);
         const prevTake = prev?.takes.find((t) => t.id === prev.selectedTakeId);
         if (
@@ -232,20 +250,20 @@ export async function shotGenerate(deps: HandlerDeps, ctx: JobContext) {
           : deps.media.dataUri(projectId, r.media);
       };
       // A start frame chosen by the director wins over continuity, the board and the keyframe.
-      if (shot.startFrame.mode === 'resource' && shot.startFrame.resourceId)
+      if (!previz && shot.startFrame.mode === 'resource' && shot.startFrame.resourceId)
         firstFrame = { uri: await resourceUri(shot.startFrame.resourceId, true), source: 'resource' };
       // A remake of a sequence's segment keeps the sequence's look (docs/design/multi-shot.md#splitting-and-verification)
-      if (!firstFrame && startFrame)
+      if (!previz && !firstFrame && startFrame)
         firstFrame = { uri: await deps.media.pngDataUri(projectId, startFrame, 1920), source: 'sequence' };
       // An approved, current storyboard frame is the first frame: no second image generation
       // (docs/design/storyboard.md#video-pass).
-      if (!firstFrame && shot.board && boardState(shot, docs) === 'approved') {
+      if (!previz && !firstFrame && shot.board && boardState(shot, docs) === 'approved') {
         keyframeRef = shot.board.keyframe;
         keyframeReport = shot.board.consistency;
         imageModel = shot.board.request.imageModel;
         firstFrame = { uri: await deps.media.pngDataUri(projectId, keyframeRef, 1920), source: 'storyboard' };
       }
-      if (!firstFrame && settings.generation.keyframes) {
+      if (!previz && !firstFrame && settings.generation.keyframes) {
         const keyframeStarted = Date.now();
         const kf = await generateKeyframe(deps, ctx, {
           shotCtx: {
@@ -316,7 +334,7 @@ export async function shotGenerate(deps: HandlerDeps, ctx: JobContext) {
       // The end frame (docs/design/directing.md): generated and verified like the start keyframe (R4), or a resource.
       let endFrameInput: { uri: string; source: 'generated' | 'resource' } | null = null;
       let endKeyframe: MediaRef | null = null;
-      const lastFrameAccepted = videoLimits.limits?.supports_last_frame !== false;
+      const lastFrameAccepted = !previz && videoLimits.limits?.supports_last_frame !== false;
       if (shot.endFrame.mode === 'resource' && shot.endFrame.resourceId && lastFrameAccepted)
         endFrameInput = { uri: await resourceUri(shot.endFrame.resourceId, true), source: 'resource' };
       if (shot.endFrame.mode === 'generate' && lastFrameAccepted) {
@@ -371,7 +389,7 @@ export async function shotGenerate(deps: HandlerDeps, ctx: JobContext) {
             source: 'generated',
           };
       }
-      if (shot.endFrame.mode !== 'none' && !lastFrameAccepted)
+      if (shot.endFrame.mode !== 'none' && !lastFrameAccepted && !previz)
         ctx.log.warn(
           { model: videoLimits.model },
           'the video model takes no last frame; the end frame is not used',
@@ -391,7 +409,14 @@ export async function shotGenerate(deps: HandlerDeps, ctx: JobContext) {
                 reasoningBudget: stagingReasoningBudget(shotCtx.settings.consistency),
               })
           : null;
-      const videoCtx: ShotContext = frameSeen ? { ...shotCtx, frameSeen } : shotCtx;
+      const videoCtx: ShotContext = previzRefs
+        ? {
+            ...shotCtx,
+            referenceLabels: previzRefs.referenceLabels.slice(0, previzRefs.referenceUris.length),
+          }
+        : frameSeen
+          ? { ...shotCtx, frameSeen }
+          : shotCtx;
       // The motion reference, when the model accepts reference videos.
       const motionReference =
         shot.motionReference && videoLimits.limits?.supports_reference_video !== false
@@ -428,7 +453,7 @@ export async function shotGenerate(deps: HandlerDeps, ctx: JobContext) {
         lastFrameUri: endFrameInput?.uri,
         referenceVideoUri,
         variation,
-        referenceUris,
+        referenceUris: previzRefs ? previzRefs.referenceUris : referenceUris,
         attempt,
         model: videoModel,
         limits: videoLimits.limits,
@@ -709,7 +734,7 @@ export async function shotGenerate(deps: HandlerDeps, ctx: JobContext) {
           seed: videoReq.parameters?.seed ?? 0,
           durationSec: videoReq.parameters?.duration_seconds ?? shot.durationSec,
           firstFrameSource: firstFrame?.source ?? 'none',
-          referenceCount: referenceUris.length,
+          referenceCount: previzRefs ? previzRefs.referenceUris.length : referenceUris.length,
           lastFrameSource: endFrameInput?.source ?? null,
           motionReference,
           multiShot: null,

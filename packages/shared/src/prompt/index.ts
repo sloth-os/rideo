@@ -1,4 +1,11 @@
-import { cameraMove, lensFragment, MOTION_REFERENCE_PHRASES, VARIATION_SEED_STEP } from '../directing';
+import {
+  cameraMove,
+  lensFragment,
+  MOTION_REFERENCE_PHRASES,
+  PREVIZ_AVOID,
+  PREVIZ_FRAME_PHRASE,
+  VARIATION_SEED_STEP,
+} from '../directing';
 import {
   approvedReferences,
   type Character,
@@ -296,8 +303,13 @@ export interface ShotContext {
    * sentences that name one (docs/design/first-pass.md#what-a-frame-does-not-show-is-not-named).
    */
   hiddenProps?: string[];
-  /** Version 2: what each reference image of a keyframe request shows, in order (docs/design/continuity.md). */
+  /**
+   * Version 2: what each reference image of a keyframe request shows, in order (docs/design/continuity.md); a previz
+   * take's images too (docs/design/director-desk.md#previz-the-take-re-renders-the-staged-shot).
+   */
   referenceLabels?: string[];
+  /** A storyboard frame whose first image is the shot's previz poster (docs/design/director-desk.md#previz-the-take-re-renders-the-staged-shot). */
+  previzFrame?: boolean;
   /**
    * Version 2, a video that starts from a frame: the shot's description and action as that frame shows them
    * (`frame.reconcile`, docs/design/first-pass.md#the-video-reads-its-first-frame), in place of the planned ones.
@@ -529,6 +541,9 @@ function compileShotPromptV2(
 ): string {
   const { shot, settings } = ctx;
   const video = mode === 'video';
+  // A previz take re-renders the desk's clay render from references, with no first frame
+  // (docs/design/director-desk.md#previz-the-take-re-renders-the-staged-shot)
+  const previz = video && !!opts.motionReference && isPrevizShot(shot);
   const location = (ctx.elements ?? []).find((e) => e.kind === 'location');
   // A video prompt describes this one shot: its structure first, as Wan reads the structure from the prompt, and
   // nothing a model could play as another shot (docs/design/continuity.md#what-the-video-model-reads)
@@ -539,7 +554,7 @@ function compileShotPromptV2(
   lines.push(
     styleHeader(ctx.screenplay, settings, video ? 'motion' : 'still', {
       camera: !video,
-      light: !(video && startsFromFrame(settings)),
+      light: !(video && startsFromFrame(settings) && !previz),
     }),
   );
   const sceneText = sceneLine(ctx.scene, location, {
@@ -556,14 +571,18 @@ function compileShotPromptV2(
     lines.push(
       mode === 'keyframe'
         ? `Characters (keep identities exactly as described and as in the reference images): ${ctx.characters.map((c) => identityFragment(c, shot)).join(' ')}`
-        : `Characters (keep identities exactly as in the first frame and the reference images): ${ctx.characters.map((c) => compactIdentity(c, shot)).join(' ')}`,
+        : previz
+          ? `Characters (keep identities exactly as in their reference images): ${ctx.characters.map((c) => compactIdentity(c, shot)).join(' ')}`
+          : `Characters (keep identities exactly as in the first frame and the reference images): ${ctx.characters.map((c) => compactIdentity(c, shot)).join(' ')}`,
     );
   }
   const inFrame = inFrameLine(ctx, mode);
   if (inFrame) lines.push(inFrame);
   lines.push(...elementLines(ctx.elements ?? []));
+  if (previz) lines.push(...previzLines(ctx));
   if (mode === 'keyframe') {
     if (clean(ctx.correction ?? '')) lines.push(`Make sure: ${clean(ctx.correction!)}.`);
+    if (ctx.previzFrame) lines.push(PREVIZ_FRAME_PHRASE);
     if (ctx.referenceLabels?.length)
       lines.push(
         `Reference images, in order: ${ctx.referenceLabels.map((l, i) => `${i + 1} ${l}`).join('; ')}.`,
@@ -578,8 +597,37 @@ function compileShotPromptV2(
   const sound = soundBlockV2(settings, { lines: shot.dialogue.some((d) => clean(d.line)) });
   if (sound) lines.push(sound);
   lines.push(PHYSICS_LINE);
-  lines.push(`Avoid: ${EXCLUSIONS_MOTION}${avoidsTheLens(ctx) ? `, ${LOOKING_INTO_CAMERA}` : ''}.`);
+  lines.push(
+    `Avoid: ${EXCLUSIONS_MOTION}${avoidsTheLens(ctx) ? `, ${LOOKING_INTO_CAMERA}` : ''}${previz ? `, ${PREVIZ_AVOID}` : ''}.`,
+  );
   return lines.join(' ');
+}
+
+/** A shot whose take re-renders the desk's clay previz (docs/design/director-desk.md#previz-the-take-re-renders-the-staged-shot). */
+export function isPrevizShot(shot: Pick<Shot, 'motionReference'>): boolean {
+  return shot.motionReference?.mode === 'previz';
+}
+
+const SIDE_WORDS = { left: 'on the left', centre: 'in the centre', right: 'on the right' } as const;
+
+/**
+ * A previz take's own lines: what each reference image shows, in Wan's "Image N" form, and which clay figure is whom
+ * where the plan places them (docs/design/director-desk.md#previz-the-take-re-renders-the-staged-shot).
+ */
+export function previzLines(ctx: Pick<ShotContext, 'shot' | 'characters' | 'referenceLabels'>): string[] {
+  const lines: string[] = [];
+  const labels = (ctx.referenceLabels ?? []).filter((l) => clean(l));
+  if (labels.length)
+    lines.push(
+      `Reference images, for the looks only: ${labels.map((l, i) => `Image ${i + 1} is ${clean(l)}`).join('; ')}.`,
+    );
+  const names = new Map(ctx.characters.map((c) => [c.id, c.name]));
+  const placed = (ctx.shot.layout ?? []).filter((p) => names.has(p.characterId));
+  if (placed.length)
+    lines.push(
+      `In Video 1, ${placed.map((p) => `${names.get(p.characterId)} is the figure ${SIDE_WORDS[p.side]}`).join(', ')}.`,
+    );
+  return lines;
 }
 
 /** What a frame corrected by an edit of itself keeps (docs/design/first-pass.md#frames-that-follow-their-shot). */
@@ -950,28 +998,35 @@ export function compileVideoRequest(
   },
 ): GatewayVideoRequest {
   const { shot, settings } = ctx;
+  const referenceVideo =
+    opts.referenceVideoUri && opts.limits?.supports_reference_video !== false
+      ? opts.referenceVideoUri
+      : undefined;
+  // A previz take re-renders its clip from references alone: no first or last frame on any model
+  // (docs/design/director-desk.md#previz-the-take-re-renders-the-staged-shot)
+  const previz = !!referenceVideo && isPrevizShot(shot);
+  const firstFrameUri = previz ? undefined : opts.firstFrameUri;
+  const lastFrameUri = previz ? undefined : opts.lastFrameUri;
   const framed =
-    (!!opts.firstFrameUri && opts.limits?.supports_first_frame !== false) ||
-    (!!opts.lastFrameUri && opts.limits?.supports_last_frame !== false);
+    (!!firstFrameUri && opts.limits?.supports_first_frame !== false) ||
+    (!!lastFrameUri && opts.limits?.supports_last_frame !== false);
   // A frame and references cannot travel together on some models (Wan 3.0): the frame wins, as the gateway would
   // decide, without carrying the reference images there (docs/design/continuity.md#prompts-version-2)
   const refs =
     opts.limits?.supports_reference_image === false ||
     (framed && opts.limits?.exclusive_frames_and_references)
       ? []
-      : opts.referenceUris;
-  const referenceVideo =
-    opts.referenceVideoUri && opts.limits?.supports_reference_video !== false
-      ? opts.referenceVideoUri
-      : undefined;
+      : previz && opts.limits?.max_input_images !== undefined
+        ? opts.referenceUris.slice(0, opts.limits.max_input_images)
+        : opts.referenceUris;
   const input: GatewayVideoRequest['input'] = [
     { type: 'text', text: compileShotPrompt(ctx, 'video', { motionReference: !!referenceVideo }) },
   ];
-  if (opts.firstFrameUri && opts.limits?.supports_first_frame !== false) {
-    input.push({ type: 'image', uri: opts.firstFrameUri, role: 'first_frame' });
+  if (firstFrameUri && opts.limits?.supports_first_frame !== false) {
+    input.push({ type: 'image', uri: firstFrameUri, role: 'first_frame' });
   }
-  if (opts.lastFrameUri && opts.limits?.supports_last_frame !== false)
-    input.push({ type: 'image', uri: opts.lastFrameUri, role: 'last_frame' });
+  if (lastFrameUri && opts.limits?.supports_last_frame !== false)
+    input.push({ type: 'image', uri: lastFrameUri, role: 'last_frame' });
   for (const uri of refs) input.push({ type: 'image', uri, role: 'reference_image' });
   if (referenceVideo) input.push({ type: 'video', uri: referenceVideo, role: 'reference_video' });
   for (const uri of opts.referenceAudioUris ?? [])

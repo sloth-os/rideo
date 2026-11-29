@@ -1,4 +1,4 @@
-import type { Clip, Job, Shot, Take } from '@rideo/shared';
+import { boardState, type Clip, type Job, type Shot, type Take } from '@rideo/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { makeFootage, makeStill, uploadReady } from '../helpers/media';
 import { ApiError, expectSucceeded, readyStoryProject, type Stack, startStack } from '../helpers/stack';
@@ -146,6 +146,59 @@ describe('directing controls', () => {
     expect(video.input.map((p: { role?: string }) => p.role)).toEqual(
       expect.arrayContaining(['first_frame', 'reference_video']),
     );
+  }, 300_000);
+
+  it("draws a previz shot's frame from the clay render and re-renders it from references", async () => {
+    // docs/design/director-desk.md#previz-the-take-re-renders-the-staged-shot, on a model with Wan 3.0's rules
+    const { pid, clip, shot } = await planned({ models: { video: 'mock-wan3-v1' } });
+    const clay = await uploadReady(stack, pid, await makeFootage(stack.dataDir), {
+      mime: 'video/mp4',
+      name: 'desk-c1-s1-previz.mp4',
+      role: 'reference',
+    });
+    const stateOf = async () => (await stack.api<any>('GET', `/projects/${pid}/state`)).docs;
+    const shotOf = async () =>
+      ((await stateOf()).clips[clip.id] as Clip).shots.find((s) => s.id === shot.id)!;
+    await stack.api('PATCH', `/projects/${pid}/clips/${clip.id}/shots/${shot.id}`, {
+      motionReference: { resourceId: clay.id, mode: 'previz' },
+    });
+    // the frame: the clip's first frame goes first, and the prompt keeps its layout
+    const board = await stack.api<Job>(
+      'POST',
+      `/projects/${pid}/clips/${clip.id}/shots/${shot.id}/board/generate`,
+    );
+    expectSucceeded(await stack.waitJob(pid, board.id));
+    const drawn = (await shotOf()).board!;
+    const image = requestOf(drawn.gatewayTaskIds[0]!);
+    expect(image.input[0].text).toContain('The first image is a white clay previz of this frame');
+    expect(image.input[0].text).toContain('1 the clay previz of this frame (its layout only)');
+    expect(image.input[1]).toMatchObject({ type: 'image' });
+    expect(image.input[1].uri).toMatch(/^data:image\/png;base64,/);
+    // the take: the cast's references and the clip, no frame, though the shot has a frame
+    const take = await generate(pid, clip, shot);
+    expect(take.request.firstFrameSource).toBe('none');
+    expect(take.keyframe).toBeNull();
+    expect(take.request.motionReference).toEqual({ resourceId: clay.id, mode: 'previz' });
+    expect(take.request.referenceCount).toBeGreaterThan(0);
+    const video = requestOf(take.gatewayTaskIds.find((id) => id.startsWith('vid_'))!);
+    const roles = video.input.map((p: { role?: string }) => p.role);
+    expect(roles).not.toContain('first_frame');
+    expect(roles).not.toContain('last_frame');
+    expect(roles.filter((r: string) => r === 'reference_video')).toHaveLength(1);
+    expect(roles.filter((r: string) => r === 'reference_image')).toHaveLength(take.request.referenceCount);
+    expect(video.input[0].text).toContain('Video 1 is a white clay previz render of this shot');
+    expect(video.input[0].text).toContain('Reference images, for the looks only: Image 1 is');
+    // a new previz outdates the frame; the take was made without drawing one
+    const again = await uploadReady(stack, pid, await makeFootage(stack.dataDir), {
+      mime: 'video/mp4',
+      name: 'desk-c1-s1-previz-2.mp4',
+      role: 'reference',
+    });
+    expect(boardState(await shotOf(), await stateOf())).toBe('unapproved');
+    await stack.api('PATCH', `/projects/${pid}/clips/${clip.id}/shots/${shot.id}`, {
+      motionReference: { resourceId: again.id, mode: 'previz' },
+    });
+    expect(boardState(await shotOf(), await stateOf())).toBe('outdated');
   }, 300_000);
 
   it('generates variations with offset seeds to compare', async () => {

@@ -1,6 +1,7 @@
 import { isStale, takeState } from '../consistency';
 import {
   compileShotPrompt,
+  isPrevizShot,
   orderedShotCharacters,
   orderedShotElements,
   promptVersionOf,
@@ -73,8 +74,11 @@ export function shotContextOf(shot: Shot, docs: BoardDocs, clip?: Clip): ShotCon
  * around it outdated).
  */
 export function boardPromptHash(ctx: ShotContext): string {
+  // A frame drawn from a previz is outdated when the previz is attached, replaced or removed
+  // (docs/design/director-desk.md#previz-the-take-re-renders-the-staged-shot)
+  const previz = isPrevizShot(ctx.shot) ? `\nprevi:${ctx.shot.motionReference!.resourceId}` : '';
   return fnv1a32(
-    `${compileShotPrompt({ ...ctx, sceneReference: false, previousEndState: null, offscreen: [], referenceLabels: [] }, 'keyframe')}\n${ctx.shot.negativePrompt ?? ''}`,
+    `${compileShotPrompt({ ...ctx, sceneReference: false, previousEndState: null, offscreen: [], referenceLabels: [], previzFrame: false }, 'keyframe')}\n${ctx.shot.negativePrompt ?? ''}${previz}`,
   ).toString(16);
 }
 
