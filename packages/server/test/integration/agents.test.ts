@@ -291,6 +291,21 @@ describe('agents over MCP', () => {
         const r = await client.callTool({ name, arguments: args });
         return { error: !!r.isError, body: JSON.parse((r.content as { text: string }[])[0]!.text) };
       };
+      // An identity update changes only the fields it names, over MCP as over REST (R2).
+      const own = await stack.api<{ id: string }>('POST', '/projects', { kind: 'story', title: 'Identity' });
+      const ada = await call('character_create', {
+        projectId: own.id,
+        name: 'Ada',
+        identity: { build: 'tall and wiry' },
+      });
+      expect(ada.error).toBe(false);
+      const updated = await call('character_update', {
+        projectId: own.id,
+        characterId: ada.body.id,
+        identity: { hair: 'grey braid' },
+      });
+      expect(updated.error).toBe(false);
+      expect(updated.body.identity).toMatchObject({ build: 'tall and wiry', hair: 'grey braid' });
       // Variations of every shot: one job per new take
       const vary = await call('batch_variations', { projectId: pid, clipId: clip.id, count: 2 });
       expect(vary.error).toBe(false);

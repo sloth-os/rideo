@@ -19,7 +19,7 @@ as a prompt-writing tip:
 | # | Rule | Where it is enforced |
 |---|---|---|
 | R1 | **Lock before use.** Generating a shot fails with `character_not_locked` if any of its characters is unlocked or has no approved reference. | `ShotPipeline` precondition |
-| R2 | **Locked identity is immutable.** Updating identity, wardrobe or references of a locked character fails with `character_locked`. Unlock → edit → lock increments `lock.version`. | `StoryService.updateCharacter` |
+| R2 | **Locked identity is immutable.** Updating identity, wardrobe or references of a locked character fails with `character_locked`. Unlock → edit → lock increments `lock.version`. An update changes only the identity fields it names: the others keep their values (the input schema has no defaults, so a `{identity: {hair}}` update never resets the build or the face). | `StoryService.updateCharacter`, `IdentityInputSchema` |
 | R3 | **Deterministic conditioning.** Every keyframe and video request is compiled by pure functions (`compileKeyframeRequest`, `compileVideoRequest` in `shared/prompt`) from the locked identity: identical identity text, references in fixed view priority, stable seeds. | shared prompt compiler |
 | R4 | **Verification gate.** Keyframes and video frames are judged against the references. Video generation starts only from a passing keyframe. Failures are retried with a new seed up to `maxAttempts`. | `ConsistencyGate` |
 | R5 | **Continuity chaining.** A shot marked `continuity: "continuous"` starts from the last frame of the previous shot's selected, passing take (`first_frame`). | compiler + pipeline |

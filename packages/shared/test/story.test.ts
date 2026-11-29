@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   appendScenes,
+  CharacterUpdateInputSchema,
   fitOutline,
   mergeCharacters,
   nameIndex,
@@ -197,5 +198,15 @@ describe('edit suggestions', () => {
     expect(
       suggestionFromLlm({ kind: 'title', text: 'Hi', start: 0, duration: 2, confidence: 7 }, 30)?.confidence,
     ).toBe(0.5);
+  });
+});
+
+describe('character updates', () => {
+  it('carry only the identity fields they name, so an update never resets the others (R2)', () => {
+    const update = CharacterUpdateInputSchema.parse({ identity: { distinguishingMarks: 'a curly tail' } });
+    expect(update.identity).toEqual({ distinguishingMarks: 'a curly tail' });
+    const merged = { ...f.character().identity, build: 'a small baby monkey', ...update.identity };
+    expect(merged.build).toBe('a small baby monkey');
+    expect(CharacterUpdateInputSchema.parse({ identity: { hair: '' } }).identity).toEqual({ hair: '' });
   });
 });

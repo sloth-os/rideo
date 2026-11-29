@@ -101,7 +101,7 @@ or keep going and `job_wait` until a tab picks the job up.
 | `animatic_build` | `projectId`, `musicResourceId?`, `captions?` → `{frames, durationSec}` |
 | `shotlist_get` | `projectId` → `{csv}` |
 | `character_create` | `projectId`, `name`, `role?`, `summary?`, `identity?`, `wardrobe?[]` |
-| `character_update` | `projectId`, `characterId`, fields, `voice?: {description}` (rejected while locked) |
+| `character_update` | `projectId`, `characterId`, fields, `voice?: {description}` (rejected while locked); `identity` changes only the fields it names, as REST's PATCH does ([R2](character-consistency.md)) |
 | `character_generate_refs` | `projectId`, `characterId`, `views?[]` → job |
 | `character_add_reference` | `projectId`, `characterId`, `uri` (https or data URI), `view?`, `consent` (`{depictsRealPerson, subject?, grantedBy?, grantedAt?, scope?, evidence?}`) |
 | `character_set_reference_approval` | `projectId`, `characterId`, `referenceId`, `approved` |

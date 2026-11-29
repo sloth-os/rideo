@@ -1,7 +1,12 @@
 import { z } from 'zod';
 import { AuditEventTypeSchema } from './accounts';
 import { EditSuggestionSchema } from './analysis';
-import { CharacterRoleSchema, ConsentInputSchema, IdentitySchema, ReferenceViewSchema } from './character';
+import {
+  CharacterRoleSchema,
+  ConsentInputSchema,
+  type IdentitySchema,
+  ReferenceViewSchema,
+} from './character';
 import {
   CameraSchema,
   EditKindSchema,
@@ -226,11 +231,29 @@ export const WardrobeInputSchema = z.object({
   default: z.boolean().optional(),
 });
 
+/**
+ * An identity as a create or an update sends it: only the fields it names. `IdentitySchema.partial()` kept the stored
+ * schema's `default('')`, which zod 4 applies inside `.partial()`, so `{identity: {hair}}` came back with the build,
+ * the face and the rest as '' and the update's merge erased them (docs/design/character-consistency.md, R2).
+ */
+export const IdentityInputSchema = z.object({
+  age: z.string().max(100).optional(),
+  gender: z.string().max(100).optional(),
+  ethnicity: z.string().max(200).optional(),
+  build: z.string().max(200).optional(),
+  height: z.string().max(100).optional(),
+  face: z.string().max(1000).optional(),
+  hair: z.string().max(500).optional(),
+  eyes: z.string().max(300).optional(),
+  skin: z.string().max(300).optional(),
+  distinguishingMarks: z.string().max(1000).optional(),
+}) satisfies z.ZodType<Partial<z.infer<typeof IdentitySchema>>>;
+
 export const CharacterInputSchema = z.object({
   name: z.string().min(1).max(120),
   role: CharacterRoleSchema.optional(),
   summary: z.string().max(4000).optional(),
-  identity: IdentitySchema.partial().optional(),
+  identity: IdentityInputSchema.optional(),
   wardrobe: z.array(WardrobeInputSchema).optional(),
   personality: z.string().max(2000).optional(),
   voice: z.object({ description: z.string().max(1000) }).optional(),

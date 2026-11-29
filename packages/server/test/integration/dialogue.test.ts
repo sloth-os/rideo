@@ -89,8 +89,16 @@ describe('voices', () => {
       }),
       'voice_locked',
     );
-    // The face lock is independent: editing the identity still works while the voice is locked.
+    // The face lock is independent: editing the identity still works while the voice is locked, and an update changes
+    // only the identity fields it names (R2): the build set before keeps its value.
+    await stack.api('PATCH', `/projects/${p.id}/characters/${c.id}`, {
+      identity: { build: 'tall and wiry' },
+    });
     await stack.api('PATCH', `/projects/${p.id}/characters/${c.id}`, { identity: { hair: 'grey braid' } });
+    expect((await state(p.id)).docs.characters[c.id].identity).toMatchObject({
+      build: 'tall and wiry',
+      hair: 'grey braid',
+    });
     await stack.api('POST', `/projects/${p.id}/characters/${c.id}/voice/unlock`);
     expect(
       (await stack.api<any>('POST', `/projects/${p.id}/characters/${c.id}/voice/lock`)).voice.lock.version,
