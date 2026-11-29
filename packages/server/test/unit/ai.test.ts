@@ -28,7 +28,7 @@ import {
 } from '../../src/ai/tasks';
 import { AppError } from '../../src/errors';
 import type { ProxyClient } from '../../src/gateway/proxy-client';
-import { screenplayReviewInput } from '../../src/jobs/handlers/ai-review';
+import { forReview, screenplayReviewInput } from '../../src/jobs/handlers/ai-review';
 import { Metrics } from '../../src/metrics';
 
 /** Every picture score a scene's review must give (`REQUIRED_SCORES`). */
@@ -637,6 +637,49 @@ describe('the screenplay reviewer (docs/design/ai-review.md#how-a-review-runs)',
     const input = screenplayReviewInput(docs, { shotSeconds: { min: 2, max: 10 }, ...VIDEO_MODEL_FACTS });
     expect(input.screenplay.outline.map((b) => b.written)).toEqual([true, false, false]);
     expect(SYSTEM_PROMPTS['screenplay.review']).toContain('never ask for them to be written now');
+  });
+
+  it('reads beats and summaries whole, and cuts a long action at a sentence, never in a word', () => {
+    // docs/design/ai-review.md#how-a-review-runs: a beat cut at 1,500 characters read as "truncated mid-sentence"
+    const long = `${'Sammy walks on. '.repeat(120)}And the monkeys offer the next stage of the climb.`;
+    expect(long.length).toBeGreaterThan(1500);
+    const scene = {
+      id: newId('scene'),
+      index: 0,
+      beatId: null,
+      heading: 'EXT. CLEARING - DAY',
+      location: 'Clearing',
+      timeOfDay: 'day',
+      summary: 'They meet.',
+      action: `${'Pip copies Sammy. '.repeat(400)}The end.`,
+      dialogue: [],
+      characterIds: [],
+      locationId: null,
+      elementIds: [],
+      estDurationSec: 30,
+      continuity: '',
+    };
+    const beat = {
+      id: newId('beat'),
+      index: 0,
+      title: 'The Funny Little Dance',
+      summary: long,
+      purpose: 'turn',
+      estDurationSec: 25,
+      sceneId: scene.id,
+    };
+    const docs = f.docs({
+      screenplay: f.screenplay({ outline: [beat], scenes: [scene] }),
+      characters: { [f.character().id]: f.character({ summary: 'Pip is small. '.repeat(100) }) },
+    });
+    const input = screenplayReviewInput(docs, { shotSeconds: { min: 2, max: 10 }, ...VIDEO_MODEL_FACTS });
+    expect(input.screenplay.outline[0]!.summary).toBe(long);
+    expect(input.cast[0]!.summary).toHaveLength(1400);
+    const action = input.screenplay.scenes[0]!.action;
+    expect(action.length).toBeLessThanOrEqual(6004);
+    expect(action.endsWith('Pip copies Sammy. […]')).toBe(true);
+    expect(forReview('One two three', 7)).toBe('One two […]');
+    expect(forReview('Short.', 100)).toBe('Short.');
   });
 });
 

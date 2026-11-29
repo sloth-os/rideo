@@ -194,8 +194,12 @@ rewritten as numbered shots. Each outline beat says whether its scene is written
 writes the opening scenes (at least the pilot) and production writes each later scene from its beat just before it is
 filmed ([batch generation](generation-pipeline.md#batch-generation)), so the reviewer judges unwritten beats as an
 outline and never asks for them to be written now; its second review of the swimming film, without that, failed on
-"only two scenes are written for a five-minute film". It answers scores, a summary, strengths, issues and
-recommendations, each scene named by its number.
+"only two scenes are written for a five-minute film". Beats' and characters' summaries go whole (their schemas bound
+them at 4,000 characters); a synopsis or a scene's action over 6,000 characters is cut at its last sentence end before
+that and marked `[…]`, never in a word. Beat summaries were cut at 1,500 characters until November 29, 2026: the
+hiking film's revisions grew one beat to 1,533, and the third review marked it a major story issue ("the outline
+summary ends '…and the monkeys o'"), a fault only its own input had. It answers scores, a summary, strengths, issues
+and recommendations, each scene named by its number.
 
 **Cast** (`cast.review`, lane `llm`, the vision model): one call per character (its whole identity, wardrobe and
 role, the film's style, every other character's look, and each of its references labelled by view) and one per element

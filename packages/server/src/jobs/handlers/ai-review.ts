@@ -51,6 +51,26 @@ const byIndex = <T extends { index: number }>(a: T, b: T) => a.index - b.index;
 /** Storyboard scene reviews in flight at once (docs/design/first-pass.md#efficiency). */
 const SCENE_REVIEW_CONCURRENCY = 3;
 
+/**
+ * A long text as the reviewer reads it: whole up to `max`, else cut at the last sentence end before it and marked
+ * `[…]`, never in the middle of a word (docs/design/ai-review.md#the-document): a sentence cut short reads as a fault
+ * of the screenplay ("the beat is truncated mid-sentence").
+ */
+export function forReview(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const head = text.slice(0, max);
+  const sentence = Math.max(
+    head.lastIndexOf('. '),
+    head.lastIndexOf('! '),
+    head.lastIndexOf('? '),
+    head.lastIndexOf('.\n'),
+  );
+  // else at a word's end: the head itself when the text goes on with a space, else its last space
+  const word = /\s/.test(text[max] ?? '') ? max : head.lastIndexOf(' ');
+  const cut = sentence > 0 ? sentence + 1 : word > 0 ? word : max;
+  return `${head.slice(0, cut).trimEnd()} […]`;
+}
+
 /** The screenplay as the reviewer and the reviser read it (scenes numbered from 1 in order). */
 export function screenplayReviewInput(docs: ProjectDocs, video: VideoModelFacts): ScreenplayReviewInput {
   const sp = docs.screenplay!;
@@ -69,7 +89,7 @@ export function screenplayReviewInput(docs: ProjectDocs, video: VideoModelFacts)
     screenplay: {
       title: sp.title,
       logline: sp.logline,
-      synopsis: sp.synopsis.slice(0, 6000),
+      synopsis: forReview(sp.synopsis, 6000),
       genre: sp.genre,
       tone: sp.tone,
       style: [sp.style.visual, sp.style.palette, sp.style.lighting, sp.style.camera]
@@ -78,7 +98,8 @@ export function screenplayReviewInput(docs: ProjectDocs, video: VideoModelFacts)
       outline: [...sp.outline].sort(byIndex).map((b) => ({
         index: b.index,
         title: b.title,
-        summary: b.summary.slice(0, 1500),
+        // whole: a beat's summary is at most 4,000 characters (OutlineBeatSchema)
+        summary: b.summary,
         purpose: b.purpose,
         estDurationSec: b.estDurationSec,
         // A beat with a scene is written (as the batch reads it: nextUnwrittenBeats)
@@ -91,7 +112,7 @@ export function screenplayReviewInput(docs: ProjectDocs, video: VideoModelFacts)
         timeOfDay: s.timeOfDay,
         continuity: s.continuity,
         summary: s.summary,
-        action: s.action.slice(0, 6000),
+        action: forReview(s.action, 6000),
         dialogue: s.dialogue.map((d) => ({ character: d.character, line: d.line })),
         characters: s.characterIds.map(nameOf).filter(Boolean),
         props: s.elementIds.map((id) => elementName(id)).filter(Boolean),
@@ -101,7 +122,8 @@ export function screenplayReviewInput(docs: ProjectDocs, video: VideoModelFacts)
     cast: Object.values(docs.characters).map((c: Character) => ({
       name: c.name,
       role: c.role,
-      summary: c.summary.slice(0, 600),
+      // whole: a character's summary is at most 4,000 characters (CharacterSchema)
+      summary: c.summary,
       look: compactIdentity(c),
       voice: voicePhrase(c),
     })),
