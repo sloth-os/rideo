@@ -175,8 +175,12 @@ export async function shotBoard(deps: HandlerDeps, ctx: JobContext) {
       dir,
       headCrop: headCropped({ shot, settings }),
     });
-    // The scene's first frame as one more image, as for the video pass's keyframes (docs/design/storyboard.md#jobs)
-    const sceneFrame = promptVersionOf(settings) >= 2 ? boardSceneReference(clip, shot, docs) : null;
+    // The scene's first frame as one more image, as for the video pass's keyframes (docs/design/storyboard.md#jobs);
+    // with version 4 never for a frame drawn from its previz, whose clay gives every position
+    // (docs/design/director-desk.md#previz-the-take-re-renders-the-staged-shot)
+    const fromPreviz = isPrevizShot(shot) && promptVersionOf(settings) >= 4;
+    const sceneFrame =
+      promptVersionOf(settings) >= 2 && !fromPreviz ? boardSceneReference(clip, shot, docs) : null;
     const maxImages = imageLimits.limits?.max_input_images;
     const withScene =
       sceneFrame &&

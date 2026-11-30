@@ -339,7 +339,7 @@ video as "the sole blueprint", the prompt saying to "change nothing except mater
 |---|---|---|
 | Video request | the cast's and the places' reference images, as many as the **video** model takes (`max_input_images`; two views a character, then the elements, a sheet beyond that), then the clip as `reference_video`; no first or last frame | the first frame (the board, a keyframe or the previous take) and, where the model allows, references |
 | Video prompt | the shot's prompt with the previz line in place of a motion phrase, what each image shows (`Image 1 is Sammy (front view); …`), where each figure stands when the plan places it (`In Video 1, Sammy is the figure on the left; …`) and what must not change | as before |
-| Storyboard frame | the clip's first frame first, "keep its composition … change only the materials and colors", then the cast's and the places' references and the scene's first frame; with prompt version 4 the scene's first frame lends its look only (the place's and props' materials and colours, the ground, the weather, the light): where everything stands, the camera and the framing come from the clay. Attaching, replacing or removing the previz makes the frame *outdated* | the references and the scene's first frame |
+| Storyboard frame | the clip's first frame first, "keep its composition … change only the materials and colors", then the cast's and the places' references, and (before prompt version 4) the scene's first frame; attaching, replacing or removing the previz makes the frame *outdated* | the references and the scene's first frame |
 | Not used | the keyframe step, the start and end frames, the previous take's last frame, the first frame's reading | – |
 
 Wan 3.0 takes reference videos only without a first or last frame (`exclusive_frames_and_references`), so a previz
@@ -356,11 +356,16 @@ words alone broke a scene's geography from shot to shot (storyboard continuity 4
 and the video model added its own (doubled props, morphs): a staged set gives every shot the same places, objects and
 paths.
 
-**The opening frame lends its look only.** Version 3 tells every later frame to keep the opening frame's landmarks
-where they stand. A frame drawn from its previz then has two layouts: the hiking film's forest scene (November 30,
-2026) staged its last wide with the walkers past the pine they tripped at, and the frame put the pine back where the
-opening frame has it, ahead of them ("the exit shot is a copy of the opening shot", a critical in two of three review
-answers). With version 4 a previz frame takes the place's look from the opening frame and every position from the clay.
+**No opening frame.** Version 3 draws every later frame with the scene's opening frame as one more image, told to
+keep its landmarks where they stand. A frame drawn from its previz then has two layouts, and Seedream 5.5 copied the
+opening frame's: the hiking film's forest scene (November 30, 2026) staged its last wide with the walkers past the pine
+they tripped at, and the frame put the pine back ahead of them, as the opening frame has it ("the exit shot is a copy
+of the opening shot", a critical in two of three review answers). Telling it to take the opening frame's look only
+(ed3dcdf) did not stop it: the same scene's two-shot of the hug was drawn as the opening trip again, and the last wide
+again had the pine ahead (criticals in every answer). So with prompt version 4 a frame drawn from its previz gets no
+opening frame: the clay gives every position, the places' references give their look. Drawn both ways from the same
+request, the opening wide of the meadow kept its layout and its look either way (two drawings each). The staging check
+still reads the frame against the opening frame.
 
 **Attaching one.** The desk's export (`export_video {preset: 'reference'}`, look `clay`) writes a clip and a poster
 per shot. The clip is uploaded with its probe and its poster (`POST /api/projects/:id/uploads`, role `reference`, the

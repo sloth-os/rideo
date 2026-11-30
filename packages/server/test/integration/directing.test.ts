@@ -174,7 +174,7 @@ describe('directing controls', () => {
     expect(image.input[0].text).toContain('1 the clay previz of this frame (its layout only)');
     expect(image.input[1]).toMatchObject({ type: 'image' });
     expect(image.input[1].uri).toMatch(/^data:image\/png;base64,/);
-    // A later previz frame takes only the look of the scene's opening frame (prompt version 4)
+    // A later previz frame is drawn without the scene's opening frame (prompt version 4)
     const later = [...(await stateOf()).clips[clip.id].shots]
       .sort((x: Shot, y: Shot) => x.index - y.index)
       .find((s: Shot) => s.index > shot.index);
@@ -190,8 +190,13 @@ describe('directing controls', () => {
       expectSucceeded(await stack.waitJob(pid, next.id));
       const laterShot = ((await stateOf()).clips[clip.id] as Clip).shots.find((s) => s.id === later.id)!;
       const text = requestOf(laterShot.board!.gatewayTaskIds[0]!).input[0].text as string;
-      expect(text).toContain('never from this image');
-      expect(text).not.toContain('keep its landmarks where they stand');
+      expect(text).not.toContain("this scene's opening frame");
+      // every image is one the prompt lists (the clay first): no opening frame after them
+      const labels = /Reference images, in order: ([^.]*)\./.exec(text)![1]!.split('; ');
+      const images = requestOf(laterShot.board!.gatewayTaskIds[0]!).input.filter(
+        (p: { type: string }) => p.type === 'image',
+      );
+      expect(images.length).toBe(labels.length);
     }
     // the take: the cast's references and the clip, no frame, though the shot has a frame
     const take = await generate(pid, clip, shot);

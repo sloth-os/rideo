@@ -13,8 +13,6 @@ import {
   PREVIZ_FRAME_LABEL,
   PREVIZ_FRAME_PHRASE,
   ProjectSettingsSchema,
-  SCENE_REFERENCE_PHRASE_PREVIZ,
-  SCENE_REFERENCE_PHRASE_V3,
   ShotSchema,
   shotContextOf,
   shotSeed,
@@ -200,29 +198,6 @@ describe('previz (docs/design/director-desk.md#previz-the-take-re-renders-the-st
     );
     expect(frame).toContain(PREVIZ_FRAME_PHRASE);
     expect(frame).toContain(`1 ${PREVIZ_FRAME_LABEL}; 2 Sammy (front view)`);
-    // Version 4: the opening frame lends its look only; version 3 keeps its landmarks where they stand
-    const opening = (settings: typeof v3) =>
-      compileShotPrompt(
-        {
-          ...vctx(),
-          settings,
-          previzFrame: true,
-          sceneReference: true,
-          referenceLabels: [PREVIZ_FRAME_LABEL],
-        },
-        'keyframe',
-      );
-    const v4 = ProjectSettingsSchema.parse({ generation: { promptVersion: 4 } });
-    expect(opening(v4)).toContain(SCENE_REFERENCE_PHRASE_PREVIZ);
-    expect(opening(v4)).not.toContain(SCENE_REFERENCE_PHRASE_V3);
-    expect(opening(v3)).toContain(SCENE_REFERENCE_PHRASE_V3);
-    // A frame drawn from words keeps version 3's phrase
-    expect(
-      compileShotPrompt(
-        { ...vctx(f.shot({ characterIds: previz.characterIds })), settings: v4, sceneReference: true },
-        'keyframe',
-      ),
-    ).toContain(SCENE_REFERENCE_PHRASE_V3);
     const plain = f.shot({ characterIds: previz.characterIds, layout: previz.layout });
     const hash = (shot: typeof previz) => boardPromptHash({ ...vctx(shot), referenceLabels: [] });
     expect(hash(previz)).not.toBe(hash(plain));
