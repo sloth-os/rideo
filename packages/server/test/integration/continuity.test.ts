@@ -190,6 +190,18 @@ describe('continuity-aware generation (prompt version 2)', () => {
     expect(busy.reduce((n, m) => n + Number(m[1]), 0)).toBeGreaterThanOrEqual(3);
   });
 
+  it('queues a shot again without spending its runs while the provider stays busy past a call (docs/design/ai-gateway.md#sdk-usage)', async () => {
+    const { pid, clip } = await plannedClip();
+    const shot = [...clip.shots].sort((a, b) => a.index - b.index)[1]!;
+    const before = stack.gw.counters.busy;
+    // More 429s than one call waits out (50 polls of 50 ms): the job runs again, and the spared runs do not count
+    stack.gw.busyCreates(14);
+    const job = await stack.api<Job>('POST', `/projects/${pid}/clips/${clip.id}/shots/${shot.id}/regenerate`);
+    const done = expectSucceeded(await stack.waitJob(pid, job.id, 180_000));
+    expect(done.attempts).toBe(1);
+    expect(stack.gw.counters.busy - before).toBe(14);
+  });
+
   it('creates projects with the latest prompts and quality checks, and plans with the brief, the level and lenses', async () => {
     const { pid, clip, state } = await plannedClip();
     const settings = state.docs.project.settings;

@@ -25,6 +25,11 @@ const execFileP = promisify(execFile);
 
 /** A chat call that mentions this is answered `503 system cpu overloaded`. */
 export const OVERLOAD_MARKER = '[provider overloaded]';
+/**
+ * A task create whose text mentions this is turned away with `429` every time, as ctaigw answers when other clients
+ * hold a model's concurrent slots (e2e specs share the mock; docs/design/ai-gateway.md#sdk-usage).
+ */
+export const BUSY_MARKER = '[provider busy]';
 
 export interface MockGatewayOptions {
   /** Bearer key required on /v1 and /proxy (open when unset). */
@@ -271,8 +276,8 @@ export async function buildMockGateway(opts: MockGatewayOptions = {}): Promise<M
         ]);
       }
       // A provider at its concurrency limit: mm-gateway passes its 429 on and makes no task
-      if (busyLeft > 0) {
-        busyLeft--;
+      if (busyLeft > 0 || JSON.stringify(body.input ?? '').includes(BUSY_MARKER)) {
+        busyLeft = Math.max(0, busyLeft - 1);
         counters.busy++;
         return problem(
           req,

@@ -46,6 +46,11 @@ export class GatewayHttpError extends Error {
     readonly retryable: boolean,
     /** How long the answer asked to wait (`Retry-After`). */
     readonly retryAfterMs?: number,
+    /**
+     * The provider made no task (still busy after a call's waits): the job's next run does not count against its
+     * attempts (docs/design/ai-gateway.md#sdk-usage).
+     */
+    readonly sparesAttempt = false,
   ) {
     super(message);
     this.name = 'GatewayHttpError';
@@ -73,8 +78,16 @@ export function reseeded<R extends object>(req: R, n: number): R {
 /** The first wait for a busy provider (docs/design/ai-gateway.md#sdk-usage); it doubles up to the longest. */
 const BUSY_FIRST_WAIT_MS = 15_000;
 const BUSY_LONGEST_WAIT_MS = 60_000;
-/** How long a create may wait for a busy provider in all before it fails as before. */
+/** How long one call may wait for a busy provider in all; then its job is queued again (BUSY_REQUEUE_MS). */
 const BUSY_WAIT_MAX_MS = 600_000;
+/** How long a job still turned away waits to run again; its run does not count while the provider is busy. */
+const BUSY_REQUEUE_MS = 60_000;
+/** How long a provider may stay busy without a break before a busy answer counts as a failed run again. */
+const BUSY_SPARE_MAX_MS = 3 * 3_600_000;
+/** In the short polls of the tests (pollMs under a second) the waits above scale down with the poll. */
+const BUSY_FAST_BUDGET_POLLS = 50;
+const BUSY_FAST_SPARE_POLLS = 500;
+const BUSY_FAST_REQUEUE_POLLS = 40;
 
 export class GatewayTaskError extends Error {
   readonly code = 'gateway_error';
@@ -149,6 +162,8 @@ export class GatewayClient {
   private readonly calls: TaskCalls;
   private readonly meta: MetaApi;
   private readonly limitsCache = new Map<Modality, { at: number; entries: ModelLimitsEntry[] }>();
+  /** When each modality's provider first turned a create away since it last made a task (BUSY_SPARE_MAX_MS). */
+  private readonly busySince = new Map<Modality, number>();
 
   constructor(
     private readonly cfg: {
@@ -299,14 +314,18 @@ export class GatewayClient {
     for (let busy = 0; !res; busy++) {
       try {
         res = await calls.create(body, opts.idempotencyKey, opts.signal);
+        this.busySince.delete(modality);
       } catch (err) {
         const e = toError(err, opts.signal);
         if (e instanceof GatewayHttpError && e.status === 429) {
           // A sub-second poll interval is a fast-poll mode (tests, local mocks): the waits shrink with it
-          const first = this.cfg.pollMs < 1000 ? this.cfg.pollMs : BUSY_FIRST_WAIT_MS;
+          const fast = this.cfg.pollMs < 1000;
+          const first = fast ? this.cfg.pollMs : BUSY_FIRST_WAIT_MS;
           const backoff = Math.min(BUSY_LONGEST_WAIT_MS, first * 2 ** busy) * (0.8 + Math.random() * 0.4);
           const wait = Math.round(Math.max(backoff, Math.min(e.retryAfterMs ?? 0, BUSY_LONGEST_WAIT_MS)));
-          if (Date.now() - started + wait <= BUSY_WAIT_MAX_MS) {
+          if (!this.busySince.has(modality)) this.busySince.set(modality, Date.now());
+          const budget = fast ? this.cfg.pollMs * BUSY_FAST_BUDGET_POLLS : BUSY_WAIT_MAX_MS;
+          if (Date.now() - started + wait <= budget) {
             this.cfg.metrics?.gatewayTasks.inc({ modality, status: 'busy' });
             this.cfg.log?.warn(
               { modality, waitMs: wait, tries: busy + 1 },
@@ -314,6 +333,26 @@ export class GatewayClient {
             );
             await sleep(wait, opts.signal);
             continue;
+          }
+          // Still busy after this call's waits: no task was made, so the job runs again later without the run
+          // counting, while the provider has been busy for less than BUSY_SPARE_MAX_MS (docs/design/ai-gateway.md#sdk-usage)
+          const busyFor = Date.now() - (this.busySince.get(modality) ?? started);
+          const spare = busyFor < (fast ? this.cfg.pollMs * BUSY_FAST_SPARE_POLLS : BUSY_SPARE_MAX_MS);
+          if (spare) {
+            const again = fast ? this.cfg.pollMs * BUSY_FAST_REQUEUE_POLLS : BUSY_REQUEUE_MS;
+            this.cfg.metrics?.gatewayTasks.inc({ modality, status: 'busy' });
+            this.cfg.log?.warn(
+              { modality, busyForMs: busyFor, tries: busy + 1 },
+              'the provider is still busy; the job waits for a free slot',
+            );
+            throw new GatewayHttpError(
+              `the provider is busy (${e.problemCode ?? '429'}${e.message ? `: ${e.message.slice(0, 120)}` : ''}); the job waits for a free slot, next try in ${Math.ceil(again / 1000)} s`,
+              429,
+              e.problemCode,
+              true,
+              again,
+              true,
+            );
           }
         }
         if (e instanceof GatewayHttpError)

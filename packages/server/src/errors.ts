@@ -106,15 +106,14 @@ export function toAppError(err: unknown): AppError {
     (err as { code: string }).code in STATUS
       ? (err as { code: ErrorCode }).code
       : 'internal_error';
-  // A provider's Retry-After (LlmError) is kept for the job's next run
+  // A provider's Retry-After (LlmError) is kept for the job's next run, and a busy provider that made no task spares
+  // the run (GatewayHttpError, docs/design/ai-gateway.md#sdk-usage)
   const retryAfterMs = (err as { retryAfterMs?: unknown } | null)?.retryAfterMs;
-  return new AppError(
-    code,
-    message,
-    [],
-    retryable,
-    typeof retryAfterMs === 'number' && retryAfterMs > 0 ? { retryAfterMs } : {},
-  );
+  const sparesAttempt = (err as { sparesAttempt?: unknown } | null)?.sparesAttempt === true;
+  return new AppError(code, message, [], retryable, {
+    ...(typeof retryAfterMs === 'number' && retryAfterMs > 0 ? { retryAfterMs } : {}),
+    ...(sparesAttempt ? { sparesAttempt } : {}),
+  });
 }
 
 export function problemDetails(err: AppError, instance?: string) {

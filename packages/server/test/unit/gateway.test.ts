@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { type RunningMockGateway, startMockGateway } from '@rideo/mock-gateway';
 import axios from 'axios';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { toAppError } from '../../src/errors';
 import {
   GatewayClient,
   GatewayHttpError,
@@ -148,6 +149,51 @@ describe('GatewayClient (SDK)', () => {
     expect(bad).toMatchObject({ status: 422 });
     expect(local.gatewayTasks.get({ modality: 'image', status: 'busy' })).toBe(2);
     expect(local.gatewayTasks.get({ modality: 'image', status: 'rejected' })).toBe(1);
+  });
+
+  it('queues the job again without spending its runs while the provider stays busy, for up to its spare window (docs/design/ai-gateway.md#sdk-usage)', async () => {
+    const local = new Metrics();
+    // Short polls scale the busy budgets down: 50 polls of waits per call, 500 polls of spared runs, 40 to the next run
+    const pollMs = 4;
+    const patient = new GatewayClient({
+      url: gw.url,
+      apiKey: 'k',
+      pollMs,
+      timeoutsSec: { image: 30, video: 60, music: 30 },
+      metrics: local,
+    });
+    const ask = (key: string) =>
+      patient
+        .generateImage({ input: [{ type: 'text', text: 'x' }] }, { idempotencyKey: key })
+        .catch((e) => e);
+    gw.busyCreates(100_000);
+    const first = await ask('spare-1');
+    expect(first).toBeInstanceOf(GatewayHttpError);
+    expect(first).toMatchObject({
+      status: 429,
+      retryable: true,
+      sparesAttempt: true,
+      retryAfterMs: pollMs * 40,
+    });
+    expect(first.message).toMatch(/the provider is busy .*the job waits for a free slot, next try in \d+ s/);
+    // A job's error: the next run waits and does not count
+    expect(toAppError(first).hint).toEqual({ retryAfterMs: pollMs * 40, sparesAttempt: true });
+    expect(local.gatewayTasks.get({ modality: 'image', status: 'rejected' })).toBe(0);
+    // Busy without a break for longer than the spare window: an ordinary retryable failure again
+    let last = first;
+    for (let n = 2; last.sparesAttempt && n < 40; n++) last = await ask(`spare-${n}`);
+    expect(last).toMatchObject({ status: 429, retryable: true, sparesAttempt: false });
+    expect(toAppError(last).hint.sparesAttempt).toBeUndefined();
+    expect(local.gatewayTasks.get({ modality: 'image', status: 'rejected' })).toBe(1);
+    // A created task ends the busy spell: the next busy call spares its run again
+    gw.busyCreates(0);
+    expect(
+      (await patient.generateImage({ input: [{ type: 'text', text: 'x' }] }, { idempotencyKey: 'spare-ok' }))
+        .status,
+    ).toBe('succeeded');
+    gw.busyCreates(100_000);
+    expect(await ask('spare-again')).toMatchObject({ sparesAttempt: true });
+    gw.busyCreates(0);
   });
 
   it('asks again, as a new task with another seed, when the provider refuses its own output (docs/design/ai-gateway.md#sdk-usage)', async () => {

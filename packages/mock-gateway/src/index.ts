@@ -1,7 +1,13 @@
 import type { AddressInfo } from 'node:net';
 import { buildMockGateway, type MockGatewayApp, type MockGatewayOptions } from './app';
 
-export { buildMockGateway, type MockGatewayApp, type MockGatewayOptions, OVERLOAD_MARKER } from './app';
+export {
+  BUSY_MARKER,
+  buildMockGateway,
+  type MockGatewayApp,
+  type MockGatewayOptions,
+  OVERLOAD_MARKER,
+} from './app';
 export { type MockIdpUser, type RunningMockIdp, startMockIdp } from './idp';
 export { MOCK_MODELS } from './models';
 export { signatureColor } from './signature';

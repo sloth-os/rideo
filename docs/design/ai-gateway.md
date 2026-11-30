@@ -60,7 +60,15 @@ const task = await client.generateMusic(req, { idempotencyKey, signal, metadata,
   waiting to create the task`). The job keeps its lane slot while it waits, as the provider's limit is the real one.
   The ctaigw aggregator of the October 2026 demos limits Wan 3.0's concurrent tasks (`model_concurrency_limit`): with
   seven shots of the swimming pilot at once, four were turned away, and one failed all three runs of its job, 2 s and
-  4 s apart.
+  4 s apart. A provider still busy after a call's 10 minutes is not the job's failure either: the job is queued again
+  for a minute (its lane free) and the run does not count against `maxAttempts` (`sparesAttempt`, as for a
+  [paused endpoint](#outages)), its waiting reason in the jobs panel (`the provider is busy (…); the job waits for a
+  free slot`), for as long as the provider has been busy without a break for under 3 hours (from its first `429`
+  since a task it created); then a busy answer is an ordinary retryable failure again. On November 29–30, 2026 other
+  clients of the same ctaigw account held Wan 3.0's four slots for 30 to 90 minutes at a time, so a take used up its
+  three 10-minute runs and failed; the hiking film's reference turns waited out the same windows by asking again
+  every minute. In the short polls of the tests (`pollMs` under a second) the 10 minutes, the minute and the 3 hours
+  scale down with the poll.
 - Errors: an HTTP problem (`application/problem+json`) becomes `GatewayHttpError {status, code, detail}`, no
   response at all (refused, reset, timed out) a `GatewayHttpError` without a status. Failed tasks become
   `GatewayTaskError {code, message}`. Both carry `retryable` (no response, 429 and 5xx, and the task codes
