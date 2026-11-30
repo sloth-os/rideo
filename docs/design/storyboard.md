@@ -114,7 +114,8 @@ canvas is the only way its frames can see each other ([why](first-pass.md#a-scen
 - **Checks.** `clip.sheet` reads every panel against its shot (the staging check, `frame.reconcile`, the first panel as
   the others' opening frame). A sheet with a panel to redraw is drawn again whole, up to `consistency.maxAttempts`
   times, told what each such panel must show (`Make sure: in panel 2, …`), and the sheet with the fewest panels to
-  redraw (then the fewest conflicts) is kept: a panel drawn again on its own loses what the sheet's panels agree on.
+  redraw (then the fewest things missing, then the fewest conflicts) is kept: a panel drawn again on its own loses what
+  the sheet's panels agree on.
   Each shot's `shot.board` takes its panel, with its reading, as its first attempt; the identity judge and the quality
   checks read it as any drawn frame, and only a panel that fails them is drawn again on its own, with the scene
   reference, as before. A kept panel's board records `sheet` (the sheet's image, the panel's number and how many it

@@ -1,6 +1,7 @@
 import { rubricLines } from '@rideo/shared';
 import { describe, expect, it } from 'vitest';
 import { CAST_ANGLES, SYSTEM_PROMPTS, SYSTEM_PROMPTS_V2 } from '../../src/ai/tasks';
+import { betterReading } from '../../src/jobs/handlers/keyframe';
 
 /** One rubric for the maker and the reviewer (docs/design/first-pass.md#one-rubric-for-the-maker-and-the-reviewer). */
 describe('makers aim at what their reviewers score', () => {
@@ -113,5 +114,34 @@ describe('makers aim at what their reviewers score', () => {
   it('leaves version 1 prompts as they were', () => {
     expect(SYSTEM_PROMPTS['screenplay.generate']).not.toContain('reviews it on these dimensions');
     expect(SYSTEM_PROMPTS['clip.plan']).not.toContain('reviews it on these dimensions');
+  });
+});
+
+describe('the frame kept from its readings (docs/design/first-pass.md#frames-that-follow-their-shot)', () => {
+  const reading = (conflicts: number, missing: number, redraw = true) => ({
+    conflicts: Array.from({ length: conflicts }, (_, i) => `conflict ${i}`),
+    missing: Array.from({ length: missing }, (_, i) => `thing ${i}`),
+    redraw,
+  });
+
+  it('keeps a frame that draws a landmark imperfectly over one that leaves it out', () => {
+    // The hiking film's opening wide: two conflicts about the mountain's look beat the one of a missing mountain
+    expect(betterReading(reading(2, 0), reading(1, 1))).toBe(true);
+    expect(betterReading(reading(1, 1), reading(2, 0))).toBe(false);
+  });
+
+  it('then a frame that needs no redraw, then the fewest conflicts; a tie keeps the earlier', () => {
+    expect(betterReading(reading(3, 0, false), reading(1, 0, true))).toBe(true);
+    expect(betterReading(reading(1, 0), reading(2, 0))).toBe(true);
+    expect(betterReading(reading(2, 0), reading(2, 0))).toBe(false);
+    // A reading from before the list existed counts as leaving nothing out
+    expect(betterReading({ conflicts: ['a'], redraw: true } as never, reading(1, 1))).toBe(true);
+  });
+
+  it('asks the reading for what the frame leaves out', () => {
+    expect(SYSTEM_PROMPTS['frame.reconcile']).toContain(
+      '"missing": each person, prop or landmark the shot names',
+    );
+    expect(SYSTEM_PROMPTS['frame.reconcile']).toContain('"missing":[]');
   });
 });

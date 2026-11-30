@@ -306,6 +306,8 @@ export const FrameSeenSchema = z.object({
   description: z.string().max(3000),
   action: z.string().max(2000),
   conflicts: z.array(z.string().max(400)).max(20).default([]),
+  /** What the shot names that the frame does not show (docs/design/first-pass.md#frames-that-follow-their-shot). */
+  missing: z.array(z.string().max(200)).max(10).default([]),
   model: z.string().max(200).nullable().default(null),
   at: IsoDateSchema,
 });

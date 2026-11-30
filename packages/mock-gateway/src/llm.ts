@@ -445,13 +445,40 @@ export function multipartFile(body: Buffer, contentType: string, field = 'file')
   return null;
 }
 
+/** How many times each "drawn missing" shot was read, by its description. */
+const missingReads = new Map<string, number>();
+
 /**
  * `frame.reconcile` (docs/design/first-pass.md#the-video-reads-its-first-frame): the frame agrees with its shot,
- * unless the shot says "drawn otherwise", whose frame shows the gate open.
+ * unless the shot says "drawn otherwise", whose frame shows the gate open, or "drawn missing", whose first frame draws
+ * the lamp too dim and the gate ajar and whose later frames leave the gate out
+ * (docs/design/first-pass.md#frames-that-follow-their-shot).
  */
 function frameReconcile(input: { shot: { description: string; action: string } }) {
   const { description, action } = input.shot;
-  if (!/drawn otherwise/i.test(description)) return { description, action, conflicts: [], redraw: false };
+  if (/drawn missing/i.test(description)) {
+    const n = (missingReads.get(description) ?? 0) + 1;
+    missingReads.set(description, n);
+    return n === 1
+      ? {
+          description,
+          action,
+          redraw: true,
+          fix: 'the lamp glows bright; the gate stands closed',
+          conflicts: ['the lamp is too dim', 'the gate is ajar, not closed'],
+          missing: [],
+        }
+      : {
+          description,
+          action,
+          redraw: true,
+          fix: 'the gate stands closed behind them',
+          conflicts: ['the gate is missing'],
+          missing: ['the gate'],
+        };
+  }
+  if (!/drawn otherwise/i.test(description))
+    return { description, action, conflicts: [], missing: [], redraw: false };
   return {
     redraw: true,
     fix: 'the gate stands closed behind them',

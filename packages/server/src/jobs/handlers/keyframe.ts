@@ -298,11 +298,7 @@ export async function generateKeyframe(
     if (attemptDone(out.report) && input.staging) {
       const seen = await readFrame(deps, ctx, input.staging, out.keyframe);
       if (!seen) break;
-      if (
-        !staged ||
-        (!seen.redraw && staged.seen.redraw) ||
-        seen.conflicts.length < staged.seen.conflicts.length
-      )
+      if (!staged || betterReading(seen, staged.seen))
         staged = { keyframe: out.keyframe, report: out.report, prompt: out.prompt, seed: out.seed, seen };
       if (!seen.redraw) break;
       correction = seen.fix.trim() || seen.conflicts.join('; ') || null;
@@ -369,6 +365,21 @@ export function stagingFor(
 
 /** What a frame shows against its shot (`frame.reconcile`): null when the model cannot say. */
 export type FrameReading = FrameReconcileOutput & { keyframeHash: string; model: string };
+
+/**
+ * Whether reading `a` beats reading `b` when a frame is kept (docs/design/first-pass.md#frames-that-follow-their-shot):
+ * fewer things the shot names left out, then no redraw, then fewer conflicts. A frame that draws a landmark imperfectly
+ * beats one that leaves it out, whatever the count of conflicts.
+ */
+export function betterReading(
+  a: Pick<FrameReconcileOutput, 'missing' | 'redraw' | 'conflicts'>,
+  b: Pick<FrameReconcileOutput, 'missing' | 'redraw' | 'conflicts'>,
+): boolean {
+  const rank = (r: typeof a) => [r.missing?.length ?? 0, r.redraw ? 1 : 0, r.conflicts.length];
+  const [x, y] = [rank(a), rank(b)];
+  for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i]! < y[i]!;
+  return false;
+}
 
 export async function readFrame(
   deps: HandlerDeps,

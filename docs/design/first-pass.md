@@ -465,8 +465,14 @@ the check passed them and the scene review marked both). The reading says what e
 Details (the clouds, a texture) are listed as conflicts without a redraw. The
 sides came last: the planner writes into every shot what is behind the characters on which side and which way the
 wind blows, and the reviews still found a close-up with the lake on the wrong side and scarves and tails blowing
-against the scene's wind in nearly every storyboard (fp14, fp15). The first frame that needs no redraw is kept, else the one with the fewest conflicts; its reading is kept on
-the board (`board.seen`) and the video pass uses it without reading the frame again. Storyboard frames and a take's
+against the scene's wind in nearly every storyboard (fp14, fp15). The first frame that needs no redraw is kept, else
+the one that leaves out the fewest things its shot names, then the one with the fewest conflicts: the reading lists as
+`missing` each person, prop or landmark the shot names that the frame does not show at all, and a frame that draws a
+landmark imperfectly is kept over one that leaves it out. Counting conflicts alone kept the worst of three: the hiking
+film's opening wide (November 30, 2026) was drawn with the distant mountain too round, then too pink and craggy, then
+without it, and the one conflict of the last ("the mountain is missing") beat the two of each earlier one; the review
+marked the missing destination major in every answer. Its reading is kept on
+the board (`board.seen`, with `missing`) and the video pass uses it without reading the frame again. Storyboard frames and a take's
 own keyframes are checked; a person's own prompt is not (`rideo_frame_reconciles_total{outcome: redraw}` counts the
 frames drawn again). This is part of drawing a frame, like the identity check that also draws a frame again: the
 storyboard the review sees is the first one presented, and no review round is spent on it.

@@ -67,7 +67,7 @@ export async function clipSheet(
         dir,
       });
       const layout = sheetLayout(shots.length, settings.resolution, settings.storyboard.sheetPixels);
-      let best: { drawn: SheetPanel[]; redraws: number; conflicts: number } | null = null;
+      let best: { drawn: SheetPanel[]; redraws: number; missing: number; conflicts: number } | null = null;
       let correction: string | null = null;
       const attempts = Math.max(1, settings.consistency.maxAttempts);
       for (let attempt = 0; attempt < attempts; attempt++) {
@@ -125,6 +125,7 @@ export async function clipSheet(
           drawn[k]!.seen = seen;
         });
         const redraws = readings.filter((r) => r?.redraw).length;
+        const missing = readings.reduce((n, r) => n + (r?.missing?.length ?? 0), 0);
         const conflicts = readings.reduce((n, r) => n + (r?.conflicts.length ?? 0), 0);
         ctx.log.info(
           {
@@ -134,12 +135,20 @@ export async function clipSheet(
             layout: `${layout.columns}x${layout.rows}`,
             gutters: cut.gutters,
             redraws,
+            missing,
             conflicts,
           },
           'cut a scene sheet into its panels',
         );
-        if (!best || redraws < best.redraws || (redraws === best.redraws && conflicts < best.conflicts))
-          best = { drawn, redraws, conflicts };
+        // The fewest panels to redraw, then the fewest things left out, then the fewest conflicts
+        // (docs/design/first-pass.md#frames-that-follow-their-shot)
+        if (
+          !best ||
+          redraws < best.redraws ||
+          (redraws === best.redraws &&
+            (missing < best.missing || (missing === best.missing && conflicts < best.conflicts)))
+        )
+          best = { drawn, redraws, missing, conflicts };
         if (!redraws) break;
         correction = readings
           .map((r, k) =>

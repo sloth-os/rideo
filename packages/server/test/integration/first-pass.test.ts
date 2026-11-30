@@ -161,6 +161,34 @@ describe('the video reads its first frame (docs/design/first-pass.md#the-video-r
     expectSucceeded(await stack.waitJob(pid, again.id));
     expect(stack.gw.counters.lastInputs['frame.reconcile']).toBe(before);
   }, 300_000);
+
+  it('keeps the drawing that leaves out the fewest things its shot names (docs/design/first-pass.md#frames-that-follow-their-shot)', async () => {
+    const { projectId: pid } = await readyStoryProject(stack, { storyboard: { scenes: 1 } });
+    let docs = (await stack.api<any>('GET', `/projects/${pid}/state`)).docs;
+    const scene = [...docs.screenplay.scenes].sort((a: any, b: any) => a.index - b.index)[0];
+    const plan = await stack.api<Job>('POST', `/projects/${pid}/clips/plan`, { sceneId: scene.id });
+    expectSucceeded(await stack.waitJob(pid, plan.id));
+    docs = (await stack.api<any>('GET', `/projects/${pid}/state`)).docs;
+    const clip = Object.values<Clip>(docs.clips)[0]!;
+    const first = [...clip.shots].sort((a, b) => a.index - b.index)[0]!;
+    // The mock's first drawing has two small conflicts; every later one leaves the gate out (one conflict)
+    await stack.api('PATCH', `/projects/${pid}/clips/${clip.id}/shots/${first.id}`, {
+      description: `${first.description} The gate stands closed behind them, drawn missing.`,
+    });
+    const board = await stack.api<Job>(
+      'POST',
+      `/projects/${pid}/clips/${clip.id}/shots/${first.id}/board/generate`,
+      {},
+    );
+    expectSucceeded(await stack.waitJob(pid, board.id, 180_000));
+    docs = (await stack.api<any>('GET', `/projects/${pid}/state`)).docs;
+    const shot = (docs.clips[clip.id] as Clip).shots.find((s) => s.id === first.id)!;
+    expect(shot.board!.seen).toMatchObject({
+      conflicts: ['the lamp is too dim', 'the gate is ajar, not closed'],
+      missing: [],
+    });
+    expect(shot.board!.keyframe.path).toMatch(/-a1-/);
+  }, 300_000);
 });
 
 describe('framings spelled out (docs/design/first-pass.md#framings-spelled-out)', () => {

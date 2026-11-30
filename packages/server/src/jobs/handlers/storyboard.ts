@@ -275,6 +275,7 @@ export async function shotBoard(deps: HandlerDeps, ctx: JobContext) {
               description: kf.seen.description,
               action: kf.seen.action,
               conflicts: kf.seen.conflicts,
+              missing: kf.seen.missing ?? [],
               model: kf.seen.model,
               at: new Date().toISOString(),
             }

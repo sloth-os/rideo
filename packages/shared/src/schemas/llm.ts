@@ -373,6 +373,11 @@ export const FrameReconcileOutputSchema = z.object({
   description: str(3000),
   action: str(2000),
   conflicts: lenientArray(str(400), 20),
+  /**
+   * Each person, prop or landmark the shot names that the frame does not show at all: a frame that leaves one out is
+   * kept last (docs/design/first-pass.md#frames-that-follow-their-shot).
+   */
+  missing: lenientArray(str(200), 10),
   /** The frame contradicts what the shot needs (who, where, facing, what is held, a duplicate, the framing). */
   redraw: z.boolean().catch(false).default(false),
   /** With `redraw`: what the next drawing must show, said positively, for the frame drawn again. */
