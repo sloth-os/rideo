@@ -136,7 +136,11 @@ them. The video prompt of a shot that shows only part of the cast keeps the plac
 <time of day>.`): the continuity names every character's clothes and props, and Wan put the absent one into the shot.
 With prompt version 3 the line leaves out every sentence of the continuity that names a prop of the project the shot
 does not show (one not among its elements): a hidden prop named is a prop drawn
-([what a frame does not show](first-pass.md#what-a-frame-does-not-show-is-not-named)).
+([what a frame does not show](first-pass.md#what-a-frame-does-not-show-is-not-named)). A line of dialogue the
+continuity quotes is not the shot's: the scene line says `a line` in its place (`Rosie says a line warmly, looking at
+Sammy`), keeping how it is said. Quoted in every prompt of the scene, it was drawn as a burned-in subtitle in a
+wordless frame of the hiking film's storyboard (Seedream 5.5, November 30, 2026, a critical of its review), and a
+video model voices whatever line its prompt quotes.
 
 **Continuing the previous shot.** A keyframe of a cut inside a scene whose previous shot has an end state adds
 `Continues from the previous shot: <end state>.`; a continuous shot starts from the previous last frame as before

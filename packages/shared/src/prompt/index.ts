@@ -401,9 +401,27 @@ export function sceneLine(
   if (!scene) return null;
   const place = clean(scene.location) || clean(location?.name) || clean(scene.heading);
   const where = [place, clean(scene.timeOfDay)].filter(Boolean).join(', ');
-  const state = opts.placeOnly ? '' : withoutSentencesNaming(clean(scene.continuity), opts.hidden ?? []);
+  const state = opts.placeOnly
+    ? ''
+    : withoutQuotedLines(withoutSentencesNaming(clean(scene.continuity), opts.hidden ?? []));
   if (!where && !state) return null;
   return `Scene: ${[where, state].filter(Boolean).join('; ')}.`;
+}
+
+/**
+ * A text with every quoted line of dialogue replaced by `a line` (docs/design/continuity.md#prompts-version-2): a quote
+ * in the scene line is drawn as a subtitle and voiced in shots that are not its own. A quote opens after a space, a
+ * bracket or a dash and closes before one or before punctuation, so `Let's` and `the pandas' boots` stay as they are.
+ */
+export function withoutQuotedLines(text: string): string {
+  return text.replace(
+    /(^|[\s([:—–-])(['‘"“])(.+?)(['’"”])(?=[\s.,!?;:)\]—–-]|$)/g,
+    (whole, lead, open, inner, close) =>
+      // The same kind of quote closes it, and a line has at least two words
+      (open === '"' || open === '“') === (close === '"' || close === '”') && /\s/.test(inner.trim())
+        ? `${lead}a line`
+        : whole,
+  );
 }
 
 /**

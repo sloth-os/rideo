@@ -202,6 +202,26 @@ describe('continuity-aware generation (prompt version 2)', () => {
     expect(stack.gw.counters.busy - before).toBe(14);
   });
 
+  it('never quotes a line of the continuity in a prompt (docs/design/continuity.md#prompts-version-2)', async () => {
+    const { pid, clip, state } = await plannedClip();
+    const scene = state.docs.screenplay.scenes.find((x: { id: string }) => x.id === clip.sceneId);
+    await stack.api('PATCH', `/projects/${pid}/screenplay`, {
+      upsertScenes: [
+        { ...scene, continuity: `${scene.continuity} Someone says 'The lamp is out tonight.' softly.` },
+      ],
+    });
+    const shot = [...clip.shots].sort((a, b) => a.index - b.index)[0]!;
+    const job = await stack.api<Job>('POST', `/projects/${pid}/clips/${clip.id}/shots/${shot.id}/regenerate`);
+    expectSucceeded(await stack.waitJob(pid, job.id, 180_000));
+    const after = (await stack.api<any>('GET', `/projects/${pid}/state`)).docs.clips[clip.id] as Clip;
+    const regenerated = after.shots.find((x) => x.id === shot.id)!;
+    const take = regenerated.takes.find((t) => t.id === regenerated.selectedTakeId)!;
+    const texts = take.gatewayTaskIds.map((id) => JSON.stringify(requestOf(id).input));
+    expect(texts.length).toBeGreaterThan(0);
+    for (const t of texts) expect(t).not.toContain('The lamp is out tonight');
+    expect(texts.some((t) => t.includes('says a line softly'))).toBe(true);
+  });
+
   it('creates projects with the latest prompts and quality checks, and plans with the brief, the level and lenses', async () => {
     const { pid, clip, state } = await plannedClip();
     const settings = state.docs.project.settings;

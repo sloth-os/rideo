@@ -8,8 +8,10 @@ import {
   compileVideoRequest,
   identityFragment,
   ProjectSettingsSchema,
+  sceneLine,
   selectReferences,
   shotSeed,
+  withoutQuotedLines,
 } from '../src';
 import * as f from '../src/testing/fixtures';
 
@@ -111,5 +113,44 @@ describe('prompt compiler (R3)', () => {
     );
     expect(text()).not.toContain('Direction:');
     expect(text('  ')).toBe(text());
+  });
+});
+
+describe('the scene line quotes no dialogue (docs/design/continuity.md#prompts-version-2)', () => {
+  it('says "a line" for a quoted line and keeps how it is said', () => {
+    expect(
+      withoutQuotedLines("Rosie says 'I want to see the sunset with you.' warmly, looking at Sammy."),
+    ).toBe('Rosie says a line warmly, looking at Sammy.');
+    expect(
+      withoutQuotedLines("Rosie calls, 'Slow down! Let's be at the top by sunset.' and follows him."),
+    ).toBe('Rosie calls, a line and follows him.');
+    expect(withoutQuotedLines('He says "One step. Then one more step." under his breath.')).toBe(
+      'He says a line under his breath.',
+    );
+    expect(withoutQuotedLines('She whispers “Monkeys over there!” and points.')).toBe(
+      'She whispers a line and points.',
+    );
+  });
+
+  it('leaves contractions, possessives and one-word names alone', () => {
+    const text =
+      "The pandas' boots stay dry; Rosie's hat is pink. Let's go, it's late. The sign reads 'blank'.";
+    expect(withoutQuotedLines(text)).toBe(text);
+  });
+
+  it('builds a scene line with no quote in it', () => {
+    const line = sceneLine(
+      {
+        heading: 'EXT. MEADOW - MORNING',
+        location: 'Trailhead Meadow',
+        timeOfDay: 'morning',
+        continuity: "Sammy stands left of the sign. Rosie says 'I want to see the sunset with you.' warmly.",
+      },
+      undefined,
+    );
+    expect(line).toBe(
+      'Scene: Trailhead Meadow, morning; Sammy stands left of the sign. Rosie says a line warmly.',
+    );
+    expect(line).not.toMatch(/sunset with you/);
   });
 });
