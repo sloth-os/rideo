@@ -374,6 +374,16 @@ poster as the `poster` file, as the bridge uploads a result) and attached with
 move}}` (MCP `shot_update`). In the studio, the Direct panel's **Follow** offers it as "its previz, re-rendered". The
 browser desk's Follow menu sends motion, pose or camera references, as before.
 
+**A previz staged outside the clip's desk.** Rideo keeps a previz as its rendered clips and posters, never the desk
+project that rendered them. The hiking film's previz (November 30, 2026) was staged by an agent on a second, headless
+3D-Editor through its MCP surface (each scene's marks, moves and cameras written as a spec, rendered with
+`export_video`), then uploaded and attached as above: the clips are the shots' previz, but no desk state was written,
+so the **Director's desk** in the Storyboard opened what it had for each clip, and showed another staging than the
+clips: for scene 1 a state stored that morning, before the scene was staged again, and for scenes 2 and 3 its own
+staging of the brief. A previz staged that way is edited in the desk only once it is staged there again; what would
+link them is a desk state the desk can hand over for an agent's project (an export through MCP, not built), stored
+with the clips.
+
 ## The desk state
 
 The desk's state is opaque bytes (`format` `3d-editor.desk-state`, `version` 1, at most 64 MiB) that rideo stores per

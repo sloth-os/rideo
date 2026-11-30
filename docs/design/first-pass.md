@@ -1588,6 +1588,7 @@ call for each scene, rebuilt with rideo's functions from the live state, three a
 | 2: scene 1 staged, 2 and 3 from words (the review: 6.5) | continuity 4.0, character 4.3 | continuity 6.0 | continuity 5.0 |
 | Prompt version 4, every scene staged | 5.0 / 7.5 | 5.7 / 8.0 | 6.7 / 7.3 |
 | Best so far (continuity / lowest other dimension) | 6.3 / 7.0 | 6.7 / 7.0 | 7.0 / 6.3 |
+| Latest (rounds 12 to 14): character, composition, continuity, coverage, feasibility, pacing, storytelling | 8.0, 7.0, 5.7, 7.0, 7.7, 8.0, 8.0 | 7.7, 7.7, 6.7, 7.0, 7.3, 8.0, 7.3 | 6.3, 7.3, 6.0, 7.7, 7.7, 7.7, 7.0 |
 
 What the reviews found, and what removed it:
 
@@ -1607,9 +1608,20 @@ What the reviews found, and what removed it:
   chest height so a waist-high rail reads at the waist; no landmark behind a character in a shot that leaves another
   character out (Sammy's empty seat on the root in Rosie's single). A desk pose the painter reads otherwise is planned
   as it is painted: a crouch is "sits on the root", a point at chest height toward someone is "offers her paw".
-- **What stays.** Each round the three answers still name three to five new majors a scene, now small ones (an
-  eyeline level instead of up, a shot two steps of framing off, a gap one step too wide), and a full redraw brings
-  new random faults (two characters swapped, a second plank, a second bridge). Redraw only the frames a round names.
+- **Landmarks and sky the painter cannot repeat.** A distant mountain came out as a different rock in every frame
+  however it was described or modelled (a dome, then a frustum), and open sky above a lowered pine wall took a sun
+  disc or a warm flare in a third of the frames, through a negative prompt and "the sun stays out of frame". Taking
+  the mountain out of the plan and the clay, the pines back to full height and the wides' cameras level ended both.
+- **What the gate checks while drawing.** A character far off and seen from behind fails the identity check (0.66
+  against 0.75), so a wide that sends him away keeps him three-quarters to the camera. A rail seen in a chest-up frame
+  reads at chest height whatever its height: a plan that names a rail at the waist frames the waist.
+- **One beat a shot.** A four-second shot with a line and two actions (an offered paw taken, a stand) is marked not
+  filmable; without the second action, the review asks where it went. The shot was made six seconds long.
+- **What stays.** The gate was not reached (all three scenes still have dimensions below 8). Each round the three
+  answers name three to five new majors a scene, now small ones (an eyeline level instead of up, a shot two steps of
+  framing off, a gap one step too wide); a full redraw brings new random faults (two characters swapped, a second
+  plank, a second bridge, eye patches left off); and the answers move by 0.5 to 1 on unchanged frames (scene 1's
+  continuity 6.7, then 5.7 with five of its seven frames the same). Redraw only the frames a round names.
 
 Speed: a round of all three scenes takes 45 to 60 minutes (a desk render 8 to 10 minutes a scene, one at a time; the
 frames 10 to 15 minutes, all scenes at once; the offline judge about 10 minutes a scene at four calls at once). A
