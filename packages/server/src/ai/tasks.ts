@@ -919,7 +919,11 @@ export class LlmTasks {
     tokens.out += res.usage?.output ?? 0;
     let parsed = scored(task, tryParse(schema, res.text));
     if (!parsed.ok) {
-      this.deps.log?.info({ task, error: parsed.error }, 'LLM output invalid, repairing');
+      // The answer's start, to see what shape the model gave (docs/design/ai-gateway.md#structured-tasks)
+      this.deps.log?.info(
+        { task, error: parsed.error, answer: res.text.slice(0, 600) },
+        'LLM output invalid, repairing',
+      );
       res = await this.complete(
         task,
         adapter,
@@ -944,6 +948,10 @@ export class LlmTasks {
       tokens.out += res.usage?.output ?? 0;
       parsed = scored(task, tryParse(schema, res.text));
       if (!parsed.ok) {
+        this.deps.log?.warn?.(
+          { task, error: parsed.error, answer: res.text.slice(0, 600) },
+          'LLM output invalid after its repair',
+        );
         this.deps.metrics?.llmCalls.inc({ task, status: 'invalid' });
         meter();
         throw new AppError('llm_invalid_output', `${task}: ${parsed.error}`, [], true);

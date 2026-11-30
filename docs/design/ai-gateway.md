@@ -338,7 +338,9 @@ Every LLM use is a **task** with an id, a zod output schema, a system prompt and
    the rest (a null or an empty string is no score, never a 0), so an answer without one is invalid and repaired, never
    judged on what is left. In fp56 two answers'
    picture scores came back unreadable, and a scene was scored 8 on its sound alone.
-4. If it still fails, raise `llm_invalid_output` (retryable at the job level).
+4. If it still fails, raise `llm_invalid_output` (retryable at the job level). Both failures are logged with the
+   first 600 characters of the answer (`LLM output invalid, repairing` at info, `… after its repair` at warn), so the
+   shape a model gave can be read from the logs.
 
 Latency, model, token usage (when reported) and the task id are logged per call, and counted in
 `rideo_llm_calls_total{task,status}`, `rideo_llm_call_seconds{task,model}` and `rideo_llm_tokens_total{task,model,direction}`;

@@ -725,9 +725,19 @@ describe('structured tasks', () => {
     expect(repaired.calls[0]!.system).toBe(SYSTEM_PROMPTS['clip.plan']);
 
     const broken = new ScriptedAdapter(['nope', 'still nope']);
+    const log = { info: vi.fn(), warn: vi.fn() };
     await expect(
-      new LlmTasks(broken, broken).run('clip.plan', ClipPlanOutputSchema, {}),
+      new LlmTasks(broken, broken, { log }).run('clip.plan', ClipPlanOutputSchema, {}),
     ).rejects.toMatchObject({ code: 'llm_invalid_output', retryable: true });
+    // Both failures are logged with the answer's start
+    expect(log.info).toHaveBeenCalledWith(
+      expect.objectContaining({ task: 'clip.plan', answer: 'nope' }),
+      'LLM output invalid, repairing',
+    );
+    expect(log.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ task: 'clip.plan', answer: 'still nope' }),
+      'LLM output invalid after its repair',
+    );
   });
 
   it('logs and counts an answer its token limit cut, then repairs it (docs/design/ai-gateway.md#reasoning)', async () => {
