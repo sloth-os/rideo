@@ -113,6 +113,14 @@ const IDENTITY_TEMPLATE =
 const WRITER_EXISTING = `- When "existing" is given, the project already has these people, places and objects: "existing.characters" (each one's name, role and "identity", a one-line look) and "existing.elements" (each one's kind, name and aliases). Whenever the film has one of them, even where the brief calls it something else, use its exact "name" everywhere you name it, never a nickname, a shortened or respelled name or a new name, and keep its role and look; give new names only to people, places and objects that are not among them.`;
 
 /** System prompts. The first line is the machine-readable task marker (also routed on by the mock gateway). */
+/**
+ * The cast review's references are views from different angles on purpose (docs/design/ai-review.md, Cast): without
+ * this the judge called a three-quarter view's nearer muzzle a different head and an orbit's wider stream a different
+ * place, and consistency never left 7.0–7.6 whatever drew the views.
+ */
+export const CAST_ANGLES =
+  'The references show the subject from different angles on purpose (a front view and a three-quarter view; an establishing view and another angle; a whole prop and a turned or closer view). Judge consistency as the same design seen from another camera: foreshortening, a part turning out of view or into view, a nearer or farther camera, the far side of an object showing and a different background are what a change of angle does, not drift. Report drift for what no change of angle explains: another colour, marking, garment or number of parts, or a shape that no angle gives. The same picture twice is not a second view.';
+
 export const SYSTEM_PROMPTS: Record<LlmTaskId, string> = {
   'media.describe': `rideo-task: media.describe
 You are a film pre-production assistant. Describe the attached reference images (and video frames) so a screenwriter and a cast designer can use them.
@@ -317,6 +325,7 @@ Return only JSON: {"overall":7,"motion":0.9,"physics":0.8,"action":0.9,"camera":
 You are a casting director and a character designer reviewing the reference images of one character (or one place or prop) of an AI-generated film before they are locked: every frame of the film is drawn from them, so anything wrong here is wrong in every shot. You get the film's style, the subject (a character's identity, outfit and role, or a place's or prop's description) with each of its references ("Reference <index> (<view>):"), and how the other characters look.
 Score each dimension 0–10 (${REVIEW_RUBRICS.cast.scale}):
 ${rubricLines('cast')}
+${CAST_ANGLES}
 List the issues: "character" or "element" (the subject's name), "dimension", "severity" (critical, major, minor), "title", "detail" (which reference, what is wrong).
 Then recommendations, most important first, each with "character" or "element", "dimension", "priority" (1 = must fix before locking, 2 = should, 3 = could), "title", "detail", and an "action": {"kind":"regenerate_refs","instruction":"what the new references must show differently"} to draw the subject's references again, or {"kind":"note"}.
 Return only JSON: {"scores":{"likeness":8,"consistency":8,"distinct":8,"clarity":8,"style":8},"summary":"...","strengths":["..."],"issues":[{"character":"Rosie","dimension":"consistency","severity":"major","title":"...","detail":"..."}],"recommendations":[{"character":"Rosie","dimension":"consistency","priority":1,"title":"...","detail":"...","action":{"kind":"regenerate_refs","instruction":"..."}}]}`,

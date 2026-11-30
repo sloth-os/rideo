@@ -204,6 +204,14 @@ and recommendations, each scene named by its number.
 **Cast** (`cast.review`, lane `llm`, the vision model): one call per character (its whole identity, wardrobe and
 role, the film's style, every other character's look, and each of its references labelled by view) and one per element
 in use or with references (its description and references: the pilot gate locks the whole library before production).
+The references show the subject from different angles on purpose, so the prompt asks for consistency as **the same design
+seen from another camera**: foreshortening, a part turning out of view or into view, a nearer or farther camera, an
+object's far side showing and a different background are what a change of angle does; drift is what no change of angle
+explains (another colour, marking, garment, number of parts, or a shape no angle gives), and the same picture twice is no
+second view. Until November 30, 2026 the prompt said nothing about angles, and the judge read perspective as drift: the
+hiking film's cast scored 7.0–7.6 on consistency for 29 rounds whatever drew its second views (two paintings, one
+painting cut twice, the video model turning the very subject in one clip), a three-quarter view's nearer muzzle was
+"a different head", and two clay renders of one 3D model from cameras 15° apart drew "the pines differ".
 A review waits for reference jobs that are still drawing, and the last of them to finish queues it. The answers are merged (scores weighted equally, issues and recommendations in
 cast order). A recommendation to draw a character's or an element's references again (`regenerate_refs`, with an
 optional instruction) is a round's fix: the references are generated again (`character.refs`, `element.refs`) from the

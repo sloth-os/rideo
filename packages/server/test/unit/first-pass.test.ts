@@ -1,6 +1,6 @@
 import { rubricLines } from '@rideo/shared';
 import { describe, expect, it } from 'vitest';
-import { SYSTEM_PROMPTS, SYSTEM_PROMPTS_V2 } from '../../src/ai/tasks';
+import { CAST_ANGLES, SYSTEM_PROMPTS, SYSTEM_PROMPTS_V2 } from '../../src/ai/tasks';
 
 /** One rubric for the maker and the reviewer (docs/design/first-pass.md#one-rubric-for-the-maker-and-the-reviewer). */
 describe('makers aim at what their reviewers score', () => {
@@ -8,6 +8,15 @@ describe('makers aim at what their reviewers score', () => {
     expect(SYSTEM_PROMPTS['screenplay.review']).toContain(rubricLines('screenplay'));
     expect(SYSTEM_PROMPTS['storyboard.review']).toContain(rubricLines('storyboard'));
     expect(SYSTEM_PROMPTS['cast.review']).toContain(rubricLines('cast'));
+  });
+
+  it('asks the cast reviewer for the same design across the angles, not the same picture', () => {
+    const prompt = SYSTEM_PROMPTS['cast.review'];
+    expect(prompt).toContain(CAST_ANGLES);
+    expect(prompt).toContain('the same design seen from another camera');
+    // Real drift is still drift, and a duplicate is still no second view
+    expect(prompt).toContain('another colour, marking, garment or number of parts');
+    expect(prompt).toContain('The same picture twice is not a second view.');
   });
 
   it("gives the writer the screenplay reviewer's rubric, the bar and what the video model cannot film", () => {
