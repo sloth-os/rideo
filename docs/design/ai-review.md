@@ -204,8 +204,10 @@ and recommendations, each scene named by its number.
 **Cast** (`cast.review`, lane `llm`, the vision model): one call per character (its whole identity, wardrobe and
 role, the film's style, every other character's look, and each of its references labelled by view) and one per element
 in use or with references (its description and references: the pilot gate locks the whole library before production).
-The references show the subject from different angles on purpose, so the prompt asks for consistency as **the same design
-seen from another camera**: foreshortening, a part turning out of view or into view, a nearer or farther camera, an
+What passed a cast with this judge, and how to measure a candidate before a review, is in
+[a cast that agrees across its views](first-pass.md#a-cast-that-agrees-across-its-views). The references show the
+subject from different angles on purpose, so the prompt asks for consistency as **the same design seen from another
+camera**: foreshortening, a part turning out of view or into view, a nearer or farther camera, an
 object's far side showing and a different background are what a change of angle does; drift is what no change of angle
 explains (another colour, marking, garment, number of parts, or a shape no angle gives), and the same picture twice is no
 second view. Until November 30, 2026 the prompt said nothing about angles, and the judge read perspective as drift: the

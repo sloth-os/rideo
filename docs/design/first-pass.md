@@ -344,10 +344,65 @@ Correcting a view by an edit of itself (as for frames, [also removed](#frames-th
 removed: sent with the views drawn before it and told to keep the subject "the same as in them", the edit pulled a
 profile toward their angle ("Reference 3 is not a profile view"), and the riding cast fell to 8.5 (consistency 7.5) on
 fp24, against 9.0 with every dimension at 8 on fp23, built the same but drawing each corrected view anew. An edit of
-the view alone, without the earlier views, is untested.
+the view alone, without the earlier views, is untested. With Seedream 5.5 a narrower edit works: the view to correct
+first, the approved first view second, their roles stated, and one thing named to match while the angle, pose, framing
+and light stay ([a cast that agrees across its views](#a-cast-that-agrees-across-its-views)).
 - **Places and props** are drawn once (`establishing` for a place, `detail` for a prop): the shots use one reference
   per place or prop, and a second view the shots never use could only disagree with the first. `angle` stays
-  available on request.
+  available on request. With qwen4-max as the cast's judge (November 2026) a single view drew a consistency major
+  ("only one view, the layout cannot be locked"), so the hiking film's places and props carry two views that agree:
+  [a cast that agrees across its views](#a-cast-that-agrees-across-its-views).
+
+### A cast that agrees across its views
+
+The hiking film (demo server, November 29–30, 2026; Seedream 5.5 drawing, Wan 3.0 video, qwen4-max judging) held cast
+consistency at 7.0–7.8 for 36 review rounds while every other dimension passed, whatever drew the second views: two
+paintings of the 3D set's clay, one painting cut twice, the video model turning the subject. Round 37 passed (8.6;
+consistency 8.1, likeness 8.4, distinct 9.4, clarity 8.8, style 8.5) with all 16 subjects, 4 characters and 12 places
+and props. What decided it:
+
+- **Measure each subject before a review.** A review records only the mean of its subjects, and the issues it lists
+  come from the one answer nearest the mean (`meanOfReviews`). An offline copy of the call (the system prompt and
+  INPUT JSON built with rideo's own `castElements`, `identityFragment` and `compactIdentity`, references scaled to
+  512 px as `pngBuffer` does, the same model, temperature, JSON mode and token limit through the gateway's proxy)
+  scored each candidate pair 4 to 6 times without touching the project. Its projection for the final cast, 8.10, was
+  the review's 8.1. It showed what the merged mean hid: the characters were at 8.2 already, and one prop, the trail
+  sign, scored 5 in every answer.
+- **The judge's arithmetic.** An answer gives 8 for consistency when it finds only small things, 9 rarely, and 6 or 7
+  when it finds one major. A cast passes on the rounded mean of three answers per subject, so it needs nearly every
+  answer at 8: a candidate with one 6 in four answers is not ready.
+- **Second views from the video model.** Wan 3.0 from the first view (`first_frame`) keeps a subject's design across
+  the frames of one clip: a slow orbit of about 20° for a place, an on-the-spot turn of about 30° for a character
+  (45° showed the muzzle so much longer that the judge called it another head), a rising camera where trees stand
+  close to the lens, and a turn on a plain studio floor for a lone prop. A frame two to three and a half seconds in
+  drifts less than the last one (a sign's plank grew grain and seams as the clip went on). The gateway drops
+  `include_last_frame` for this backend; frames are cut from the clip.
+- **What the judge reads as drift.** The same picture twice is "a duplicate, no second view" (consistency 5); a crop
+  of one painting reads as a zoom it calls a changed design; a lone prop turned in a landscape keeps its background
+  and reads as "the same camera"; a bridge's near and far top rails, stacked in a three-quarter view, read as a
+  middle rail. Characters' marks named in the turn's prompt (a tuft, a tail's cream tip, plain boots) kept them in
+  view.
+- **The same processing on every view.** A smoothing pass on a prop's first view made wood and stone read as
+  grain-free clay beside a textured second view: without it the sign rose from 5.0 to 7.0 and two stone props from
+  6.8–7.0 to 8.0–8.2.
+- **Repairs, not redraws.** Seedream 5.5 keeps what an edit does not name. A turned view with the first view as its
+  stated reference, told to make one thing match (a tuft and eye patches, the meadow's small sign, the sign's plain
+  wood, the rails), rose: Sammy 8.0 → 8.5, the meadow 7.5 → 8.0, the sign 7.5 → 8.0. Asked instead to paint a clay
+  render of a new angle with the first view as its look, it copied the first view's composition (5.0). Related
+  elements were cut from the same pictures: the footbridge prop from its place's two views, so both show one bridge.
+- **The judge left at 512 px.** Qwen vision models see in patches of about 28 to 32 pixels, so a 512-pixel
+  reference is about the low-detail budget; at 1024 pixels the same cast scored 7.61 against 7.54, the characters
+  higher and the props lower. The only change to the judge is the prompt's angle sentence (`CAST_ANGLES`,
+  [Cast](ai-review.md#how-a-review-runs)): checked on throwaway projects, a duplicate pair scored 5, two renders of
+  one 3D model 8.2, and pairs with swapped colours or another character 3.8.
+
+Speed: an official cast round of 16 subjects took 10 to 15 minutes; one subject offline took one to two, so most
+candidates never reached a review. The LLM upstream answered 429 above four to six calls at once. The video provider
+was busy for 30 to 90 minutes at a time (other clients of the account held Wan 3.0's slots), which rideo's jobs now
+wait out ([a busy provider](ai-gateway.md#sdk-usage)). The same film's screenplay passed on its 64th round; what moved
+its pacing and feasibility was taking text out: one action and one mover per shot, a settle or a fall across a cut
+("after a cut he already sits"), short lines, and the 3D sets made to match the screenplay before anything was drawn
+from them.
 
 ## Framings spelled out
 
