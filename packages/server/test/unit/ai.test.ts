@@ -1,6 +1,7 @@
 import {
   ClipPlanOutputSchema,
   FeedbackSceneOutputSchema,
+  JudgeOutputSchema,
   newId,
   VIDEO_MODEL_FACTS,
   VISION_DIMENSION_IDS,
@@ -22,6 +23,7 @@ import { DEFAULT_PAUSES, EndpointPauses } from '../../src/ai/pauses';
 import {
   extractJson,
   LlmTasks,
+  objectsFromArray,
   REASONING_OFF_TASKS,
   SYSTEM_PROMPTS,
   SYSTEM_PROMPTS_V2,
@@ -688,6 +690,28 @@ describe('structured tasks', () => {
     expect(extractJson('```json\n{"x":1}\n```')).toEqual({ x: 1 });
     expect(extractJson('Sure! {"y":[1,2]} Hope that helps.')).toEqual({ y: [1, 2] });
     expect(() => extractJson('no json here')).toThrow();
+  });
+
+  it('reads a bare array as the object it stands for (docs/design/ai-gateway.md#structured-tasks)', async () => {
+    // The object it holds, then the object's only list: the consistency judge's frames, answered without their key
+    expect(objectsFromArray(ClipPlanOutputSchema, [{ shots: [] }])).toEqual([
+      { shots: [] },
+      { shots: [{ shots: [] }] },
+    ]);
+    const frames = [
+      { index: 0, characters: [{ name: 'Sammy', present: true, identityScore: 0.9, issues: [] }] },
+    ];
+    const candidates = objectsFromArray(JudgeOutputSchema, frames);
+    expect(candidates).toEqual([frames[0], { frames }]);
+    expect(candidates.map((c) => JudgeOutputSchema.safeParse(c).success)).toEqual([false, true]);
+    // Nothing to read: not an array, or a schema without exactly one list
+    expect(objectsFromArray(JudgeOutputSchema, { frames })).toEqual([]);
+    expect(objectsFromArray(FeedbackSceneOutputSchema, [1, 2])).toEqual([]);
+    // Through a task, with no repair call
+    const scripted = new ScriptedAdapter([JSON.stringify(frames)]);
+    const out = await new LlmTasks(scripted, scripted).run('consistency.judge', JudgeOutputSchema, {});
+    expect(out.frames[0]!.characters[0]!.identityScore).toBe(0.9);
+    expect(scripted.calls).toHaveLength(1);
   });
 
   it('repairs invalid output once, then fails with llm_invalid_output', async () => {

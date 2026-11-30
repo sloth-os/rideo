@@ -95,7 +95,7 @@ import {
   VoiceJudgeOutputSchema,
   WATCH_REFERENCE_LABEL,
 } from '@rideo/shared';
-import type { z } from 'zod';
+import { z } from 'zod';
 import { AppError } from '../errors';
 import type { Metrics } from '../metrics';
 import type { UsageMeter } from '../usage/meter';
@@ -494,12 +494,46 @@ export function extractJson(text: string): unknown {
   }
 }
 
+/**
+ * The objects a bare array may stand for where an object is asked for (docs/design/ai-gateway.md#structured-tasks), in
+ * the order they are tried: the object it holds (`[{…}]`), then the object's only list (`[{"index":0,…}]` for
+ * `{"frames":[…]}`).
+ */
+export function objectsFromArray(schema: z.ZodType, value: unknown): unknown[] {
+  if (!Array.isArray(value)) return [];
+  const out: unknown[] = [];
+  if (value.length === 1 && value[0] && typeof value[0] === 'object' && !Array.isArray(value[0]))
+    out.push(value[0]);
+  if (schema instanceof z.ZodObject) {
+    const lists = Object.entries(schema.shape as Record<string, z.ZodType>).filter(([, t]) => isList(t));
+    if (lists.length === 1) out.push({ [lists[0]![0]]: value });
+  }
+  return out;
+}
+
+/** Whether a field's schema is a list, under the wrappers a schema puts around it. */
+function isList(t: z.ZodType): boolean {
+  if (t instanceof z.ZodArray) return true;
+  const def = (t as unknown as { _zod?: { def?: Record<string, unknown> } })._zod?.def ?? {};
+  for (const inner of [def.innerType, def.out, def.in, def.schema])
+    if (inner && isList(inner as z.ZodType)) return true;
+  return false;
+}
+
 function tryParse<T>(
   schema: z.ZodType<T>,
   text: string,
 ): { ok: true; value: T } | { ok: false; error: string } {
   try {
-    const res = schema.safeParse(extractJson(text));
+    const value = extractJson(text);
+    let res = schema.safeParse(value);
+    for (const candidate of res.success ? [] : objectsFromArray(schema, value)) {
+      const again = schema.safeParse(candidate);
+      if (again.success) {
+        res = again;
+        break;
+      }
+    }
     if (res.success) return { ok: true, value: res.data };
     return {
       ok: false,

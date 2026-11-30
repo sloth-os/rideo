@@ -326,7 +326,11 @@ Every LLM use is a **task** with an id, a zod output schema, a system prompt and
    task, status and wait) and counted in `rideo_llm_retries_total{task,status}`; a judge that still fails leaves the
    take unverified (R9). While an endpoint is [paused](#outages) the call is not made at all.
 2. Extract JSON: strip code fences, then take the outermost object. Schemas are lenient where models drift: the
-   judge's verdicts may name a character instead of giving its id, and stray strings in its lists are dropped.
+   judge's verdicts may name a character instead of giving its id, and stray strings in its lists are dropped. An
+   answer that is a bare array where an object is asked for is read as that object when it holds one (`[{…}]`), or
+   as the object's only list when the schema has exactly one (`[{"index":0,…}]` for `{"frames":[…]}`): qwen4-max
+   answered the consistency judge of one hiking-film frame that way twice in a row (November 30, 2026), and the frame
+   stayed unverified.
 3. Validate with zod. If validation fails, make **one repair call** with the validation errors and the
    previous output. A review must also give every score it is asked for (`REQUIRED_SCORES`: the picture's eight
    dimensions for `feedback.scene` and `feedback.film`; the stage's dimensions for `screenplay.review`, `cast.review`
