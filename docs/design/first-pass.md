@@ -1575,6 +1575,48 @@ cell is one run's first round; the scores of the same build and brief differ by 
   2 every run drew some close framings whole (fp6: four of nine); with version 3 (fp7) none of seven was, and
   composition's remaining issues were an eyeline and a tree drawn floating on a patch of grass in the sky.
 
+## Storyboards drawn from a previz (the hiking film, November 30, 2026)
+
+The hiking film's three storyboarded scenes (7, 7 and 8 shots) were staged on the director's desk and every frame
+drawn from its shot's clay render ([previz](director-desk.md#previz-the-take-re-renders-the-staged-shot)), Seedream
+5.5 drawing and qwen4-max reviewing. Each round was measured offline before any review: the storyboard review's own
+call for each scene, rebuilt with rideo's functions from the live state, three answers a scene (the harness of
+[a cast that agrees across its views](#a-cast-that-agrees-across-its-views)).
+
+| Round | Scene 1 (meadow) | Scene 2 (forest) | Scene 3 (footbridge) |
+|---|---|---|---|
+| 2: scene 1 staged, 2 and 3 from words (the review: 6.5) | continuity 4.0, character 4.3 | continuity 6.0 | continuity 5.0 |
+| Prompt version 4, every scene staged | 5.0 / 7.5 | 5.7 / 8.0 | 6.7 / 7.3 |
+| Best so far (continuity / lowest other dimension) | 6.3 / 7.0 | 6.7 / 7.0 | 7.0 / 6.3 |
+
+What the reviews found, and what removed it:
+
+- **Prompt text that every frame obeys.** The scene line carried the continuity's opening positions and quoted line
+  into every frame (a third panda, a subtitle, an absent Sammy in a Rosie-only shot): prompt version 4. The scene's
+  time of day ("early morning, low sun in the east") and words like "behind camera-left" drew a sun disc and flare in
+  frame in a third of the frames until the time of day said only the time. A plan that called the sign's plank
+  "arrow-tipped" against a reference with a plain plank drew both shapes.
+- **The opening frame as a reference.** Seedream copied its layout over the clay's: the trip tree ahead of the
+  walkers in the exit wide, the hug drawn as the trip. A previz frame now gets no opening frame.
+- **Which drawing is kept.** The frame check kept the attempt with the fewest conflicts, one that had lost the
+  mountain over two that drew it a little wrong; it now keeps by fewest things left out first.
+- **Staging the painter follows.** Every camera on one side of the action; figures at least three-quarters to the
+  camera (a back view was turned round and reframed wider); the bigger figure painted as the bigger character (a
+  walking Sammy farther away than Rosie was painted as Rosie, twice); first frames in planted poses (a lifted boot,
+  a mid-stride or a point held for five seconds was marked not readable or not filmable); a camera at the subject's
+  chest height so a waist-high rail reads at the waist; no landmark behind a character in a shot that leaves another
+  character out (Sammy's empty seat on the root in Rosie's single). A desk pose the painter reads otherwise is planned
+  as it is painted: a crouch is "sits on the root", a point at chest height toward someone is "offers her paw".
+- **What stays.** Each round the three answers still name three to five new majors a scene, now small ones (an
+  eyeline level instead of up, a shot two steps of framing off, a gap one step too wide), and a full redraw brings
+  new random faults (two characters swapped, a second plank, a second bridge). Redraw only the frames a round names.
+
+Speed: a round of all three scenes takes 45 to 60 minutes (a desk render 8 to 10 minutes a scene, one at a time; the
+frames 10 to 15 minutes, all scenes at once; the offline judge about 10 minutes a scene at four calls at once). A
+projection of each figure and landmark into each camera before rendering (where it lands, how tall, who is in frame)
+saved most render rounds; a turn keyed on a shot's first frame only starts there, and a move across a cut lands a frame
+or two late, so both go in frames no clip shows.
+
 ## What is left
 
 Every run from fp4 to fp24, first round only (one build and brief move by up to a point between runs):
