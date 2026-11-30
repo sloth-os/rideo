@@ -16,7 +16,8 @@ their prompts stay byte-identical (rule R3) and their storyboard frames stay cur
 the latest version, 4: version 2 with every keyframe's framing spelled out
 ([framings spelled out](first-pass.md#framings-spelled-out)) (version 3), and a scene line that keeps only what
 holds for the whole scene ([where a scene starts](first-pass.md#where-a-scene-starts-is-not-where-every-shot-is))
-(version 4). The project settings switch it ("Continuity-aware prompts": the latest version, or 1); switching makes
+(version 4), whose frames drawn from a previz take only the look of the scene's opening frame
+([previz](director-desk.md#previz-the-take-re-renders-the-staged-shot)). The project settings switch it ("Continuity-aware prompts": the latest version, or 1); switching makes
 current storyboard frames *outdated* because their prompt changed ([storyboard](storyboard.md#board-frames)).
 
 | Part | Version 1 | Version 2 |

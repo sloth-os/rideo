@@ -69,6 +69,12 @@ export const SCENE_REFERENCE_PHRASE =
  */
 export const SCENE_REFERENCE_PHRASE_V3 =
   "The last image is this scene's opening frame, the same place earlier in the scene: keep its landmarks where they stand, the look of every prop (its shape, size, colour and material), the ground, the weather, the light and the time of day as in it. Who is in frame, where each one stands, what each holds and every prop's state and place follow the text above, not this image.";
+/**
+ * Version 4, a frame drawn from its previz (docs/design/director-desk.md#previz-the-take-re-renders-the-staged-shot): the
+ * opening frame lends its look only; where everything stands, the camera and the framing come from the clay.
+ */
+export const SCENE_REFERENCE_PHRASE_PREVIZ =
+  "The last image is this scene's opening frame, the same place earlier in the scene: match the look of the place and of every prop (shape, colour and material), the ground, the weather, the light and the time of day as in it. Where everything stands, the camera and the framing come from the first image, the clay previz, never from this image.";
 
 export const DEFAULT_VIDEO_LIMITS = { min: 4, max: 10 };
 /**
@@ -648,7 +654,13 @@ function compileShotPromptV2(
         `Reference images, in order: ${ctx.referenceLabels.map((l, i) => `${i + 1} ${l}`).join('; ')}.`,
       );
     if (ctx.sceneReference)
-      lines.push(promptVersionOf(settings) >= 3 ? SCENE_REFERENCE_PHRASE_V3 : SCENE_REFERENCE_PHRASE);
+      lines.push(
+        ctx.previzFrame && promptVersionOf(settings) >= 4
+          ? SCENE_REFERENCE_PHRASE_PREVIZ
+          : promptVersionOf(settings) >= 3
+            ? SCENE_REFERENCE_PHRASE_V3
+            : SCENE_REFERENCE_PHRASE,
+      );
     lines.push(`Avoid: ${EXCLUSIONS_STILL}${avoidsTheLens(ctx) ? `, ${LOOKING_INTO_CAMERA}` : ''}.`);
     return lines.join(' ');
   }

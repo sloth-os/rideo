@@ -174,6 +174,25 @@ describe('directing controls', () => {
     expect(image.input[0].text).toContain('1 the clay previz of this frame (its layout only)');
     expect(image.input[1]).toMatchObject({ type: 'image' });
     expect(image.input[1].uri).toMatch(/^data:image\/png;base64,/);
+    // A later previz frame takes only the look of the scene's opening frame (prompt version 4)
+    const later = [...(await stateOf()).clips[clip.id].shots]
+      .sort((x: Shot, y: Shot) => x.index - y.index)
+      .find((s: Shot) => s.index > shot.index);
+    expect(later).toBeTruthy();
+    if (later) {
+      await stack.api('PATCH', `/projects/${pid}/clips/${clip.id}/shots/${later.id}`, {
+        motionReference: { resourceId: clay.id, mode: 'previz' },
+      });
+      const next = await stack.api<Job>(
+        'POST',
+        `/projects/${pid}/clips/${clip.id}/shots/${later.id}/board/generate`,
+      );
+      expectSucceeded(await stack.waitJob(pid, next.id));
+      const laterShot = ((await stateOf()).clips[clip.id] as Clip).shots.find((s) => s.id === later.id)!;
+      const text = requestOf(laterShot.board!.gatewayTaskIds[0]!).input[0].text as string;
+      expect(text).toContain('never from this image');
+      expect(text).not.toContain('keep its landmarks where they stand');
+    }
     // the take: the cast's references and the clip, no frame, though the shot has a frame
     const take = await generate(pid, clip, shot);
     expect(take.request.firstFrameSource).toBe('none');
