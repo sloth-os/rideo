@@ -98,7 +98,7 @@ export function compileSheetPrompt(
     `${SHEET_PROMPT_PREFIX} ${counted(cells, 'panel')} in ${counted(layout.columns, 'column')} and ${counted(layout.rows, 'row')}, with thin white gutters between the panels and around them, read left to right and top to bottom. Each panel is one ${settings.aspectRatio} film frame of the same scene: the same place, light and weather, and the same characters, clothes and props, kept the same from panel to panel.`,
     styleHeader(first.screenplay, settings, 'still', { camera: false }),
   ];
-  const scene = sceneLine(first.scene, location, { hidden });
+  const scene = sceneLine(first.scene, location, { hidden, cast: first.castNames });
   if (scene) lines.push(scene);
   ctxs.forEach((ctx, k) => {
     const inFrame = inFrameLine(ctx, 'keyframe');

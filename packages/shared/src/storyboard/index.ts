@@ -64,6 +64,11 @@ export function shotContextOf(shot: Shot, docs: BoardDocs, clip?: Clip): ShotCon
             .map((e) => e.name),
         }
       : {}),
+    // Version 4: the scene line keeps what holds for the whole scene
+    // (docs/design/first-pass.md#where-a-scene-starts-is-not-where-every-shot-is)
+    ...(promptVersionOf(docs.project.settings) >= 4
+      ? { castNames: Object.values(docs.characters).map((c) => c.name) }
+      : {}),
   };
 }
 

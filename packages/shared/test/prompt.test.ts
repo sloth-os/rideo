@@ -138,19 +138,17 @@ describe('the scene line quotes no dialogue (docs/design/continuity.md#prompts-v
     expect(withoutQuotedLines(text)).toBe(text);
   });
 
-  it('builds a scene line with no quote in it', () => {
-    const line = sceneLine(
-      {
-        heading: 'EXT. MEADOW - MORNING',
-        location: 'Trailhead Meadow',
-        timeOfDay: 'morning',
-        continuity: "Sammy stands left of the sign. Rosie says 'I want to see the sunset with you.' warmly.",
-      },
-      undefined,
+  it('quotes no line in a version 4 scene line, and leaves version 3 lines as they were', () => {
+    const scene = {
+      heading: 'EXT. MEADOW - MORNING',
+      location: 'Trailhead Meadow',
+      timeOfDay: 'morning',
+      continuity: "Clear sky. A voice calls 'Wait for me!' from the pines.",
+    };
+    const v4 = sceneLine(scene, undefined, { cast: ['Sammy', 'Rosie'] });
+    expect(v4).toBe('Scene: Trailhead Meadow, morning; Clear sky. A voice calls a line from the pines.');
+    expect(sceneLine(scene, undefined)).toBe(
+      "Scene: Trailhead Meadow, morning; Clear sky. A voice calls 'Wait for me!' from the pines.",
     );
-    expect(line).toBe(
-      'Scene: Trailhead Meadow, morning; Sammy stands left of the sign. Rosie says a line warmly.',
-    );
-    expect(line).not.toMatch(/sunset with you/);
   });
 });

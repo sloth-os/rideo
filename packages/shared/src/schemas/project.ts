@@ -91,9 +91,9 @@ export const StoryboardSettingsSchema = z.object({
 });
 export type StoryboardSettings = z.infer<typeof StoryboardSettingsSchema>;
 
-export const PromptVersionSchema = z.union([z.literal(1), z.literal(2), z.literal(3)]);
+export const PromptVersionSchema = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]);
 /** The prompt version new projects are created with (docs/design/continuity.md#prompt-version). */
-export const LATEST_PROMPT_VERSION = 3 as const;
+export const LATEST_PROMPT_VERSION = 4 as const;
 export type PromptVersion = z.infer<typeof PromptVersionSchema>;
 
 export const ProjectSettingsSchema = z.object({

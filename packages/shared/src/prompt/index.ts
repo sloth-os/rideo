@@ -304,6 +304,11 @@ export interface ShotContext {
    */
   hiddenProps?: string[];
   /**
+   * Version 4: the project's characters, by name; the scene line keeps only what holds for the whole scene, without
+   * the continuity's sentences that name one (docs/design/first-pass.md#where-a-scene-starts-is-not-where-every-shot-is).
+   */
+  castNames?: string[];
+  /**
    * Version 2: what each reference image of a keyframe request shows, in order (docs/design/continuity.md); a previz
    * take's images too (docs/design/director-desk.md#previz-the-take-re-renders-the-staged-shot).
    */
@@ -395,22 +400,61 @@ export function elementLines(elements: Element[]): string[] {
 export function sceneLine(
   scene: ShotContext['scene'],
   location: Pick<Element, 'name'> | undefined,
-  /** `hidden`: props the shot does not show; a sentence of the continuity naming one is left out. */
-  opts: { placeOnly?: boolean; hidden?: string[] } = {},
+  /**
+   * `hidden` (version 3): props the shot does not show; a sentence of the continuity naming one is left out. `cast`
+   * (version 4): the project's characters; the line keeps only what holds for the whole scene, without a sentence
+   * naming one of them or going on about one, and with `a line` for a quoted line
+   * (docs/design/first-pass.md#where-a-scene-starts-is-not-where-every-shot-is).
+   */
+  opts: { placeOnly?: boolean; hidden?: string[]; cast?: string[] } = {},
 ): string | null {
   if (!scene) return null;
   const place = clean(scene.location) || clean(location?.name) || clean(scene.heading);
   const where = [place, clean(scene.timeOfDay)].filter(Boolean).join(', ');
+  const continuity = clean(scene.continuity);
   const state = opts.placeOnly
     ? ''
-    : withoutQuotedLines(withoutSentencesNaming(clean(scene.continuity), opts.hidden ?? []));
+    : opts.cast
+      ? withoutSentencesAbout(
+          withoutSentencesNaming(withoutQuotedLines(continuity), opts.hidden ?? []),
+          opts.cast,
+        )
+      : withoutSentencesNaming(continuity, opts.hidden ?? []);
   if (!where && !state) return null;
   return `Scene: ${[where, state].filter(Boolean).join('; ')}.`;
 }
 
+/** The pronouns that go on about someone the sentence before named. */
+const GOES_ON = /^(he|she|they|his|her|their|him|them)\b/i;
+
 /**
- * A text with every quoted line of dialogue replaced by `a line` (docs/design/continuity.md#prompts-version-2): a quote
- * in the scene line is drawn as a subtitle and voiced in shots that are not its own. A quote opens after a space, a
+ * A text without its sentences that name any of these characters, by their whole names, in any case, and without a
+ * sentence right after one of them that goes on about them with a pronoun ("He is mid-stride.")
+ * (docs/design/first-pass.md#where-a-scene-starts-is-not-where-every-shot-is).
+ */
+export function withoutSentencesAbout(text: string, names: string[]): string {
+  const patterns = namePatterns(names);
+  if (!patterns.length || !text) return text;
+  let dropped = false;
+  return text
+    .split(/(?<=[.!?])\s+/)
+    .filter((sentence) => {
+      dropped = patterns.some((p) => p.test(sentence)) || (dropped && GOES_ON.test(sentence));
+      return !dropped;
+    })
+    .join(' ');
+}
+
+function namePatterns(names: string[]): RegExp[] {
+  return names
+    .map((n) => clean(n))
+    .filter(Boolean)
+    .map((n) => new RegExp(`\\b${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+')}\\b`, 'i'));
+}
+
+/**
+ * A text with every quoted line of dialogue replaced by `a line` (version 4, docs/design/continuity.md#prompts-version-2):
+ * a quote in the scene line is drawn as a subtitle and voiced in shots that are not its own. A quote opens after a space, a
  * bracket or a dash and closes before one or before punctuation, so `Let's` and `the pandas' boots` stay as they are.
  */
 export function withoutQuotedLines(text: string): string {
@@ -429,10 +473,7 @@ export function withoutQuotedLines(text: string): string {
  * (docs/design/first-pass.md#what-a-frame-does-not-show-is-not-named).
  */
 export function withoutSentencesNaming(text: string, names: string[]): string {
-  const patterns = names
-    .map((n) => clean(n))
-    .filter(Boolean)
-    .map((n) => new RegExp(`\\b${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+')}\\b`, 'i'));
+  const patterns = namePatterns(names);
   if (!patterns.length || !text) return text;
   return text
     .split(/(?<=[.!?])\s+/)
@@ -578,6 +619,7 @@ function compileShotPromptV2(
   const sceneText = sceneLine(ctx.scene, location, {
     placeOnly: video && !!ctx.offscreen?.length,
     hidden: ctx.hiddenProps,
+    cast: ctx.castNames,
   });
   if (sceneText) lines.push(sceneText);
   lines.push(...shotBodyV2(ctx, mode, { ...opts, cameraSaid: !!hold }));

@@ -56,6 +56,24 @@ test('the storyboard is drawn, reordered and approved; the animatic plays and ex
   const frames = await states.count();
   expect(frames).toBeGreaterThanOrEqual(4);
   await expect(page.getByTestId('storyboard-progress')).toContainText(`0 of ${frames} frames approved`);
+  // Prompt version 4: a frame's prompt keeps only what holds for its whole scene, never where the continuity has the
+  // cast at the scene's start (docs/design/first-pass.md#where-a-scene-starts-is-not-where-every-shot-is)
+  const drawn = await api.call<any>('GET', `/projects/${pid}/state`);
+  expect(drawn.docs.project.settings.generation.promptVersion).toBe(4);
+  const names = Object.values(drawn.docs.characters).map((c: any) => c.name as string);
+  let checked = 0;
+  for (const clip of Object.values(drawn.docs.clips) as any[]) {
+    const scene = drawn.docs.screenplay.scenes.find((x: any) => x.id === clip.sceneId);
+    const about = String(scene?.continuity ?? '')
+      .split(/(?<=[.!?])\s+/)
+      .filter((sentence) => names.some((n) => sentence.includes(n)));
+    for (const shot of clip.shots.filter((x: any) => x.board?.request?.prompt))
+      for (const sentence of about) {
+        expect(shot.board.request.prompt).not.toContain(sentence);
+        checked += 1;
+      }
+  }
+  expect(checked).toBeGreaterThan(0);
 
   // Approve one frame, then reorder the first scene (the moved shot keeps its frame)
   const first = page.locator('[data-entity^="shot:"]').first();

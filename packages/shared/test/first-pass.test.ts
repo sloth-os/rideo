@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   bestDraft,
+  boardPromptHash,
   briefAdaptation,
   briefHash,
   CHARACTER_VIEWS,
@@ -49,6 +50,7 @@ import {
   stagingReasoningBudget,
   VIDEO_MODEL_FACTS,
   videoFacts,
+  withoutSentencesAbout,
   withoutSentencesNaming,
   workingBrief,
 } from '../src';
@@ -636,6 +638,72 @@ describe('what a frame does not show is not named (docs/design/first-pass.md#wha
     );
     expect(prompts(2, [hill.id]).keyframe).toContain('The big sandwich on the red cloth');
     expect(prompts(2, [hill.id]).ctx.hiddenProps).toBeUndefined();
+  });
+});
+
+describe('where a scene starts is not where every shot is (docs/design/first-pass.md#where-a-scene-starts-is-not-where-every-shot-is)', () => {
+  // The hiking film's scene 1 continuity, shortened: the light, the opening positions, a beat and the sign
+  const continuity =
+    "Clear sunny morning, no clouds. Sammy stands on the grass one step to the left of the signpost wearing his sky-blue T-shirt; both paws empty. He is smiling. Rosie stands one step to the right of the signpost. Rosie says 'I want to see the sunset with you.' warmly, looking at Sammy. In every walking shot the pandas travel from left to right across the frame. The Wooden Trail Sign is a single dry wooden post with one blank plank.";
+  const kept =
+    'Clear sunny morning, no clouds. In every walking shot the pandas travel from left to right across the frame. The Wooden Trail Sign is a single dry wooden post with one blank plank.';
+
+  it('leaves out the sentences that name a character and those that go on about one', () => {
+    expect(withoutSentencesAbout(continuity, ['Sammy', 'Rosie'])).toBe(kept);
+    // A pronoun after a kept sentence is not about anyone it left out; a part of a name is not the name
+    expect(withoutSentencesAbout('The sun is low. They walk into it.', ['Sammy'])).toBe(
+      'The sun is low. They walk into it.',
+    );
+    expect(withoutSentencesAbout('Sammyville is far. Clear sky.', ['Sammy'])).toBe(
+      'Sammyville is far. Clear sky.',
+    );
+    expect(withoutSentencesAbout(continuity, [])).toBe(continuity);
+  });
+
+  it("keeps the opening positions out of a version 4 shot's prompts and leaves version 3 as it was", () => {
+    const sammy = f.character({ name: 'Sammy' });
+    const rosie = f.character({ name: 'Rosie' });
+    const sign = f.element({ kind: 'prop', name: 'Wooden Trail Sign' });
+    const scene = {
+      ...f.screenplay().scenes[0]!,
+      id: 'scn_0000000000bbbbbb',
+      location: 'Trailhead Meadow',
+      timeOfDay: 'early morning',
+      continuity,
+    };
+    const prompts = (promptVersion: 3 | 4) => {
+      const shot = f.shot({ characterIds: [sammy.id, rosie.id], elementIds: [sign.id] });
+      const clip = f.clip({ sceneId: scene.id, shots: [shot] });
+      const docs = f.docs({
+        project: f.project({ settings: ProjectSettingsSchema.parse({ generation: { promptVersion } }) }),
+        screenplay: f.screenplay({ scenes: [scene] }),
+        characters: { [sammy.id]: sammy, [rosie.id]: rosie },
+        elements: { [sign.id]: sign },
+        clips: { [clip.id]: clip },
+      });
+      const ctx = shotContextOf(shot, docs, clip);
+      return {
+        ctx,
+        keyframe: compileShotPrompt(ctx, 'keyframe'),
+        video: compileShotPrompt(ctx, 'video'),
+        shot,
+        docs,
+      };
+    };
+    const v4 = prompts(4);
+    expect(v4.ctx.castNames).toEqual(['Sammy', 'Rosie']);
+    for (const text of [v4.keyframe, v4.video]) {
+      expect(text).toContain(`Scene: Trailhead Meadow, early morning; ${kept}`);
+      expect(text).not.toContain('one step to the left of the signpost');
+      expect(text).not.toContain('He is smiling');
+      expect(text).not.toContain('sunset with you');
+    }
+    const v3 = prompts(3);
+    expect(v3.ctx.castNames).toBeUndefined();
+    expect(v3.keyframe).toContain('Sammy stands on the grass one step to the left of the signpost');
+    expect(v3.keyframe).toContain("Rosie says 'I want to see the sunset with you.' warmly");
+    // Switching to version 4 outdates the frames its scene line changes
+    expect(boardPromptHash(v4.ctx)).not.toBe(boardPromptHash(v3.ctx));
   });
 });
 

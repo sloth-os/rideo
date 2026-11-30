@@ -202,15 +202,19 @@ describe('continuity-aware generation (prompt version 2)', () => {
     expect(stack.gw.counters.busy - before).toBe(14);
   });
 
-  it('never quotes a line of the continuity in a prompt (docs/design/continuity.md#prompts-version-2)', async () => {
+  it('keeps a prompt to what holds for the whole scene (docs/design/first-pass.md#where-a-scene-starts-is-not-where-every-shot-is)', async () => {
     const { pid, clip, state } = await plannedClip();
     const scene = state.docs.screenplay.scenes.find((x: { id: string }) => x.id === clip.sceneId);
+    const shot = [...clip.shots].sort((a, b) => a.index - b.index)[0]!;
+    const name = state.docs.characters[shot.characterIds[0]!].name as string;
     await stack.api('PATCH', `/projects/${pid}/screenplay`, {
       upsertScenes: [
-        { ...scene, continuity: `${scene.continuity} Someone says 'The lamp is out tonight.' softly.` },
+        {
+          ...scene,
+          continuity: `Night, a gale outside. Someone says 'The lamp is out tonight.' softly. ${name} waits by the old gate. He hums. The mill wheel turns slowly.`,
+        },
       ],
     });
-    const shot = [...clip.shots].sort((a, b) => a.index - b.index)[0]!;
     const job = await stack.api<Job>('POST', `/projects/${pid}/clips/${clip.id}/shots/${shot.id}/regenerate`);
     expectSucceeded(await stack.waitJob(pid, job.id, 180_000));
     const after = (await stack.api<any>('GET', `/projects/${pid}/state`)).docs.clips[clip.id] as Clip;
@@ -218,15 +222,20 @@ describe('continuity-aware generation (prompt version 2)', () => {
     const take = regenerated.takes.find((t) => t.id === regenerated.selectedTakeId)!;
     const texts = take.gatewayTaskIds.map((id) => JSON.stringify(requestOf(id).input));
     expect(texts.length).toBeGreaterThan(0);
-    for (const t of texts) expect(t).not.toContain('The lamp is out tonight');
+    for (const t of texts) {
+      expect(t).not.toContain('The lamp is out tonight');
+      expect(t).not.toContain('waits by the old gate');
+      expect(t).not.toContain('He hums');
+    }
     expect(texts.some((t) => t.includes('says a line softly'))).toBe(true);
+    expect(texts.some((t) => t.includes('The mill wheel turns slowly'))).toBe(true);
   });
 
   it('creates projects with the latest prompts and quality checks, and plans with the brief, the level and lenses', async () => {
     const { pid, clip, state } = await plannedClip();
     const settings = state.docs.project.settings;
     // Version 2 and every framing spelled out (docs/design/first-pass.md#framings-spelled-out)
-    expect(settings.generation.promptVersion).toBe(3);
+    expect(settings.generation.promptVersion).toBe(4);
     expect(settings.consistency.qualityChecks).toBe(true);
     expect(state.docs.screenplay.scenes[0].continuity).toMatch(/night|day/);
     expect(state.docs.screenplay.outline[0].purpose).toBe('setup');

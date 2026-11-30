@@ -648,6 +648,33 @@ the shot does not show, one that is not among its elements (`ShotContext.hiddenP
 description and elements say what it shows. The checks and the reviewers still read the whole continuity, so a frame
 that shows the hidden prop is still a conflict.
 
+### Where a scene starts is not where every shot is
+
+The writer gives each scene its continuity: the state at its start, including where each character is ("Sammy stands
+on the grass one step to the left of the signpost"), and sometimes a beat of one shot ("Rosie says 'I want to see the
+sunset with you.' warmly, looking at Sammy"). The scene line put all of it into every frame's and every take's prompt,
+so every frame was told where everyone stood when the scene began. In the hiking film's second storyboard round
+(November 30, 2026, Seedream 5.5, its review 6.5), three criticals came from it:
+
+- The last wide drew a third panda: Sammy on the trail where the shot has him, and Sammy again one step left of the
+  signpost, where the continuity has him.
+- A wordless frame showed Rosie's line as a burned-in subtitle.
+- At the footbridge ("Sammy has already stopped on the near gravel bank… Rosie is already near the far end of the
+  deck… Sammy starts on the near gravel bank, crosses the deck… and finishes on the far bank beside Rosie"), the
+  establishing frame had Rosie already off the deck, a Rosie-only shot had Sammy on the left, and the first round's
+  critical was Sammy back on the near bank where the shot has him mid-deck.
+
+So with prompt version 4 the scene line keeps only what holds for the whole scene (`sceneLine` with `cast`,
+`ShotContext.castNames`): it leaves out every sentence of the continuity that names a character of the project, by
+the whole name, and a sentence right after one of them that goes on with a pronoun (he, she, they, his, her, their,
+him, them); it says `a line` for any line it quotes (two words or more in single, double or curly quotes; `Let's` and
+`the pandas' boots` stay). What is left is the place, the time, the weather, the light, the forces and the places'
+and props' fixed facts ("In every walking shot the pandas travel from left to right"). Who is where comes from the
+shot: its description, its layout, the cast lines (identity and wardrobe) and the previous shot's end state. A
+sentence that also says something about the place goes with it (the bridge's "handrail at Sammy's waist"); the
+element's own line still describes it. The writer and the planner still read the whole continuity, and so do the
+checks and the reviewers.
+
 ### A scene's opening frame drawn until it passes (tried, not built)
 
 Every later frame of a scene is drawn with the scene's opening frame as a reference and read beside it (above), so a
