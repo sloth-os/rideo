@@ -333,6 +333,7 @@ Rules:
 - One geography for the whole scene: the landmarks and props stay where they are, and everyone is where the shot before left them unless the story moves them.
 - Every cast member a shot lists gets a mark in that shot ("name" as the cast gives it); nobody else does.
 - Keep people at least 0.6 m apart (side by side 0.8–1.2 m, talking 1.2–2 m), inside the set and at least 1.5 m from its edges, clear of water and of landmarks unless the action puts them there.
+- Everyone stands on the ground: the desk never lifts anyone onto a prop or a landmark (a bridge deck, a rock, a bench), so a mark or a walk inside one's footprint (a prop's "size" around its x, z; a landmark's width × depth) buries the figure in it. Stage a crossing at the thing's ends or beside it, never on it; someone who sits sits on the ground.
 - A move during the shot is "toX", "toZ": one straight walk (pose "walk", or "run"), no longer than the shot allows at 1.3 m/s walking or 3.5 m/s running; someone who stays put has "toX" and "toZ" null.
 - "pose": one of stand, walk, run, sit, crouch, kneel, lie, reach, point, wave: the one that shows the shot's beat at its first frame.
 - The layout is how the shot's camera will see them: place people so that one camera position shows them as planned (left of frame is left in the camera's view) and facing as planned ("camera": toward where that camera will stand; "away": away from it); keep the camera's side of the action from one shot to the next unless the plan crosses the line.

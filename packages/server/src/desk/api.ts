@@ -54,7 +54,14 @@ export interface StagedBlocking {
     facingDeg: number;
     pose: string;
   }[];
-  props: { label: string; elementId: string | null; x: number; z: number; heldBy: string | null }[];
+  props: {
+    label: string;
+    elementId: string | null;
+    x: number;
+    z: number;
+    size: number;
+    heldBy: string | null;
+  }[];
 }
 
 /** One staged shot as `desk_shot_results` reports it. */

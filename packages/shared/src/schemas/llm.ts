@@ -1216,7 +1216,8 @@ export interface PrevizBlockInput {
       depth: number;
       height: number;
     }[];
-    props: { label: string; x: number; z: number; heldBy: string | null }[];
+    /** `size`: the prop's largest side (m), its footprint centred on x, z. */
+    props: { label: string; x: number; z: number; size: number; heldBy: string | null }[];
   };
   cast: {
     name: string;

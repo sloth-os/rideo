@@ -182,6 +182,7 @@ export function previzBlockInput(
         label: p.label,
         x: round2(p.x),
         z: round2(p.z),
+        size: round2(p.size ?? 0.4),
         heldBy: p.heldBy ? (nameOf.get(p.heldBy) ?? null) : null,
       })),
     },
