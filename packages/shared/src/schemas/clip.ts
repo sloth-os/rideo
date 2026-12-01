@@ -471,6 +471,9 @@ export const PrevizIssueSchema = z.object({
 });
 export type PrevizIssue = z.infer<typeof PrevizIssueSchema>;
 
+/** A cast member's or a set piece's id as a beat names it (`piece-3`, `chr_…`). */
+const IdLikeSchema = z.string().min(1).max(100);
+
 /** A cast member's mark in one shot, in the 3D-Editor's coordinates (docs/design/previz.md#the-blocking). */
 export const PrevizMarkSchema = z.object({
   castId: IdSchema,
@@ -480,8 +483,35 @@ export const PrevizMarkSchema = z.object({
   pose: z.string().max(30),
   toX: z.number().min(-500).max(500).nullable().default(null),
   toZ: z.number().min(-500).max(500).nullable().default(null),
+  /** Moments of the shot: a pose, a turn or a look (docs/design/previz.md#the-blocking). */
+  beats: z
+    .array(
+      z.object({
+        atSec: z.number().min(0).max(600),
+        pose: z.string().max(30).optional(),
+        facingDeg: z.number().min(-3600).max(3600).optional(),
+        faceTo: IdLikeSchema.optional(),
+        lookAt: IdLikeSchema.nullable().optional(),
+      }),
+    )
+    .max(6)
+    .optional(),
 });
 export type PrevizMark = z.infer<typeof PrevizMarkSchema>;
+
+/** An object of the previz set the story needs (docs/design/previz.md#the-blocking). */
+export const PrevizPieceSchema = z.object({
+  id: IdLikeSchema,
+  label: z.string().min(1).max(80),
+  model: z.string().max(40).optional(),
+  x: z.number().min(-500).max(500),
+  z: z.number().min(-500).max(500),
+  width: z.number().min(0.05).max(50),
+  depth: z.number().min(0.05).max(50),
+  height: z.number().min(0.05).max(40),
+  rotationDeg: z.number().min(-3600).max(3600).default(0),
+});
+export type PrevizPiece = z.infer<typeof PrevizPieceSchema>;
 
 /**
  * The scene's previz on the Director's desk (docs/design/previz.md#staging-a-scene): staged and rendered by rideo on the
@@ -503,6 +533,7 @@ export const ClipPrevizSchema = z.object({
     .object({
       model: z.string().max(200),
       shots: z.array(z.object({ shotId: IdSchema, marks: z.array(PrevizMarkSchema).max(16) })).max(200),
+      pieces: z.array(PrevizPieceSchema).max(24).default([]),
     })
     .nullable()
     .default(null),

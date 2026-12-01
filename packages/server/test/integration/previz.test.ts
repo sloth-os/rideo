@@ -292,6 +292,43 @@ describe('the previz of the Director’s desk', () => {
     expect(after!.previz!.warnings.join(' ')).toMatch(/the best blocking so far is kept/);
   }, 300_000);
 
+  it('stages the set pieces the story needs and the beats of a shot', async () => {
+    const pid = await atTheDesk({ storyboard: { scenes: 1 } });
+    const sceneId = (await state(pid)).docs.screenplay.scenes[0].id;
+    const plan = await stack.api<Job>('POST', `/projects/${pid}/clips/plan`, { sceneId });
+    expectSucceeded(await stack.waitJob(pid, plan.id));
+    const [clip] = await clipsOf(pid);
+    const first = [...clip!.shots].sort((a, b) => a.index - b.index)[0]!;
+    // the mock's blocking builds a pine for a shot "by the pine", and its first member looks up at it
+    await stack.api('PATCH', `/projects/${pid}/clips/${clip!.id}/shots/${first.id}`, {
+      description: `${first.description} They stand by the pine.`,
+    });
+    const before = desk.calls.length;
+    await staged(pid);
+    const name = `rideo-${pid}-${clip!.id}`;
+    const blocked = desk.calls
+      .slice(before)
+      .filter((c) => c.tool === 'desk_stage_brief' && c.args.project === name && c.args.blocking)
+      .at(-1)!;
+    const blocking = blocked.args.blocking as {
+      pieces: { id: string; label: string; model?: string }[];
+      shots: Record<string, Record<string, { beats?: unknown[] }>>;
+    };
+    expect(blocking.pieces).toEqual([
+      expect.objectContaining({ id: 'piece-1', label: 'pine tree', model: 'pine_tree', height: 8 }),
+    ]);
+    const who = first.characterIds[0]!;
+    expect(blocking.shots[first.id]![who]!.beats).toEqual([{ atSec: 1, pose: 'look_up', lookAt: 'piece-1' }]);
+    // the clip keeps them: a blocking again starts from them
+    const [after] = await clipsOf(pid);
+    expect(after!.previz!.blocking!.pieces).toEqual([
+      expect.objectContaining({ id: 'piece-1', model: 'pine_tree' }),
+    ]);
+    expect(after!.previz!.blocking!.shots.find((s) => s.shotId === first.id)!.marks[0]!.beats).toEqual([
+      { atSec: 1, pose: 'look_up', lookAt: 'piece-1' },
+    ]);
+  }, 300_000);
+
   it('records a failed staging with its error and keeps what the shots followed', async () => {
     const pid = await atTheDesk({ storyboard: { scenes: 1 } });
     await staged(pid);

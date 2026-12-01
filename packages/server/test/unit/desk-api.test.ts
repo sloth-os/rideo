@@ -82,6 +82,7 @@ describe('the 3D-Editor client', () => {
       expect(await s.deleteProject('rideo-p-c')).toBe(false);
       await s.createProject('rideo-p-c');
       const staged = await s.stageBrief('rideo-p-c', brief, {
+        pieces: [],
         actors: {},
         shots: {
           sht_00000000000001: {

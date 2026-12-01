@@ -486,6 +486,134 @@ describe('the blocking from the text model', () => {
   });
 });
 
+describe('set pieces and beats from the text model', () => {
+  const brief = () => {
+    const { docs, clip, rosie, sammy, s1, s2 } = setup();
+    return {
+      brief: deskBrief(docs, clip.id)!,
+      ids: { rosie: rosie.id, sammy: sammy.id, s1: s1.id, s2: s2.id },
+    };
+  };
+  const set = { width: 12, depth: 10 };
+
+  it('builds the pieces the story needs: known models, else boxes, inside the set', () => {
+    const { brief: b } = brief();
+    const { blocking, pieces, warnings } = blockingFromAnswer(
+      {
+        pieces: [
+          { label: 'Pine tree', model: 'Pine Tree', x: 2, z: -3, width: 1.5, depth: 1.5, height: 9 },
+          { label: 'tree root', model: 'gnarled_root', x: 0.5, z: -1, width: 1.2, depth: 0.3, height: 0.15 },
+          { label: 'far rock', model: 'rock', x: 40, z: 0, width: 1, depth: 1, height: 0.8, rotationDeg: 30 },
+          { label: '', x: 0, z: 0, width: 1, depth: 1, height: 1 },
+        ],
+        shots: [],
+      },
+      b,
+      set,
+    );
+    expect(pieces).toEqual([
+      {
+        id: 'piece-1',
+        label: 'Pine tree',
+        model: 'pine_tree',
+        x: 2,
+        z: -3,
+        width: 1.5,
+        depth: 1.5,
+        height: 9,
+        rotationDeg: 0,
+      },
+      {
+        id: 'piece-2',
+        label: 'tree root',
+        x: 0.5,
+        z: -1,
+        width: 1.2,
+        depth: 0.3,
+        height: 0.15,
+        rotationDeg: 0,
+      },
+      {
+        id: 'piece-3',
+        label: 'far rock',
+        model: 'rock',
+        x: 5.7,
+        z: 0,
+        width: 1,
+        depth: 1,
+        height: 0.8,
+        rotationDeg: 30,
+      },
+    ]);
+    expect(blocking.pieces).toBe(pieces);
+    expect(warnings).toEqual(
+      expect.arrayContaining([
+        "the set piece tree root's model 'gnarled_root' is not one the desk has: a box",
+        'the set piece far rock was outside the set: moved inside',
+      ]),
+    );
+  });
+
+  it('keeps beats inside their shot, on known targets, with no turn while walking', () => {
+    const { brief: b, ids } = brief();
+    const { blocking, marks, warnings } = blockingFromAnswer(
+      {
+        pieces: [{ label: 'pine tree', model: 'pine_tree', x: 2, z: -3, width: 1.5, depth: 1.5, height: 9 }],
+        shots: [
+          {
+            shot: 'S1',
+            marks: [
+              {
+                name: 'Rosie',
+                x: -0.6,
+                z: 0.4,
+                facingDeg: 90,
+                pose: 'stand',
+                beats: [
+                  { atSec: 2.5, pose: 'raise paw', lookAt: 'Sammy' },
+                  { atSec: 1, pose: 'look up', lookAt: 'pine tree' },
+                  { atSec: 9, faceTo: 'Sammy' },
+                  { atSec: 3, lookAt: 'the moon' },
+                  { atSec: 3.5, lookAt: 'ahead' },
+                ],
+              },
+              {
+                name: 'Sammy',
+                x: 0.6,
+                z: 0.4,
+                facingDeg: -90,
+                pose: 'walk',
+                toX: 2,
+                toZ: 0.4,
+                beats: [{ atSec: 2, faceTo: 'Rosie', pose: 'wave' }],
+              },
+            ],
+          },
+        ],
+      },
+      b,
+      set,
+    );
+    expect(blocking.shots[ids.s1]![ids.rosie]!.beats).toEqual([
+      { atSec: 1, pose: 'look_up', lookAt: 'piece-1' },
+      { atSec: 2.5, lookAt: ids.sammy },
+      { atSec: 3.5, lookAt: null },
+      { atSec: 3.8, faceTo: ids.sammy },
+    ]);
+    // a walk faces its path: Sammy's turn is left out, his wave kept
+    expect(blocking.shots[ids.s1]![ids.sammy]!.beats).toEqual([{ atSec: 2, pose: 'wave' }]);
+    expect(marks[0]!.marks.find((m) => m.castId === ids.rosie)!.beats).toHaveLength(4);
+    expect(warnings).toEqual(
+      expect.arrayContaining([
+        "S1: Rosie's beat pose 'raise paw' is not one the desk stages",
+        "S1: Rosie's beat at 9s was moved inside the shot",
+        'S1: Rosie looks at someone or something not in the scene (the moon)',
+        'S1: Sammy walks in the shot: the walk faces its path, the turn is left out',
+      ]),
+    );
+  });
+});
+
 describe("the desk's checks a blocking can fix", () => {
   it('lists the errors and the plans the cameras could not show, by shot label, once each', () => {
     const labels = new Map([

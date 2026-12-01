@@ -136,14 +136,28 @@ it and its planned layout: where each is in frame and which way they face). Rest
 the marks it staged before and the notes to address.
 
 It answers every cast member's mark in every shot that casts them: `x`, `z`, `facingDeg`, a `pose` (`stand`, `walk`,
-`run`, `sit`, `crouch`, `kneel`, `lie`, `reach`, `point`, `wave`) and, for someone who moves during the shot, where
-they walk to (`toX`, `toZ`). Its rules: one geography for the scene, people at least 0.6 m apart and clear of water
-and props unless the action puts them there, a walk short enough for the shot at 1.3 m/s (a run 3.5 m/s), a
-continuous shot starting where the shot before ended, marks that let a camera frame the planned layout (who is left,
-centre and right, facing whom), and nobody on or inside a prop or landmark: the desk stands everyone on the ground,
-so a mark inside a footprint (a prop's size, a landmark's width and depth) buries the figure in it, and a bridge is
-crossed at its ends or beside it (the hiking film's footbridge, December 1, 2026). The marks are validated (`PrevizBlockingSchema`: inside the set, members of the shot,
-the shot's own ids); an answer that fails is repaired once, then the scene is staged without blocking, with a warning.
+`run`, `sit`, `sit_ground`, `crouch`, `kneel`, `lie`, `idle`, `talk`, `reach`, `point`, `wave`, `look_up`,
+`arms_crossed`, `hands_on_hips`, `carry`, `throw`, `kick`, `jump`: the desk's poses for people) and, for someone who
+moves during the shot, where they walk to (`toX`, `toZ`). Two more parts stage what one pose per shot cannot:
+
+- **Beats**: a mark's `beats`, up to six moments of the shot (`atSec` from its start), each a new `pose`, a turn
+  (`facingDeg`, or `faceTo` someone or a set piece) or a look (`lookAt` someone or a piece, `ahead` to look ahead
+  again): Rosie glances up at the canopy, then raises a paw. A member who walks takes no turn in that shot (the walk
+  faces its path); a beat after the shot's end is moved inside it.
+- **Set pieces**: `pieces`, up to 24 objects the story needs that the brief's set does not have (the pine Sammy
+  hugs, the root he trips on, the signpost), each a `label`, an optional `model` from the 3D-Editor's built-in
+  catalogue (`PREVIZ_MODELS`: `pine_tree`, `oak_tree`, `rock`, `boulder`, `log`, `tree_stump`, `bush`, `signpost`,
+  `footbridge`, `park_bench` …), its centre (`x`, `z`), `width`, `depth`, `height` and `rotationDeg`; without a
+  model a box of that size. The 3D-Editor builds them as landmarks of the set: solid for the checks and the cameras.
+
+Its rules: one geography for the scene, people at least 0.6 m apart and clear of water and props unless the action
+puts them there, a walk short enough for the shot at 1.3 m/s (a run 3.5 m/s), a continuous shot starting where the
+shot before ended, marks that let a camera frame the planned layout (who is left, centre and right, facing whom),
+nobody on or inside a prop, a landmark or a set piece (the desk stands everyone on the ground, so a mark inside a
+footprint buries the figure in it, and a bridge is crossed at its ends or beside it), and every object a shot's
+action touches built as a set piece. The marks are validated (`PrevizBlockOutputSchema`: inside the set, members of
+the shot, the shot's own ids; beats inside their shot, on known targets; pieces inside the set and of known models);
+an answer that fails is repaired once, then the scene is staged without blocking, with a warning.
 
 The 3D-Editor stages the marks as a SceneBlocking import does: a CONSTANT key at each shot's first frame, a walk to
 `toX`/`toZ` over the shot, a jump between two shots in a pre-roll gap no clip shows; the cameras are solved for the

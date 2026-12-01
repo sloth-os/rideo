@@ -13,6 +13,7 @@ import { plural } from '../util/text';
  */
 
 /** The poses a blocking may give (SceneBlocking v1's, which the 3D-Editor stages for any figure). */
+/** The poses a blocking may give: the desk's poses for people (SceneBlocking's ten first). */
 export const PREVIZ_POSES = [
   'stand',
   'walk',
@@ -24,8 +25,57 @@ export const PREVIZ_POSES = [
   'reach',
   'point',
   'wave',
+  'idle',
+  'talk',
+  'arms_crossed',
+  'hands_on_hips',
+  'carry',
+  'throw',
+  'kick',
+  'jump',
+  'look_up',
+  'sit_ground',
 ] as const;
 export type PrevizPose = (typeof PREVIZ_POSES)[number];
+
+/**
+ * The 3D-Editor's built-in models a set piece may be (its model store's ids): the outdoor, nature, street and furniture
+ * ones a previz set needs. A piece without one is a box of its size.
+ */
+export const PREVIZ_MODELS = [
+  'pine_tree',
+  'oak_tree',
+  'palm_tree',
+  'bush',
+  'rock',
+  'boulder',
+  'grass_tuft',
+  'log',
+  'tree_stump',
+  'reeds',
+  'hill',
+  'footbridge',
+  'pier',
+  'signpost',
+  'park_bench',
+  'picnic_table',
+  'tent',
+  'campfire',
+  'stone_wall',
+  'rail_fence',
+  'picket_fence',
+  'gate',
+  'stairs',
+  'log_cabin',
+  'cottage',
+  'backpack',
+  'cardboard_box',
+  'wooden_crate',
+] as const;
+export type PrevizModel = (typeof PREVIZ_MODELS)[number];
+
+/** Most beats a mark has, and set pieces a scene. */
+export const PREVIZ_LIMITS = { beats: 6, pieces: 24 } as const;
 
 /** Walking and running speeds the 3D-Editor keys a move at (m/s). */
 export const PREVIZ_WALK_MPS = 1.3;
@@ -286,6 +336,17 @@ export function figureColourName(hex: string): string {
   return best;
 }
 
+/** A moment of a shot: a new pose, a turn or a look, `atSec` after the shot starts. */
+export interface DeskBlockingBeat {
+  atSec: number;
+  pose?: PrevizPose;
+  /** A turn to a heading, or toward a cast member or a set piece (by id). */
+  facingDeg?: number;
+  faceTo?: string;
+  /** The head turns toward a cast member or a set piece (by id); null: looks ahead again. */
+  lookAt?: string | null;
+}
+
 /** A mark as the 3D-Editor stages it with a brief (`desk_stage_brief {blocking}`). */
 export interface DeskBlockingMark {
   x: number;
@@ -294,16 +355,49 @@ export interface DeskBlockingMark {
   pose: PrevizPose;
   toX: number | null;
   toZ: number | null;
+  beats?: DeskBlockingBeat[];
 }
 
-/** The blocking the 3D-Editor stages with a brief: opening marks and every shot's marks, by rideo's ids. */
+/** An object of the set the story needs (the 3D-Editor builds it as a landmark: its model, else a box). */
+export interface DeskBlockingPiece {
+  id: string;
+  label: string;
+  model?: PrevizModel;
+  x: number;
+  z: number;
+  width: number;
+  depth: number;
+  height: number;
+  rotationDeg: number;
+}
+
+/** The blocking the 3D-Editor stages with a brief: opening marks, every shot's marks and the set pieces. */
 export interface DeskBriefBlocking {
-  actors: Record<string, Omit<DeskBlockingMark, 'toX' | 'toZ'>>;
+  actors: Record<string, Omit<DeskBlockingMark, 'toX' | 'toZ' | 'beats'>>;
   shots: Record<string, Record<string, DeskBlockingMark>>;
+  pieces: DeskBlockingPiece[];
+}
+
+interface AnswerBeat {
+  atSec: number;
+  pose?: string;
+  facingDeg?: number | null;
+  faceTo?: string | null;
+  lookAt?: string | null;
 }
 
 /** The text model's answer to `previz.block`, as its schema reads it (`PrevizBlockOutputSchema`). */
 export interface PrevizBlockAnswer {
+  pieces?: {
+    label: string;
+    model?: string | null;
+    x: number;
+    z: number;
+    width: number;
+    depth: number;
+    height: number;
+    rotationDeg?: number | null;
+  }[];
   shots: {
     shot: string;
     marks: {
@@ -314,6 +408,7 @@ export interface PrevizBlockAnswer {
       pose: string;
       toX?: number | null;
       toZ?: number | null;
+      beats?: AnswerBeat[];
     }[];
   }[];
 }
@@ -328,14 +423,21 @@ const shotKey = (label: string) =>
 /**
  * The 3D-Editor's blocking from the text model's answer (docs/design/previz.md#the-blocking): shots by their label
  * ("S3") and the cast by name; marks kept inside the set, walks no longer than the shot allows, a continuous shot
- * starting where the shot before left everyone, a member without a mark left where the shot before left them. Marks for
- * a member the shot does not cast are dropped. Returns the blocking, the marks as the clip keeps them and what changed.
+ * starting where the shot before left everyone, a member without a mark left where the shot before left them; set
+ * pieces inside the set, of a known model or none; beats inside their shot, on known targets, no turn while walking.
+ * Marks for a member the shot does not cast are dropped. Returns the blocking, the marks and pieces as the clip keeps
+ * them and what changed.
  */
 export function blockingFromAnswer(
   answer: PrevizBlockAnswer,
   brief: DeskBrief,
   set: { width: number; depth: number },
-): { blocking: DeskBriefBlocking; marks: { shotId: string; marks: PrevizMark[] }[]; warnings: string[] } {
+): {
+  blocking: DeskBriefBlocking;
+  marks: { shotId: string; marks: PrevizMark[] }[];
+  pieces: DeskBlockingPiece[];
+  warnings: string[];
+} {
   const warnings: string[] = [];
   const castByName = new Map<string, string>();
   for (const c of brief.cast) {
@@ -351,6 +453,44 @@ export function blockingFromAnswer(
   const halfW = Math.max(0.5, set.width / 2 - EDGE_M);
   const halfD = Math.max(0.5, set.depth / 2 - EDGE_M);
   const clamp = (v: number, h: number) => Math.min(h, Math.max(-h, v));
+  const within = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+  // the set pieces first: beats may face or look at them
+  const pieces: DeskBlockingPiece[] = [];
+  const pieceByLabel = new Map<string, string>();
+  for (const p of (answer.pieces ?? []).slice(0, PREVIZ_LIMITS.pieces)) {
+    const label = p.label.trim().replace(/\s+/g, ' ').slice(0, 80);
+    if (!label || ![p.x, p.z, p.width, p.depth, p.height].every(Number.isFinite)) continue;
+    const id = `piece-${pieces.length + 1}`;
+    const wanted = (p.model ?? '')
+      .trim()
+      .toLowerCase()
+      .replace(/[\s-]+/g, '_');
+    const model = (PREVIZ_MODELS as readonly string[]).includes(wanted) ? (wanted as PrevizModel) : undefined;
+    if (wanted && !model)
+      warnings.push(`the set piece ${label}'s model '${wanted.slice(0, 30)}' is not one the desk has: a box`);
+    const x = clamp(p.x, halfW);
+    const z = clamp(p.z, halfD);
+    if (x !== p.x || z !== p.z) warnings.push(`the set piece ${label} was outside the set: moved inside`);
+    pieces.push({
+      id,
+      label,
+      ...(model ? { model } : {}),
+      x: round2(x),
+      z: round2(z),
+      width: round2(within(p.width, 0.05, 50)),
+      depth: round2(within(p.depth, 0.05, 50)),
+      height: round2(within(p.height, 0.05, 40)),
+      rotationDeg: round2(Number.isFinite(p.rotationDeg ?? 0) ? (p.rotationDeg ?? 0) : 0),
+    });
+    pieceByLabel.set(label.toLowerCase(), id);
+  }
+  /** A beat's target: a cast member by name, else a set piece by label. */
+  const targetOf = (name: string): string | undefined => {
+    const k = name.trim().toLowerCase();
+    return castByName.get(k) ?? pieceByLabel.get(k);
+  };
+
   const given = new Map<string, Map<string, PrevizBlockAnswer['shots'][number]['marks'][number]>>();
   for (const s of answer.shots) {
     const shot = shotsByKey.get(shotKey(s.shot));
@@ -369,7 +509,62 @@ export function blockingFromAnswer(
     }
     given.set(shot.id, marks);
   }
-  const blocking: DeskBriefBlocking = { actors: {}, shots: {} };
+  const poseOf = (raw: string | undefined): PrevizPose | null => {
+    const k = (raw ?? '')
+      .trim()
+      .toLowerCase()
+      .replace(/[\s-]+/g, '_');
+    return (PREVIZ_POSES as readonly string[]).includes(k) ? (k as PrevizPose) : null;
+  };
+  /** A mark's beats: inside the shot, in order, on known targets; no turn while the member walks. */
+  const beatsOf = (
+    raw: AnswerBeat[] | undefined,
+    shot: DeskBrief['shots'][number],
+    label: string,
+    who: string,
+    self: string,
+    walks: boolean,
+  ): DeskBlockingBeat[] => {
+    const out: DeskBlockingBeat[] = [];
+    for (const b of (raw ?? []).slice(0, PREVIZ_LIMITS.beats)) {
+      if (!Number.isFinite(b.atSec)) continue;
+      const last = Math.max(0, shot.durationSec - 0.2);
+      const at = within(b.atSec, 0, last);
+      if (at !== b.atSec) warnings.push(`${label}: ${who}'s beat at ${b.atSec}s was moved inside the shot`);
+      const beat: DeskBlockingBeat = { atSec: round2(at) };
+      const pose = poseOf(b.pose ?? undefined);
+      if (b.pose && !pose)
+        warnings.push(
+          `${label}: ${who}'s beat pose '${String(b.pose).slice(0, 20)}' is not one the desk stages`,
+        );
+      if (pose) beat.pose = pose;
+      const turnTo = b.faceTo ? targetOf(b.faceTo) : undefined;
+      if (b.faceTo && !turnTo)
+        warnings.push(
+          `${label}: ${who} turns to someone or something not in the scene (${b.faceTo.slice(0, 40)})`,
+        );
+      const turns = (turnTo && turnTo !== self) || typeof b.facingDeg === 'number';
+      if (turns && walks)
+        warnings.push(`${label}: ${who} walks in the shot: the walk faces its path, the turn is left out`);
+      else if (turnTo && turnTo !== self) beat.faceTo = turnTo;
+      else if (typeof b.facingDeg === 'number' && Number.isFinite(b.facingDeg))
+        beat.facingDeg = round2(b.facingDeg);
+      if (b.lookAt !== undefined) {
+        const ahead = b.lookAt === null || /^(ahead|forward|none)$/i.test(b.lookAt.trim());
+        const at2 = ahead ? null : targetOf(b.lookAt!);
+        if (ahead) beat.lookAt = null;
+        else if (at2 && at2 !== self) beat.lookAt = at2;
+        else
+          warnings.push(
+            `${label}: ${who} looks at someone or something not in the scene (${String(b.lookAt).slice(0, 40)})`,
+          );
+      }
+      if (Object.keys(beat).length > 1) out.push(beat);
+    }
+    return out.sort((a, b) => a.atSec - b.atSec);
+  };
+
+  const blocking: DeskBriefBlocking = { actors: {}, shots: {}, pieces };
   const kept: { shotId: string; marks: PrevizMark[] }[] = [];
   const nameOf = new Map(brief.cast.map((c) => [c.id, c.name]));
   /** Where each member stands at the end of the shots so far. */
@@ -402,9 +597,7 @@ export function blockingFromAnswer(
           toZ: null,
         };
       } else {
-        const pose = (PREVIZ_POSES as readonly string[]).includes(m.pose.trim().toLowerCase())
-          ? (m.pose.trim().toLowerCase() as PrevizPose)
-          : 'stand';
+        const pose = poseOf(m.pose) ?? 'stand';
         if (pose === 'stand' && m.pose.trim().toLowerCase() !== 'stand')
           warnings.push(`${label}: ${who}'s pose '${m.pose.slice(0, 20)}' is not one the desk stages: stand`);
         const x = clamp(m.x, halfW);
@@ -428,6 +621,8 @@ export function blockingFromAnswer(
             mark.toZ = round2(tz);
           }
         }
+        const beats = beatsOf(m.beats, shot, label, who, castId, mark.toX !== null);
+        if (beats.length) mark.beats = beats;
       }
       if (shot.continuity === 'continuous' && before) {
         const ex = before.toX ?? before.x;
@@ -452,5 +647,5 @@ export function blockingFromAnswer(
       kept.push({ shotId: shot.id, marks: out });
     }
   });
-  return { blocking, marks: kept, warnings: [...new Set(warnings)] };
+  return { blocking, marks: kept, pieces, warnings: [...new Set(warnings)] };
 }

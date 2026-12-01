@@ -28,6 +28,8 @@ const MOTION_GLITCH = /\bmotion glitch\b/i;
 const INCONSISTENT = /\binconsistent\b/i;
 /** A shot staged against its plan, so tests see the previz review restage it (docs/design/previz.md#the-review). */
 const MISSTAGED = /\bmisstaged\b/i;
+/** A shot by the pine: the mock's blocking adds the pine as a set piece and a look up at it. */
+const BY_THE_PINE = /\bby the pine\b/i;
 /** Words of an action that move someone during the shot. */
 const MOVING = /\b(walks?|walking|runs?|running|steps?|crosses|heads?)\b/i;
 
@@ -250,7 +252,23 @@ const FACING_DEG: Record<string, number> = { left: -90, right: 90, camera: 0, aw
  * fix, the desk's check of the last blocking) is staged 0.5 m further right.
  */
 export function previzBlock(input: PrevizBlockInput): PrevizBlockOutput {
+  // a shot "by the pine" gets the pine as a set piece, and its first member looks up at it after a second
+  const pine = input.shots.some((s) => BY_THE_PINE.test(s.description));
   return {
+    pieces: pine
+      ? [
+          {
+            label: 'pine tree',
+            model: 'pine_tree',
+            x: 2,
+            z: -2,
+            width: 1.5,
+            depth: 1.5,
+            height: 8,
+            rotationDeg: 0,
+          },
+        ]
+      : [],
     shots: input.shots.map((s) => ({
       shot: s.label,
       marks: s.characters.map((name, i) => {
@@ -268,6 +286,10 @@ export function previzBlock(input: PrevizBlockInput): PrevizBlockOutput {
           pose: moving ? 'walk' : 'stand',
           toX: moving ? x + 1 : null,
           toZ: moving ? 0 : null,
+          beats:
+            i === 0 && BY_THE_PINE.test(s.description)
+              ? [{ atSec: 1, pose: 'look_up', facingDeg: null, faceTo: null, lookAt: 'pine tree' }]
+              : [],
         };
       }),
     })),

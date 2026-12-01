@@ -1236,24 +1236,56 @@ export interface PrevizBlockInput {
     characters: string[];
     layout: { name: string; side: string; facing: string }[];
   }[];
-  /** The marks staged last time, when the scene is blocked again. */
-  previous:
-    | {
-        shot: string;
-        marks: {
-          name: string;
-          x: number;
-          z: number;
-          facingDeg: number;
-          pose: string;
-          toX: number | null;
-          toZ: number | null;
-        }[];
-      }[]
-    | null;
+  /** The 3D-Editor's built-in models a set piece may be. */
+  models: string[];
+  /** The blocking staged last time, when the scene is blocked again: its set pieces and every shot's marks. */
+  previous: {
+    pieces: {
+      label: string;
+      model: string | null;
+      x: number;
+      z: number;
+      width: number;
+      depth: number;
+      height: number;
+      rotationDeg: number;
+    }[];
+    shots: {
+      shot: string;
+      marks: {
+        name: string;
+        x: number;
+        z: number;
+        facingDeg: number;
+        pose: string;
+        toX: number | null;
+        toZ: number | null;
+        beats: { atSec: number; pose?: string; facingDeg?: number; faceTo?: string; lookAt?: string }[];
+      }[];
+    }[];
+  } | null;
   /** What the blocking must change (a review's fixes, a person's notes). */
   notes: string[];
 }
+
+const blockBeat = z.object({
+  atSec: z.coerce.number().min(0).max(600),
+  pose: optionalText(30),
+  facingDeg: z.coerce.number().min(-3600).max(3600).nullable().optional().catch(null),
+  faceTo: z.string().max(120).nullable().optional().catch(null),
+  lookAt: z.string().max(120).nullable().optional().catch(undefined),
+});
+
+const blockPiece = z.object({
+  label: z.string().min(1).max(120),
+  model: z.string().max(60).nullable().optional().catch(null),
+  x: z.coerce.number().min(-500).max(500),
+  z: z.coerce.number().min(-500).max(500),
+  width: z.coerce.number().min(0.01).max(500),
+  depth: z.coerce.number().min(0.01).max(500),
+  height: z.coerce.number().min(0.01).max(500),
+  rotationDeg: z.coerce.number().min(-3600).max(3600).nullable().optional().catch(0),
+});
 
 const blockMark = z.object({
   name: z.string().min(1).max(120),
@@ -1263,10 +1295,12 @@ const blockMark = z.object({
   pose: z.string().max(30).catch('stand'),
   toX: z.coerce.number().min(-500).max(500).nullable().optional().catch(null),
   toZ: z.coerce.number().min(-500).max(500).nullable().optional().catch(null),
+  beats: lenientArray(blockBeat, 6),
 });
 
-/** What `previz.block` answers: every shot's marks, by the shot's label and the cast's names. */
+/** What `previz.block` answers: the set pieces, and every shot's marks by the shot's label and the cast's names. */
 export const PrevizBlockOutputSchema = z.object({
+  pieces: lenientArray(blockPiece, 24),
   shots: lenientArray(
     z.object({ shot: z.coerce.string().min(1).max(40), marks: lenientArray(blockMark, 16) }),
     200,

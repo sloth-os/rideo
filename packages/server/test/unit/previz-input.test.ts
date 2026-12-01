@@ -86,13 +86,21 @@ describe('the blocking input', () => {
         marks: [{ castId: sammy.id, x: -1, z: 0.5, facingDeg: 90, pose: 'walk', toX: 0, toZ: 0.5 }],
       },
     ];
-    const pass = previzBlockInput(docs, clip, brief, staged, new Map(), ['S1: crossed the line'], marks);
-    expect(pass.previous).toEqual([
-      {
-        shot: 'S1',
-        marks: [{ name: 'Sammy', x: -1, z: 0.5, facingDeg: 90, pose: 'walk', toX: 0, toZ: 0.5 }],
-      },
-    ]);
+    const pass = previzBlockInput(docs, clip, brief, staged, new Map(), ['S1: crossed the line'], {
+      shots: marks,
+      pieces: [],
+    });
+    expect(pass.previous).toEqual({
+      pieces: [],
+      shots: [
+        {
+          shot: 'S1',
+          marks: [{ name: 'Sammy', x: -1, z: 0.5, facingDeg: 90, pose: 'walk', toX: 0, toZ: 0.5, beats: [] }],
+        },
+      ],
+    });
+    // the 3D-Editor's built-in models a set piece may be
+    expect(pass.models).toContain('pine_tree');
     expect(pass.notes).toEqual(['S1: crossed the line']);
     const withPreviz = {
       ...clip,
@@ -103,7 +111,7 @@ describe('the blocking input', () => {
         source: 'brief' as const,
         subject: 'x',
         stateHash: null,
-        blocking: { model: 'm', shots: marks },
+        blocking: { model: 'm', shots: marks, pieces: [] },
         cast: [],
         shots: [],
         issues: [],

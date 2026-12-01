@@ -13,9 +13,11 @@ import {
   deskBrief,
   docPath,
   PREVIZ_BLOCKING_CHECKS,
+  PREVIZ_MODELS,
   type PrevizBlockInput,
   type PrevizIssue,
   type PrevizMark,
+  type PrevizPiece,
   type Probe,
   type ProjectDocs,
   plural,
@@ -132,6 +134,12 @@ async function writePreviz(
   );
 }
 
+/** A blocking staged before: its marks per shot and its set pieces (the clip's previz record, or a pass's). */
+export interface PreviousBlocking {
+  shots: { shotId: string; marks: PrevizMark[] }[];
+  pieces: PrevizPiece[];
+}
+
 /** One scene as `previz.block` blocks it (docs/design/previz.md#the-blocking). */
 export function previzBlockInput(
   docs: ProjectDocs,
@@ -140,11 +148,17 @@ export function previzBlockInput(
   staged: StagedBlocking,
   kinds: Map<string, string>,
   notes: string[],
-  /** The marks to change (the last pass's); default: the clip's previz when there are notes. */
-  previous?: { shotId: string; marks: PrevizMark[] }[] | null,
+  /** The blocking to change (the last pass's); default: the clip's previz when there are notes. */
+  previous?: PreviousBlocking | null,
 ): PrevizBlockInput {
-  const before =
-    previous !== undefined ? previous : notes.length ? (clip.previz?.blocking?.shots ?? null) : null;
+  const before: PreviousBlocking | null =
+    previous !== undefined
+      ? previous
+      : notes.length && clip.previz?.blocking
+        ? { shots: clip.previz.blocking.shots, pieces: clip.previz.blocking.pieces ?? [] }
+        : null;
+  const pieceLabel = new Map((before?.pieces ?? []).map((p) => [p.id, p.label]));
+  const targetName = (id: string) => nameOf.get(id) ?? pieceLabel.get(id) ?? id;
   const sp = docs.screenplay;
   const scenes = [...(sp?.scenes ?? [])].sort(byIndex);
   const scene = scenes.find((s) => s.id === clip.sceneId);
@@ -209,21 +223,43 @@ export function previzBlockInput(
         facing: l.facing,
       })),
     })),
+    models: [...PREVIZ_MODELS],
     previous: before
-      ? before
-          .filter((s) => label.has(s.shotId))
-          .map((s) => ({
-            shot: label.get(s.shotId)!,
-            marks: s.marks.map((m) => ({
-              name: nameOf.get(m.castId) ?? m.castId,
-              x: m.x,
-              z: m.z,
-              facingDeg: m.facingDeg,
-              pose: m.pose,
-              toX: m.toX,
-              toZ: m.toZ,
+      ? {
+          pieces: before.pieces.map((p) => ({
+            label: p.label,
+            model: p.model ?? null,
+            x: p.x,
+            z: p.z,
+            width: p.width,
+            depth: p.depth,
+            height: p.height,
+            rotationDeg: p.rotationDeg,
+          })),
+          shots: before.shots
+            .filter((s) => label.has(s.shotId))
+            .map((s) => ({
+              shot: label.get(s.shotId)!,
+              marks: s.marks.map((m) => ({
+                name: nameOf.get(m.castId) ?? m.castId,
+                x: m.x,
+                z: m.z,
+                facingDeg: m.facingDeg,
+                pose: m.pose,
+                toX: m.toX,
+                toZ: m.toZ,
+                beats: (m.beats ?? []).map((b) => ({
+                  atSec: b.atSec,
+                  ...(b.pose ? { pose: b.pose } : {}),
+                  ...(b.facingDeg !== undefined ? { facingDeg: b.facingDeg } : {}),
+                  ...(b.faceTo ? { faceTo: targetName(b.faceTo) } : {}),
+                  ...(b.lookAt !== undefined
+                    ? { lookAt: b.lookAt === null ? 'ahead' : targetName(b.lookAt) }
+                    : {}),
+                })),
+              })),
             })),
-          }))
+        }
       : null,
     notes,
   };
@@ -295,7 +331,7 @@ export async function previzStage(deps: HandlerDeps, ctx: JobContext) {
       `rideo-${projectId}`,
       async (desk) => {
         const warnings: string[] = [];
-        let blocking: { model: string; shots: NonNullable<ClipPreviz['blocking']>['shots'] } | null = null;
+        let blocking: ClipPreviz['blocking'] = null;
         let reportIssues: { shot?: string; code: string; severity: 'error' | 'warning'; message: string }[] =
           [];
         let kinds = new Map<string, string>();
@@ -331,7 +367,7 @@ export async function previzStage(deps: HandlerDeps, ctx: JobContext) {
               type Pass = { made: ReturnType<typeof blockingFromAnswer>; problems: string[] };
               let best: Pass | null = null;
               let last: Pass | null = null;
-              let previous: { shotId: string; marks: PrevizMark[] }[] | null | undefined;
+              let previous: PreviousBlocking | null | undefined;
               let passNotes = notes;
               for (let pass = 0; pass <= PREVIZ_BLOCKING_CHECKS; pass++) {
                 throwIfAborted(ctx.signal);
@@ -372,7 +408,7 @@ export async function previzStage(deps: HandlerDeps, ctx: JobContext) {
                 if (!best || problems.length < best.problems.length) best = last;
                 ctx.log.info({ ...log, pass, problems: problems.length }, 'previz blocking checked');
                 if (!problems.length) break;
-                previous = made.marks;
+                previous = { shots: made.marks, pieces: made.pieces };
                 passNotes = [
                   ...notes,
                   ...problems.map((p) => `The desk's check of your last blocking: ${p}`),
@@ -392,7 +428,7 @@ export async function previzStage(deps: HandlerDeps, ctx: JobContext) {
                     .join('; ')
                     .slice(0, 400)})`,
                 );
-              blocking = { model: deps.llm.text.model, shots: best!.made.marks };
+              blocking = { model: deps.llm.text.model, shots: best!.made.marks, pieces: best!.made.pieces };
             } catch (err) {
               if (ctx.signal.aborted) throw err;
               const e = toAppError(err);
