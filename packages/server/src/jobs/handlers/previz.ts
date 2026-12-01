@@ -248,6 +248,7 @@ export function previzBlockInput(
                 pose: m.pose,
                 toX: m.toX,
                 toZ: m.toZ,
+                ...(m.arriveSec !== undefined ? { arriveSec: m.arriveSec } : {}),
                 beats: (m.beats ?? []).map((b) => ({
                   atSec: b.atSec,
                   ...(b.pose ? { pose: b.pose } : {}),

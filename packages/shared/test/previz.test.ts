@@ -10,6 +10,7 @@ import {
   evaluateWorkflow,
   figureColourName,
   headingTo,
+  onLine,
   PREVIZ_BLOCKING_CHECKS,
   PREVIZ_CONTACT,
   type ProjectDocs,
@@ -745,6 +746,53 @@ describe('set pieces and beats from the text model', () => {
         "S1: Rosie's mark moved to reach Sammy",
       ]),
     );
+  });
+  it('puts a mark and its walk on the middle line of what they stand on, and times a walk that stops', () => {
+    // a footbridge prop stands unturned: its length along x; a piece turned 90° runs along z
+    expect(onLine(3, 2, { cx: 1, cz: 0.5, long: 6, rotationDeg: 0 })).toEqual({ x: 3, z: 0.5 });
+    expect(onLine(6, 0, { cx: 1, cz: 0.5, long: 6, rotationDeg: 0 })).toEqual({ x: 3.5, z: 0.5 });
+    expect(onLine(1, 1, { cx: 0, cz: 0, long: 4, rotationDeg: 90 })).toEqual({ x: 0, z: 1 });
+    const { brief: b, ids } = brief();
+    const staged = {
+      ...set,
+      props: [{ label: 'Wooden Footbridge', elementId: null, x: 0, z: -1, size: 6, heldBy: null }],
+    };
+    const { blocking, warnings } = blockingFromAnswer(
+      {
+        shots: [
+          {
+            shot: 'S1',
+            marks: [
+              // walks over the bridge, stopping at its crown at 1.5 s
+              {
+                name: 'Sammy',
+                x: -2.5,
+                z: 0,
+                facingDeg: 90,
+                pose: 'walk',
+                toX: 0,
+                toZ: 0.2,
+                on: 'wooden footbridge',
+                arriveSec: 1.5,
+              },
+              // an arrival without a walk is dropped
+              { name: 'Rosie', x: 2, z: 1, facingDeg: -90, pose: 'stand', arriveSec: 1 },
+            ],
+          },
+        ],
+      },
+      b,
+      staged,
+    );
+    expect(blocking.shots[ids.s1]![ids.sammy]).toMatchObject({
+      x: -2.5,
+      z: -1,
+      toX: 0,
+      toZ: -1,
+      arriveSec: 1.5,
+    });
+    expect(blocking.shots[ids.s1]![ids.rosie]!.arriveSec).toBeUndefined();
+    expect(warnings.filter((w) => w.startsWith('S1'))).toEqual([]);
   });
 });
 

@@ -358,6 +358,8 @@ export interface DeskBlockingMark {
   pose: PrevizPose;
   toX: number | null;
   toZ: number | null;
+  /** When the walk arrives (s after the shot's start), before its end: it holds there after. */
+  arriveSec?: number;
   beats?: DeskBlockingBeat[];
 }
 
@@ -409,6 +411,8 @@ export interface PrevizBlockAnswer {
       z: number;
       facingDeg: number;
       faceTo?: string | null;
+      on?: string | null;
+      arriveSec?: number | null;
       pose: string;
       toX?: number | null;
       toZ?: number | null;
@@ -419,6 +423,29 @@ export interface PrevizBlockAnswer {
 
 /** How far from what they hug, or from whom they help up, a mark is moved (m): a trunk's side, arm's reach. */
 export const PREVIZ_CONTACT = { hug: 0.35, hugPerson: 0.45, offer: 0.55 } as const;
+
+/** How far inside a footbridge's or a piece's ends a mark on it stays (m). */
+const ON_END_MARGIN_M = 0.5;
+
+/**
+ * Point (x, z) placed on the long middle line of an object a person stands on (a footbridge, a pier, a flat
+ * piece): its centre (cx, cz), its length `long` along its heading `rotationDeg` (0: along x, as a prop
+ * stands unturned), within ON_END_MARGIN_M of its ends.
+ */
+export function onLine(
+  x: number,
+  z: number,
+  o: { cx: number; cz: number; long: number; rotationDeg: number },
+): { x: number; z: number } {
+  const a = (o.rotationDeg * Math.PI) / 180;
+  // the long axis: x turned by the heading (a piece's rotationDeg turns it as the 3D-Editor does)
+  const ux = Math.cos(a);
+  const uz = -Math.sin(a);
+  const half = Math.max(0, o.long / 2 - ON_END_MARGIN_M);
+  const t = Math.max(-half, Math.min(half, (x - o.cx) * ux + (z - o.cz) * uz));
+  // (+ 0: no −0 from a cosine's rounding)
+  return { x: Math.round((o.cx + ux * t) * 100) / 100 + 0, z: Math.round((o.cz + uz * t) * 100) / 100 + 0 };
+}
 
 /** rideo's heading (degrees: 0 toward the audience, +z; 90 to the right, +x) from (x, z) toward (tx, tz). */
 export function headingTo(x: number, z: number, tx: number, tz: number): number {
@@ -452,6 +479,8 @@ export function blockingFromAnswer(
       elementId: string | null;
       x: number;
       z: number;
+      /** Its largest size (m): a footbridge's length, along x (props stand unturned). */
+      size?: number;
       heldBy: string | null;
     }[];
   },
@@ -677,6 +706,41 @@ export function blockingFromAnswer(
             mark.toX = round2(tx);
             mark.toZ = round2(tz);
           }
+        }
+        // standing or walking on a footbridge, a pier or a flat piece: on its long middle line
+        if (m.on?.trim()) {
+          const k = m.on.trim().toLowerCase();
+          const piece = pieces.find((p) => p.label.toLowerCase() === k);
+          const element = elementByName.get(k);
+          const prop = (set.props ?? []).find(
+            (p) =>
+              !p.heldBy && (p.label.trim().toLowerCase() === k || (!!element && p.elementId === element)),
+          );
+          const deck = piece
+            ? {
+                cx: piece.x,
+                cz: piece.z,
+                long: Math.max(piece.width, piece.depth),
+                rotationDeg: piece.rotationDeg + (piece.depth > piece.width ? 90 : 0),
+              }
+            : prop
+              ? { cx: prop.x, cz: prop.z, long: prop.size ?? 2, rotationDeg: 0 }
+              : null;
+          if (!deck)
+            warnings.push(`${label}: ${who} stands on something not in the scene (${m.on.slice(0, 40)})`);
+          else {
+            const at = onLine(mark.x, mark.z, deck);
+            mark = { ...mark, ...at };
+            if (mark.toX !== null && mark.toZ !== null) {
+              const to = onLine(mark.toX, mark.toZ, deck);
+              mark = { ...mark, toX: to.x, toZ: to.z };
+            }
+          }
+        }
+        // a walk that arrives before the shot ends and holds there
+        if (mark.toX !== null && typeof m.arriveSec === 'number' && Number.isFinite(m.arriveSec)) {
+          const latest = shot.durationSec - 0.2;
+          if (m.arriveSec >= 0.2 && latest >= 0.2) mark.arriveSec = round2(Math.min(m.arriveSec, latest));
         }
         const beats = beatsOf(m.beats, shot, label, who, castId, mark.toX !== null);
         if (beats.length) mark.beats = beats;

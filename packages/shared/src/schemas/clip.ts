@@ -483,6 +483,8 @@ export const PrevizMarkSchema = z.object({
   pose: z.string().max(30),
   toX: z.number().min(-500).max(500).nullable().default(null),
   toZ: z.number().min(-500).max(500).nullable().default(null),
+  /** When the walk arrives (s after the shot's start), before its end (docs/design/previz.md#the-blocking). */
+  arriveSec: z.number().min(0).max(600).optional(),
   /** Moments of the shot: a pose, a turn or a look (docs/design/previz.md#the-blocking). */
   beats: z
     .array(

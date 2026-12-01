@@ -147,7 +147,11 @@ what it hugs is moved 0.35 m from it, 0.45 m from a person, and an `offer_hand` 
 `reach`, `point`, `wave`, `look_up`, `arms_crossed`, `hands_on_hips`, `carry`, `throw`, `kick`, `jump`, `hug`,
 `offer_hand`, `stumble`: the desk's poses for people; a hug's mark a forearm's length from what it wraps, an offered
 hand's within arm's reach of whom it helps) and, for someone who moves during the shot, where they walk to (`toX`,
-`toZ`). Two more parts stage what one pose per shot cannot:
+`toZ`), and when a walk that stops before the shot ends arrives (`arriveSec`: it holds there after; a trip arrives at
+about the shot's middle, with a `stumble` beat then and `sit_ground` or `kneel` a second later, so that the strip's
+middle and end frames show it). Someone on a footbridge, a pier or a flat piece gives `on`, its label: rideo puts the
+mark and the walk's end on its long middle line within 0.5 m of its ends (`onLine`; a prop stands unturned, its length
+along x). Two more parts stage what one pose per shot cannot:
 
 - **Beats**: a mark's `beats`, up to six moments of the shot (`atSec` from its start), each a new `pose`, a turn
   (`facingDeg`, or `faceTo` a target) or a look (`lookAt` a target, `ahead` to look ahead again): Rosie glances up

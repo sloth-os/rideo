@@ -1260,6 +1260,7 @@ export interface PrevizBlockInput {
         pose: string;
         toX: number | null;
         toZ: number | null;
+        arriveSec?: number;
         beats: { atSec: number; pose?: string; facingDeg?: number; faceTo?: string; lookAt?: string }[];
       }[];
     }[];
@@ -1294,6 +1295,10 @@ const blockMark = z.object({
   facingDeg: z.coerce.number().min(-3600).max(3600).catch(0),
   /** Someone's name or a thing's label the mark faces: its heading is computed from where that is. */
   faceTo: z.string().max(120).nullable().optional().catch(null),
+  /** A footbridge's, a pier's or a flat piece's label the mark (and its walk) stands on. */
+  on: z.string().max(120).nullable().optional().catch(null),
+  /** When the walk arrives (s after the shot starts), before the shot ends: it holds there after. */
+  arriveSec: z.coerce.number().min(0).max(600).nullable().optional().catch(null),
   pose: z.string().max(30).catch('stand'),
   toX: z.coerce.number().min(-500).max(500).nullable().optional().catch(null),
   toZ: z.coerce.number().min(-500).max(500).nullable().optional().catch(null),
