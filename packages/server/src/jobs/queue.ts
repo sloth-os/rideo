@@ -223,6 +223,18 @@ export class JobQueue {
     this.deps.hub.publish(job.projectId, { kind: 'job', job: structuredClone(job) });
   }
 
+  /**
+   * Gives a job that has not started new params (a later request merged into it: a previz staging's notes). False
+   * when it started or ended meanwhile: the caller queues another.
+   */
+  async amend(jobId: string, params: Record<string, unknown>): Promise<boolean> {
+    const job = this.jobs.get(jobId);
+    if (job?.status !== 'queued') return false;
+    job.params = params;
+    await this.save(job);
+    return true;
+  }
+
   async enqueue(input: EnqueueInput): Promise<Job> {
     if (this.closed) throw new AppError('conflict', 'job queue is shutting down');
     if (JOB_LANES[input.kind] !== 'client' && !this.handlers.has(input.kind))

@@ -75,6 +75,8 @@ export interface RunningFakeDesk {
    * (docs/design/previz.md#staging-a-scene); null: every shot passes.
    */
   checks: ((shotId: string, marks: Record<string, { x: number; z: number }>) => FakeDeskIssue[]) | null;
+  /** While set, `desk_stage_brief` waits for it: a staging held running, for tests of what queues behind it. */
+  hold: Promise<void> | null;
   close(): Promise<void>;
 }
 
@@ -95,7 +97,7 @@ export async function startFakeDesk(opts: FakeDeskOptions = {}): Promise<Running
   const projects = new Map<string, FakeDeskProject>();
   const exports = new Map<string, FakeExport>();
   const failing = new Map<string, string>();
-  const running = { checks: null as RunningFakeDesk['checks'] };
+  const running = { checks: null as RunningFakeDesk['checks'], hold: null as Promise<void> | null };
   let seq = 0;
 
   const find = (ref: unknown): FakeDeskProject => {
@@ -188,6 +190,7 @@ export async function startFakeDesk(opts: FakeDeskOptions = {}): Promise<Running
         return { deleted: p.id };
       }
       case 'desk_stage_brief': {
+        if (running.hold) await running.hold;
         const p = find(a.project);
         const brief = a.brief as FakeDeskBrief;
         if (p.brief && p.brief.id !== brief.id)
@@ -436,6 +439,12 @@ export async function startFakeDesk(opts: FakeDeskOptions = {}): Promise<Running
     },
     set checks(fn) {
       running.checks = fn;
+    },
+    get hold() {
+      return running.hold;
+    },
+    set hold(p) {
+      running.hold = p;
     },
     close: async () => {
       await new Promise<void>((resolve) => server.close(() => resolve()));

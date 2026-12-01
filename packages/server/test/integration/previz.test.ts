@@ -329,6 +329,49 @@ describe('the previz of the Director’s desk', () => {
     ]);
   }, 300_000);
 
+  it('keeps every fix’s notes when a scene is staged again while its staging waits or runs', async () => {
+    const pid = await atTheDesk();
+    await staged(pid);
+    const [a, b] = await clipsOf(pid);
+    const stage = (clipId: string, notes: string[]) =>
+      stack.api<Job>('POST', `/projects/${pid}/clips/${clipId}/previz`, { notes });
+    const job = (id: string) => stack.api<Job>('GET', `/projects/${pid}/jobs/${id}`);
+    let release = () => {};
+    desk.hold = new Promise<void>((r) => {
+      release = r;
+    });
+    try {
+      // scene 1's staging held running on the desk
+      const first = await stage(a!.id, ['one']);
+      for (let i = 0; (await job(first.id)).status !== 'running'; i++) {
+        if (i > 600) throw new Error('the staging never started');
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      // asked again while it runs: queued after it, and a third request joins that one
+      const next = await stage(a!.id, ['two']);
+      const third = await stage(a!.id, ['three']);
+      expect(next.id).not.toBe(first.id);
+      expect(third.id).toBe(next.id);
+      // scene 2 waits for the desk: its requests are one staging with both notes
+      const b1 = await stage(b!.id, ['four']);
+      const b2 = await stage(b!.id, ['five', 'four']);
+      expect(b2.id).toBe(b1.id);
+      release();
+      desk.hold = null;
+      for (const id of [first.id, next.id, b1.id]) expectSucceeded(await stack.waitJob(pid, id, 180_000));
+      expect((await job(next.id)).params.notes).toEqual(['two', 'three']);
+      expect((await job(b1.id)).params.notes).toEqual(['four', 'five']);
+      // each scene's previz records the notes its last staging addressed
+      const [a2, b3] = await clipsOf(pid);
+      expect(a2!.previz!.notes).toEqual(['two', 'three']);
+      expect(b3!.previz!.notes).toEqual(['four', 'five']);
+    } finally {
+      release();
+      desk.hold = null;
+    }
+    await stack.waitIdle(pid);
+  }, 300_000);
+
   it('records a failed staging with its error and keeps what the shots followed', async () => {
     const pid = await atTheDesk({ storyboard: { scenes: 1 } });
     await staged(pid);

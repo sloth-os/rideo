@@ -1,6 +1,9 @@
-import { type Actor, type Job, type ProjectDocs, previzEnabled } from '@rideo/shared';
+import { type Actor, isTerminalJob, type Job, type ProjectDocs, previzEnabled } from '@rideo/shared';
 import { AppError, invalid, notFound } from '../errors';
 import { Service } from './base';
+
+/** The most notes a scene's staging takes (one per fix applied to it). */
+const PREVIZ_STAGE_NOTES = 20;
 
 /*
  * The Director's desk stage (docs/design/previz.md): REST and MCP call this service to stage the previz of every
@@ -54,14 +57,33 @@ export class PrevizService extends Service {
     const notes = (input.notes ?? [])
       .map((n) => n.trim().slice(0, 2000))
       .filter(Boolean)
-      .slice(0, 20);
+      .slice(0, PREVIZ_STAGE_NOTES);
+    // one staging of the scene waits at most: a request while it waits adds its notes to it, one while a staging
+    // runs is queued after it (docs/design/previz.md#staging-a-scene)
+    const pending = this.deps.jobs
+      .list(projectId, { kind: 'previz.stage' })
+      .filter((j) => !isTerminalJob(j) && j.params.clipId === clipId);
+    const waiting = pending.find((j) => j.status === 'queued' && j.params.source === source);
+    if (waiting) {
+      const own = Array.isArray(waiting.params.notes) ? (waiting.params.notes as string[]) : [];
+      const merged = [...new Set([...own, ...notes])].slice(0, PREVIZ_STAGE_NOTES);
+      const params = { ...waiting.params, ...(merged.length ? { notes: merged } : {}) };
+      if (await this.deps.jobs.amend(waiting.id, params)) {
+        this.deps.log.info(
+          { projectId, clipId, jobId: waiting.id, notes: merged.length },
+          'previz staging request merged into the waiting one',
+        );
+        return waiting;
+      }
+    }
+    const busy = pending.length > 0;
     return this.deps.jobs.enqueue({
       projectId,
       kind: 'previz.stage',
       params: { clipId, source, ...(notes.length ? { notes } : {}) },
       actor,
       branch: await this.branchOf(projectId),
-      dedupeKey: `previz:${clipId}`,
+      dedupeKey: busy ? `previz:${clipId}:next` : `previz:${clipId}`,
       priority: 4,
       maxAttempts: 2,
     });

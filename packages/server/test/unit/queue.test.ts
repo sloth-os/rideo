@@ -115,6 +115,40 @@ describe('job queue', () => {
     expect(c.id).not.toBe(a.id);
   });
 
+  it('gives a waiting job new params, and refuses once it started', async () => {
+    const { q } = makeQueue({ video: 1 });
+    const gate = deferred();
+    const seen: unknown[] = [];
+    q.register('shot.generate', async (ctx) => {
+      seen.push(ctx.job.params.notes);
+      if (ctx.job.params.name === 'first') await gate.promise;
+      return null;
+    });
+    const first = await q.enqueue({
+      projectId,
+      kind: 'shot.generate',
+      params: { name: 'first' },
+      actor,
+      branch: 'main',
+    });
+    const second = await q.enqueue({
+      projectId,
+      kind: 'shot.generate',
+      params: { name: 'second', notes: ['a'] },
+      actor,
+      branch: 'main',
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(q.find(first.id)!.status).toBe('running');
+    // the second waits for the lane: it takes the new params; the first has started: it does not
+    expect(await q.amend(second.id, { name: 'second', notes: ['a', 'b'] })).toBe(true);
+    expect(await q.amend(first.id, { name: 'first', notes: ['x'] })).toBe(false);
+    gate.resolve();
+    await q.wait(second.id);
+    expect(seen).toEqual([undefined, ['a', 'b']]);
+    expect(await q.amend(second.id, { name: 'second' })).toBe(false);
+  });
+
   it('retries retryable errors and fails others with their code', async () => {
     const { q } = makeQueue();
     let calls = 0;

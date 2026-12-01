@@ -72,7 +72,10 @@ storyboarded scenes, then every other planned scene:
 ## Staging a scene
 
 `previz.stage` (lane `desk`, one at a time by default, as the 3D-Editor renders one export at a time) stages one
-scene, `{clipId, source: 'brief' | 'desk', notes?: string[]}`. `previz.generate` (lane `control`) plans every
+scene, `{clipId, source: 'brief' | 'desk', notes?: string[]}`. A scene has one staging waiting at most: asked for
+again while it waits (a person applying several fixes of the scene), the staging takes the new notes beside its own
+(up to 20); asked for while one runs, a staging is queued after it, and later requests add to that one. No fix's
+notes are lost. `previz.generate` (lane `control`) plans every
 storyboarded scene without a clip (`clip.plan`), stages each one whose previz is missing, failed or outdated (from
 its stored desk state when a person staged it on the desk: *desk changed*, or a scene with a stored state and no
 previz yet), waits, then queues the [previz review](#the-review) once every scene is staged.
