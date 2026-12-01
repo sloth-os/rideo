@@ -424,6 +424,36 @@ export interface PrevizBlockAnswer {
 /** How far from what they hug, or from whom they help up, a mark is moved (m): a trunk's side, arm's reach. */
 export const PREVIZ_CONTACT = { hug: 0.35, hugPerson: 0.45, offer: 0.55 } as const;
 
+/** The gestures that take a person's arms (a hug's arms would let go of what they hold). */
+const ARM_GESTURES: ReadonlySet<string> = new Set([
+  'talk',
+  'wave',
+  'point',
+  'reach',
+  'offer_hand',
+  'carry',
+  'arms_crossed',
+  'hands_on_hips',
+  'throw',
+]);
+
+/** A seat's height (m) and how far from a mark (m) its middle may be. */
+const SEAT_HEIGHT = { min: 0.25, max: 0.7 } as const;
+const SEAT_REACH_M = 0.9;
+
+/** Whether a piece or a prop nobody holds, of seat height, stands within reach of a mark. */
+export function seatNear(
+  mark: { x: number; z: number },
+  pieces: readonly { x: number; z: number; height: number }[],
+  props: readonly { x: number; z: number; size?: number; heldBy: string | null }[],
+): boolean {
+  const near = (o: { x: number; z: number }) => Math.hypot(o.x - mark.x, o.z - mark.z) <= SEAT_REACH_M;
+  return (
+    pieces.some((p) => p.height >= SEAT_HEIGHT.min && p.height <= SEAT_HEIGHT.max && near(p)) ||
+    props.some((p) => !p.heldBy && (p.size ?? 0) >= SEAT_HEIGHT.min && near(p))
+  );
+}
+
 /** How far inside a footbridge's or a piece's ends a mark on it stays (m). */
 const ON_END_MARGIN_M = 0.5;
 
@@ -576,6 +606,43 @@ export function blockingFromAnswer(
       .replace(/[\s-]+/g, '_');
     return (PREVIZ_POSES as readonly string[]).includes(k) ? (k as PrevizPose) : null;
   };
+  /**
+   * What a mark's beats can show (docs/design/previz.md#the-blocking): a hug's arms are not taken by a
+   * gesture (talk, wave, point, reach, offer_hand … would drop it); a stumble lands before the shot's middle
+   * (the strip's middle frame shows it) and is followed by a fall (sit_ground) a second later when none
+   * comes, inside the shot.
+   */
+  const actable = (
+    mark: DeskBlockingMark,
+    beats: DeskBlockingBeat[],
+    shot: DeskBrief['shots'][number],
+    label: string,
+    who: string,
+  ): DeskBlockingBeat[] => {
+    let out = beats;
+    const hugging = mark.pose === 'hug' || out.some((b) => b.pose === 'hug');
+    if (hugging) {
+      const kept = out.filter((b) => !b.pose || !ARM_GESTURES.has(b.pose));
+      if (kept.length !== out.length) {
+        warnings.push(`${label}: ${who} hugs: the gestures that would let go are left out`);
+        out = kept.filter((b) => Object.keys(b).length > 1);
+      }
+    }
+    const trip = out.findIndex((b) => b.pose === 'stumble');
+    if (trip >= 0) {
+      const latest = Math.max(0.2, round2(shot.durationSec / 2 - 0.4));
+      const at = Math.min(out[trip]!.atSec, latest);
+      out = out.map((b, i) => (i === trip ? { ...b, atSec: at } : b));
+      const fallen = out.some(
+        (b) => b.atSec > at && (b.pose === 'sit_ground' || b.pose === 'kneel' || b.pose === 'lie'),
+      );
+      const fallAt = round2(Math.min(at + 1, shot.durationSec - 0.2));
+      if (!fallen && fallAt > at) out = [...out, { atSec: fallAt, pose: 'sit_ground' as PrevizPose }];
+      out = out.sort((a, b) => a.atSec - b.atSec);
+    }
+    return out;
+  };
+
   /** A mark's beats: inside the shot, in order, on known targets; no turn while the member walks. */
   const beatsOf = (
     raw: AnswerBeat[] | undefined,
@@ -742,8 +809,23 @@ export function blockingFromAnswer(
           const latest = shot.durationSec - 0.2;
           if (m.arriveSec >= 0.2 && latest >= 0.2) mark.arriveSec = round2(Math.min(m.arriveSec, latest));
         }
-        const beats = beatsOf(m.beats, shot, label, who, castId, mark.toX !== null);
+        const beats = actable(
+          mark,
+          beatsOf(m.beats, shot, label, who, castId, mark.toX !== null),
+          shot,
+          label,
+          who,
+        );
         if (beats.length) mark.beats = beats;
+        // a trip ends the walk: it arrives where the stumble is
+        const trip = beats.find((b) => b.pose === 'stumble');
+        if (trip && mark.toX !== null)
+          mark.arriveSec = round2(Math.max(0.2, Math.min(mark.arriveSec ?? trip.atSec, trip.atSec)));
+        // a seat to sit on: a piece or a prop of seat height within reach of the mark, else the ground
+        if (mark.pose === 'sit' && !seatNear(mark, pieces, set.props ?? [])) {
+          warnings.push(`${label}: ${who} sits with no seat at their mark: sit_ground`);
+          mark = { ...mark, pose: 'sit_ground' };
+        }
         if (m.faceTo?.trim()) facing.set(castId, m.faceTo.trim());
       }
       if (shot.continuity === 'continuous' && before) {

@@ -832,6 +832,80 @@ describe('set pieces and beats from the text model', () => {
       expect(blocking.shots[shot]![ids.rosie]!.facingDeg, shot).toBe(headingTo(1, 0.5, -1, 0));
     }
   });
+  it('corrects what the desk cannot show: a seatless sit, a gesture over a hug, a trip the middle frame misses', () => {
+    const { brief: b, ids } = brief();
+    const { blocking, warnings } = blockingFromAnswer(
+      {
+        pieces: [
+          { label: 'pine tree', model: 'pine_tree', x: 2, z: -3, width: 1.5, depth: 1.5, height: 9 },
+          { label: 'log seat', model: 'log', x: -1, z: 1.6, width: 1.2, depth: 0.4, height: 0.4 },
+        ],
+        shots: [
+          {
+            shot: 'S1',
+            marks: [
+              // walks, then trips at the middle (2 s of the shot's 4): too late for its middle frame, no fall
+              {
+                name: 'Sammy',
+                x: -2,
+                z: 0,
+                facingDeg: 90,
+                pose: 'walk',
+                toX: 1,
+                toZ: 0,
+                beats: [{ atSec: 2.05, pose: 'stumble' }],
+              },
+              // sits on the log: a seat within reach
+              { name: 'Rosie', x: -1, z: 1.2, facingDeg: 0, pose: 'sit' },
+            ],
+          },
+          {
+            shot: 'S2',
+            marks: [
+              // hugs the pine, then talks: the talk would let go
+              {
+                name: 'Sammy',
+                x: 2,
+                z: -2.5,
+                facingDeg: 180,
+                faceTo: 'pine tree',
+                pose: 'hug',
+                beats: [
+                  { atSec: 1, pose: 'talk' },
+                  { atSec: 1.5, lookAt: 'Rosie' },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      b,
+      set,
+    );
+    const s1 = blocking.shots[ids.s1]!;
+    const duration = b.shots[0]!.durationSec;
+    const stumble = s1[ids.sammy]!.beats!.find((x) => x.pose === 'stumble')!;
+    expect(stumble.atSec).toBeLessThanOrEqual(duration / 2 - 0.4);
+    expect(s1[ids.sammy]!.beats!.find((x) => x.pose === 'sit_ground')!.atSec).toBeCloseTo(
+      stumble.atSec + 1,
+      2,
+    );
+    expect(s1[ids.sammy]!.arriveSec).toBe(stumble.atSec);
+    expect(s1[ids.rosie]!.pose).toBe('sit');
+    const s2 = blocking.shots[ids.s2]!;
+    expect(s2[ids.sammy]!.beats!.map((x) => x.pose ?? null)).toEqual([null]);
+    // a sit with no seat within reach sits on the ground
+    const alone = blockingFromAnswer(
+      { shots: [{ shot: 'S1', marks: [{ name: 'Rosie', x: 3.5, z: 1, facingDeg: 0, pose: 'sit' }] }] },
+      b,
+      set,
+    );
+    expect(alone.blocking.shots[ids.s1]![ids.rosie]!.pose).toBe('sit_ground');
+    expect(alone.warnings).toContain('S1: Rosie sits with no seat at their mark: sit_ground');
+    expect(warnings).toEqual(
+      expect.arrayContaining(['S2: Sammy hugs: the gestures that would let go are left out']),
+    );
+  });
 });
 
 describe("the desk's checks a blocking can fix", () => {

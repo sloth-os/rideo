@@ -178,7 +178,10 @@ so a footbridge is crossed along its span; a mark inside anything else buries th
 along x (props stand unturned), and every object a shot's action touches built as a set piece. The marks are validated
 (`PrevizBlockOutputSchema`: inside the set, members of the shot, the shot's own ids; beats inside their shot, on known
 targets; pieces inside the set and of known models); an answer that fails is repaired once, then the scene is staged
-without blocking, with a warning.
+without blocking, with a warning. rideo corrects what the desk cannot show: a `sit` with no piece or prop of seat height
+within 0.9 m of the mark sits on the ground (`seatNear`); a hugging mark's gestures that would take its arms (talk,
+wave, point, reach …) are left out; a `stumble` lands 0.4 s before the shot's middle (the strip's middle frame shows
+it), a `sit_ground` follows a second later when no fall does, and a walk with a trip arrives where the stumble is.
 
 The 3D-Editor stages the marks as a SceneBlocking import does: a CONSTANT key at each shot's first frame, a walk to
 `toX`/`toZ` over the shot, a jump between two shots in a pre-roll gap no clip shows; the beats are keyed at their
