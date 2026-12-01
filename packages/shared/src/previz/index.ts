@@ -37,6 +37,7 @@ export const PREVIZ_POSES = [
   'sit_ground',
   'hug',
   'offer_hand',
+  'stumble',
 ] as const;
 export type PrevizPose = (typeof PREVIZ_POSES)[number];
 
