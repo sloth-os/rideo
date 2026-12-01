@@ -145,24 +145,28 @@ It answers every cast member's mark in every shot that casts them: `x`, `z`, `fa
 moves during the shot, where they walk to (`toX`, `toZ`). Two more parts stage what one pose per shot cannot:
 
 - **Beats**: a mark's `beats`, up to six moments of the shot (`atSec` from its start), each a new `pose`, a turn
-  (`facingDeg`, or `faceTo` someone or a set piece) or a look (`lookAt` someone or a piece, `ahead` to look ahead
-  again): Rosie glances up at the canopy, then raises a paw. A member who walks takes no turn in that shot (the walk
+  (`facingDeg`, or `faceTo` a target) or a look (`lookAt` a target, `ahead` to look ahead again): Rosie glances up
+  at the canopy, then raises a paw. A target is someone, a set piece, an element the brief stages (the trail sign:
+  sent as its id) or a landmark of the staged set (the stream: its `l<n>` id). A member who walks takes no turn in that shot (the walk
   faces its path); a beat after the shot's end is moved inside it.
 - **Set pieces**: `pieces`, up to 24 objects the story needs that the brief's set does not have (the pine Sammy
   hugs, the root he trips on, the signpost), each a `label`, an optional `model` from the 3D-Editor's built-in
   catalogue (`PREVIZ_MODELS`: `pine_tree`, `oak_tree`, `rock`, `boulder`, `log`, `tree_stump`, `bush`, `signpost`,
   `footbridge`, `park_bench` …), its centre (`x`, `z`), `width`, `depth`, `height` and `rotationDeg`; without a
-  model a box of that size. The 3D-Editor builds them as landmarks of the set: solid for the checks and the cameras.
+  model a box of that size. The 3D-Editor builds them as landmarks of the set: solid for the checks and the cameras;
+  a tree, a bush or a rock in a box much longer than itself as a row of it. Only what stands inside the set is built:
+  never far scenery.
 
-Its rules: one geography for the scene, people at least 0.6 m apart and clear of water and props unless the action
-puts them there, a walk short enough for the shot at 1.3 m/s (a run 3.5 m/s), a continuous shot starting where the
-shot before ended, marks that let a camera frame the planned layout (who is left, centre and right, facing whom),
-nobody inside a prop, a landmark or a set piece and nobody on a prop (the 3D-Editor stands a mark, and a walk step
-by step, on the flat top under it: a footbridge's deck, a pier, a flat rock up to 1.4 m, so a footbridge is crossed
-along its span; a mark inside anything else buries the figure in it, and the desk's `stands_inside` check says so),
-and every object a shot's action touches built as a set piece. The marks are validated (`PrevizBlockOutputSchema`: inside the set, members of
-the shot, the shot's own ids; beats inside their shot, on known targets; pieces inside the set and of known models);
-an answer that fails is repaired once, then the scene is staged without blocking, with a warning.
+Its rules: one geography for the scene, people at least 0.6 m apart and clear of water and props unless the action puts
+them there, a walk short enough for the shot at 1.3 m/s (a run 3.5 m/s), a continuous shot starting where the shot
+before ended, marks that let a camera frame the planned layout (who is left, centre and right, facing whom), nobody
+inside a prop, a landmark or a set piece and nobody on a prop someone holds (the 3D-Editor stands a mark, and a walk
+step by step, on the flat top under it: a footbridge's deck, a pier, a flat rock up to 1.4 m, a set piece's or a prop's,
+so a footbridge is crossed along its span; a mark inside anything else buries the figure in it, and the desk's
+`stands_inside` check says so), and every object a shot's action touches built as a set piece. The marks are validated
+(`PrevizBlockOutputSchema`: inside the set, members of the shot, the shot's own ids; beats inside their shot, on known
+targets; pieces inside the set and of known models); an answer that fails is repaired once, then the scene is staged
+without blocking, with a warning.
 
 The 3D-Editor stages the marks as a SceneBlocking import does: a CONSTANT key at each shot's first frame, a walk to
 `toX`/`toZ` over the shot, a jump between two shots in a pre-roll gap no clip shows; the beats are keyed at their

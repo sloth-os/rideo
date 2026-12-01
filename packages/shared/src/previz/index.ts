@@ -431,7 +431,7 @@ const shotKey = (label: string) =>
 export function blockingFromAnswer(
   answer: PrevizBlockAnswer,
   brief: DeskBrief,
-  set: { width: number; depth: number },
+  set: { width: number; depth: number; landmarks?: readonly { id: string; label: string }[] },
 ): {
   blocking: DeskBriefBlocking;
   marks: { shotId: string; marks: PrevizMark[] }[];
@@ -485,10 +485,20 @@ export function blockingFromAnswer(
     });
     pieceByLabel.set(label.toLowerCase(), id);
   }
-  /** A beat's target: a cast member by name, else a set piece by label. */
+  // a beat may also face or look at what the brief stages for its elements (the trail sign, a prop) and
+  // the set's own landmarks (`l<n>`: the water its words give); a place is the set, not a target
+  const elementByName = new Map(
+    brief.elements.filter((e) => e.kind !== 'location').map((e) => [e.name.trim().toLowerCase(), e.id]),
+  );
+  const landmarkByLabel = new Map(
+    (set.landmarks ?? [])
+      .filter((l) => /^l\d+$/.test(l.id))
+      .map((l) => [l.label.trim().toLowerCase(), l.id]),
+  );
+  /** A beat's target: a cast member by name, a set piece, an element or a landmark of the set by its label. */
   const targetOf = (name: string): string | undefined => {
     const k = name.trim().toLowerCase();
-    return castByName.get(k) ?? pieceByLabel.get(k);
+    return castByName.get(k) ?? pieceByLabel.get(k) ?? elementByName.get(k) ?? landmarkByLabel.get(k);
   };
 
   const given = new Map<string, Map<string, PrevizBlockAnswer['shots'][number]['marks'][number]>>();

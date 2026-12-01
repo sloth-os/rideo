@@ -612,6 +612,67 @@ describe('set pieces and beats from the text model', () => {
       ]),
     );
   });
+  it('aims beats at the props the brief stages and the water of the set too, never at a place', () => {
+    const { brief: b, ids } = brief();
+    const withSign = {
+      ...b,
+      elements: [
+        ...b.elements,
+        {
+          id: 'ele_000000000sign',
+          name: 'Wooden Trail Sign',
+          description: 'A plank on a post.',
+          kind: 'prop' as const,
+        },
+        { id: 'ele_00000000mead', name: 'Meadow', description: 'Grass.', kind: 'location' as const },
+      ],
+    };
+    const staged = {
+      width: 12,
+      depth: 10,
+      landmarks: [
+        { id: 'l1', label: 'stream' },
+        { id: 'p:piece-1', label: 'old pine' },
+      ],
+    };
+    const { blocking, warnings } = blockingFromAnswer(
+      {
+        shots: [
+          {
+            shot: 'S1',
+            marks: [
+              {
+                name: 'Rosie',
+                x: -0.6,
+                z: 0.4,
+                facingDeg: 90,
+                pose: 'stand',
+                beats: [
+                  { atSec: 0.5, lookAt: 'Wooden trail sign' },
+                  { atSec: 1, faceTo: 'Stream', lookAt: 'stream' },
+                  { atSec: 1.5, lookAt: 'Meadow' },
+                  { atSec: 2, lookAt: 'old pine' },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      withSign,
+      staged,
+    );
+    expect(blocking.shots[ids.s1]![ids.rosie]!.beats).toEqual([
+      { atSec: 0.5, lookAt: 'ele_000000000sign' },
+      { atSec: 1, faceTo: 'l1', lookAt: 'l1' },
+    ]);
+    // a place is the set itself; a piece of an earlier staging is this blocking's to build again
+    expect(warnings).toEqual(
+      expect.arrayContaining([
+        'S1: Rosie looks at someone or something not in the scene (Meadow)',
+        'S1: Rosie looks at someone or something not in the scene (old pine)',
+      ]),
+    );
+  });
 });
 
 describe("the desk's checks a blocking can fix", () => {
