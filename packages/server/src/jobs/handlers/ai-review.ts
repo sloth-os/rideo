@@ -352,12 +352,14 @@ export function withCarried<T extends { recommendations: StageRecommendation[] }
 const GATE_OF: Record<ReviewStage, string> = {
   screenplay: 'screenplay_approved',
   cast: 'cast_locked',
+  previz: 'previz_approved',
   storyboard: 'storyboard_approved',
   cut: 'cut_approved',
 };
 const STAGE_OF: Record<ReviewStage, string> = {
   screenplay: 'screenplay',
   cast: 'cast',
+  previz: 'desk',
   storyboard: 'storyboard',
   cut: 'edit',
 };

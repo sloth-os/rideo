@@ -5,11 +5,11 @@ import { mkdtemp, readdir, rm, stat } from 'node:fs/promises';
 import type { Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { startMockGateway, startMockIdp } from '@rideo/mock-gateway';
+import { startFakeDesk, startMockGateway, startMockIdp } from '@rideo/mock-gateway';
 import { buildServer, loadConfig, type RideoServer } from '@rideo/server';
 import { startDeskPage } from './desk-page';
 import { startHostPage } from './host-page';
-import { GATEWAY_ADMIN_KEY, PORTS } from './ports';
+import { DESK_API_TOKEN, GATEWAY_ADMIN_KEY, PORTS } from './ports';
 import { startPrefixProxy } from './prefix-proxy';
 import { startSlowMediaProxy } from './slow-media-proxy';
 
@@ -153,7 +153,7 @@ console.log(
 // The fake 3D desk on its own origin: localhost against the studio's 127.0.0.1 (docs/design/director-desk.md#tests).
 const deskPage: Server = await startDeskPage({
   port: PORTS.desk,
-  frameAncestors: [PORTS.main, PORTS.units].flatMap((port) => [
+  frameAncestors: [PORTS.main, PORTS.units, PORTS.previz].flatMap((port) => [
     `http://127.0.0.1:${port}`,
     `http://localhost:${port}`,
   ]),
@@ -165,13 +165,24 @@ await start(
   'units studio',
   await env(PORTS.units, { RIDEO_DESK_URL: `http://localhost:${PORTS.desk}/desk.html?units=1` }),
 );
+// The Director's desk stage (docs/design/previz.md#tests): a studio whose previz is staged on the fake 3D-Editor
+const deskApi = await startFakeDesk({ port: PORTS.deskApi, token: DESK_API_TOKEN });
+console.log(`rideo e2e fake 3D-Editor server on ${deskApi.url}`);
+await start(
+  'previz studio',
+  await env(PORTS.previz, {
+    RIDEO_DESK_URL: `http://localhost:${PORTS.desk}/desk.html`,
+    RIDEO_DESK_API_URL: deskApi.url,
+    RIDEO_DESK_API_TOKEN: DESK_API_TOKEN,
+  }),
+);
 // The main studio last.
 await start(
   `main studio (gateway ${gateway.url})`,
   await env(PORTS.main, {
     // Cost estimates on the Insights view (docs/design/observability.md#usage-ledger).
     RIDEO_PRICES: JSON.stringify({ 'mock-video-v1': { videoSecond: 0.1 }, 'mock-image-v1': { image: 0.02 } }),
-    // The director's desk on the Storyboard view (docs/design/director-desk.md#the-setting).
+    // The director's desk in the Director's desk section (docs/design/director-desk.md#the-setting).
     RIDEO_DESK_URL: `http://localhost:${PORTS.desk}/desk.html`,
   }),
 );
@@ -185,6 +196,7 @@ async function stop() {
   await new Promise((r) => ownPathProxy.close(() => r(null)));
   await new Promise((r) => host.close(() => r(null)));
   await new Promise((r) => deskPage.close(() => r(null)));
+  await deskApi.close().catch(() => undefined);
   slowMedia.closeAllConnections();
   await new Promise((r) => slowMedia.close(() => r(null)));
   await idp.close().catch(() => undefined);

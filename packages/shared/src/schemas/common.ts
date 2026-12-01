@@ -143,6 +143,10 @@ export const ERROR_CODES = [
   'storage_offline',
   /** docs/design/director-desk.md#when-rideo-stores-it */
   'desk_state_conflict',
+  /** No 3D-Editor server for the previz, or it does not answer (docs/design/previz.md#observability). */
+  'desk_unavailable',
+  /** A 3D-Editor tool failed while staging or rendering a previz. */
+  'desk_failed',
   /** docs/design/library.md#errors: an `If-Match` or `basedOn` that is not the item's */
   'library_conflict',
   'internal_error',

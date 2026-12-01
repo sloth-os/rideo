@@ -1,6 +1,7 @@
 import { reviewRequirement } from '../ai-review';
 import { clipBlockers, isAcceptable, takeState } from '../consistency';
 import { dialogueMode, speakingCharacters } from '../dialogue';
+import { previzEnabled, previzRequirement } from '../previz';
 import { approvedReferences, voiceReady } from '../schemas/character';
 import { clipPlannedDuration } from '../schemas/clip';
 import { type ProjectDocs, sortedClips } from '../schemas/documents';
@@ -16,6 +17,7 @@ export type StageId =
   | 'screenplay'
   | 'cast'
   | 'resources'
+  | 'desk'
   | 'storyboard'
   | 'pilot'
   | 'production'
@@ -29,6 +31,7 @@ export type GateId =
   | 'screenplay_approved'
   | 'cast_locked'
   | 'resources_ready'
+  | 'previz_approved'
   | 'storyboard_approved'
   | 'pilot_approved'
   | 'production_approved'
@@ -48,6 +51,8 @@ export type RequirementId =
   | 'elements.allLocked'
   | 'voices.speakingLocked'
   | 'storyboard.approved'
+  | 'previz.ready'
+  | 'previz.reviewPassed'
   | 'screenplay.reviewPassed'
   | 'storyboard.reviewPassed'
   | 'cast.reviewPassed'
@@ -68,6 +73,7 @@ export type AutoActionId =
   | 'voices.design'
   | 'cast.review'
   | 'resources.continue'
+  | 'previz.stage'
   | 'storyboard.generate'
   | 'clip.pilot'
   | 'batch.generate'
@@ -76,12 +82,17 @@ export type AutoActionId =
   | 'analysis.start'
   | 'edit.auto';
 
+/** When a stage is passed over (docs/design/workflows.md#skipped-stages). */
+export type StageSkipId = 'previz.off';
+
 export interface StageDef {
   id: StageId;
   title: string;
   description: string;
   gate?: { id: GateId; title: string; requirements: RequirementId[]; tag: string };
   autoOnEnter?: AutoActionId[];
+  /** The stage is skipped while this holds: approving the gate before it moves past it. */
+  skip?: StageSkipId;
 }
 
 export interface WorkflowDefinition {
@@ -140,6 +151,20 @@ export const STORY_WORKFLOW: WorkflowDefinition = {
       description: 'Add audio, music, images or footage (optional).',
       gate: { id: 'resources_ready', title: 'Continue', requirements: [], tag: 'resources-ready' },
       autoOnEnter: ['resources.continue'],
+    },
+    {
+      id: 'desk',
+      title: 'Director’s desk',
+      description:
+        'Stage every storyboarded scene in 3D and review its clay previz: the rough sketch and structure of each shot.',
+      gate: {
+        id: 'previz_approved',
+        title: 'Approve previz',
+        requirements: ['previz.ready', 'previz.reviewPassed'],
+        tag: 'previz',
+      },
+      autoOnEnter: ['previz.stage'],
+      skip: 'previz.off',
     },
     {
       id: 'storyboard',
@@ -340,6 +365,8 @@ const CHECKS: Record<RequirementId, Check> = {
   },
   'screenplay.reviewPassed': (d) => reviewRequirement(d, 'screenplay'),
   'storyboard.reviewPassed': (d) => reviewRequirement(d, 'storyboard'),
+  'previz.reviewPassed': (d) => reviewRequirement(d, 'previz'),
+  'previz.ready': (d) => previzRequirement(d),
   'cast.reviewPassed': (d) => reviewRequirement(d, 'cast'),
   'cut.reviewPassed': (d) => reviewRequirement(d, 'cut'),
   'storyboard.approved': (d) => {
@@ -463,11 +490,23 @@ export function checkRequirement(id: RequirementId, docs: ProjectDocs): Requirem
   return { id, ...CHECKS[id](docs) };
 }
 
+/** The conditions under which a stage is passed over (docs/design/workflows.md#skipped-stages). */
+export const STAGE_SKIPS: Record<StageSkipId, (docs: Pick<ProjectDocs, 'project'>) => boolean> = {
+  'previz.off': (d) => !previzEnabled(d),
+};
+
+/** Whether a stage is passed over for these documents. */
+export function stageSkipped(stage: Pick<StageDef, 'skip'>, docs: Pick<ProjectDocs, 'project'>): boolean {
+  return !!stage.skip && STAGE_SKIPS[stage.skip](docs);
+}
+
 export interface StageEvaluation {
   id: StageId;
   title: string;
   description: string;
   status: 'done' | 'current' | 'upcoming';
+  /** Passed over while its skip condition holds (docs/design/workflows.md#skipped-stages). */
+  skipped: boolean;
   gate?: {
     id: GateId;
     title: string;
@@ -513,6 +552,7 @@ export function evaluateWorkflow(docs: ProjectDocs): WorkflowEvaluation {
       title: s.title,
       description: s.description,
       status: i < stageIndex ? 'done' : i === stageIndex ? 'current' : 'upcoming',
+      skipped: stageSkipped(s, docs),
       gate,
     };
   });

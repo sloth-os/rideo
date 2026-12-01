@@ -27,6 +27,7 @@ import { reportError, useUi } from '../../store/ui';
 export const STAGE_WHAT: Record<ReviewStage, string> = {
   screenplay: 'screenplay',
   cast: 'cast',
+  previz: 'previz',
   storyboard: 'storyboard',
   cut: 'cut',
 };
@@ -58,6 +59,7 @@ const DIMENSION_LABEL: Record<string, string> = {
   feasibility: 'Feasibility',
   brief: 'Follows the brief',
   composition: 'Composition',
+  staging: 'Staging',
   coverage: 'Coverage',
   storytelling: 'Storytelling',
   likeness: 'Likeness',
@@ -92,6 +94,15 @@ function actionText(
   }
   if (a.kind === 'revise_outline') return `Rewrite the outline: ${a.instruction}`;
   if (a.kind === 'replan_scene') return `Plan the scene again: ${a.direction}`;
+  // the previz review's fixes (docs/design/previz.md#the-review)
+  if (a.kind === 'restage_scene') return `Stage the scene again: ${a.instruction}`;
+  if (a.kind === 'revise_shot') {
+    const shot = review.issues.find((i) => i.shotId === a.shotId)?.shot;
+    const change = [a.description, a.action, a.framing?.replace(/_/g, ' '), a.movement?.replace(/_/g, ' ')]
+      .filter(Boolean)
+      .join('; ');
+    return `Revise ${shot ?? 'the shot'} and stage the scene again${change ? `: ${change}` : ''}`;
+  }
   const shot = review.issues.find((i) => i.shotId === a.shotId)?.shot;
   return `Draw ${shot ?? 'the frame'} again${a.description ? `: ${a.description}` : ''}`;
 }

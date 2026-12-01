@@ -41,10 +41,11 @@ import { commitAs, docsFor, type HandlerDeps } from './common';
 import { approveClipOnAutopilot, approveProductionOnAutopilot } from './reviews';
 
 export async function clipPlan(deps: HandlerDeps, ctx: JobContext) {
-  const { sceneId, thenGenerate, thenBoard, direction } = ctx.job.params as {
+  const { sceneId, thenGenerate, thenBoard, thenPreviz, direction } = ctx.job.params as {
     sceneId: string;
     thenGenerate?: boolean;
     thenBoard?: boolean;
+    thenPreviz?: boolean;
     direction?: string;
   };
   const docs = await docsFor(deps, ctx);
@@ -163,6 +164,7 @@ export async function clipPlan(deps: HandlerDeps, ctx: JobContext) {
             review: null,
             boardReview: null,
             deskState: null,
+            previz: null,
           };
       tx.set(docPath.clip(next.id), next);
       return next;
@@ -179,6 +181,9 @@ export async function clipPlan(deps: HandlerDeps, ctx: JobContext) {
   if (thenBoard)
     for (const shot of clip.shots)
       await ctx.spawn('shot.board', { clipId: clip.id, shotId: shot.id }, { dedupeKey: `board:${shot.id}` });
+  // the scene's previz staged anew for its new shots (docs/design/previz.md#the-review)
+  if (thenPreviz && clip.shots.length)
+    await ctx.spawn('previz.stage', { clipId: clip.id, source: 'brief' }, { dedupeKey: `previz:${clip.id}` });
   return { clipId: clip.id, shots: clip.shots.length };
 }
 

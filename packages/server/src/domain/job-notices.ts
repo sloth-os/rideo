@@ -20,6 +20,8 @@ const NOTICES: Partial<Record<JobKind, { done: string; failed: string; view: Vie
     view: 'storyboard',
   },
   'cast.review': { done: 'Cast reviewed', failed: 'Cast review failed', view: 'cast' },
+  'previz.generate': { done: 'Previz staged', failed: 'Previz failed', view: 'desk' },
+  'previz.review': { done: 'Previz reviewed', failed: 'Previz review failed', view: 'desk' },
   'cut.review': { done: 'Cut reviewed', failed: 'Cut review failed', view: 'exports' },
   'clip.storyboard': { done: 'Scene storyboarded', failed: 'Scene storyboard failed', view: 'storyboard' },
 };
@@ -28,6 +30,7 @@ const REVIEWED: Partial<Record<JobKind, string>> = {
   'screenplay.review': 'Screenplay',
   'storyboard.review': 'Storyboard',
   'cast.review': 'Cast',
+  'previz.review': 'Previz',
   'cut.review': 'Cut',
   'clip.storyboard': 'Scene storyboard',
 };

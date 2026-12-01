@@ -450,6 +450,8 @@ export const LLM_TASKS = [
   'frame.reconcile',
   'reference.check',
   'brief.adapt',
+  'previz.block',
+  'previz.review',
 ] as const;
 export type LlmTaskId = (typeof LLM_TASKS)[number];
 
@@ -464,6 +466,7 @@ export const REQUIRED_SCORES: Partial<Record<LlmTaskId, readonly string[]>> = {
   'screenplay.review': REVIEW_DIMENSIONS.screenplay,
   'cast.review': REVIEW_DIMENSIONS.cast,
   'storyboard.review': REVIEW_DIMENSIONS.storyboard,
+  'previz.review': REVIEW_DIMENSIONS.previz,
 };
 
 /** The scores of `REQUIRED_SCORES[task]` a parsed answer lacks: empty when it gives them all or the task needs none. */
@@ -981,7 +984,16 @@ function lenientArray<T extends z.ZodType>(item: T, max: number) {
 export const LlmStageActionSchema = z
   .object({
     kind: z
-      .enum(['revise_scene', 'revise_outline', 'redraw_board', 'replan_scene', 'regenerate_refs', 'note'])
+      .enum([
+        'revise_scene',
+        'revise_outline',
+        'redraw_board',
+        'replan_scene',
+        'regenerate_refs',
+        'restage_scene',
+        'revise_shot',
+        'note',
+      ])
       .catch('note'),
     instruction: optionalText(2000),
     description: optionalText(4000),
@@ -1184,6 +1196,110 @@ export const TAKE_WATCH_LABEL = 'Take video';
 export const WATCH_REFERENCE_LABEL = 'Reference of';
 /** The label before a scene's video of `feedback.scene` (the picture: its sound is listened to separately). */
 export const SCENE_WATCH_LABEL = 'Scene video';
+
+/** One scene as `previz.block` blocks it (docs/design/previz.md#the-blocking): coordinates in metres. */
+export interface PrevizBlockInput {
+  film: { title: string; tone: string; style: string };
+  scene: { number: number; heading: string; timeOfDay: string; continuity: string; summary: string };
+  /** The set the 3D-Editor built from the brief: x from -width/2 (left) to width/2, z from -depth/2 (back) to depth/2 (front). */
+  set: {
+    width: number;
+    depth: number;
+    ground: string;
+    interior: boolean;
+    landmarks: {
+      label: string;
+      shape: string;
+      x: number;
+      z: number;
+      width: number;
+      depth: number;
+      height: number;
+    }[];
+    props: { label: string; x: number; z: number; heldBy: string | null }[];
+  };
+  cast: {
+    name: string;
+    kind: string;
+    heightM: number;
+    opening: { x: number; z: number; facingDeg: number };
+  }[];
+  shots: {
+    label: string;
+    durationSec: number;
+    continuity: 'cut' | 'continuous';
+    framing: string;
+    movement: string;
+    description: string;
+    action: string;
+    characters: string[];
+    layout: { name: string; side: string; facing: string }[];
+  }[];
+  /** The marks staged last time, when the scene is blocked again. */
+  previous:
+    | {
+        shot: string;
+        marks: {
+          name: string;
+          x: number;
+          z: number;
+          facingDeg: number;
+          pose: string;
+          toX: number | null;
+          toZ: number | null;
+        }[];
+      }[]
+    | null;
+  /** What the blocking must change (a review's fixes, a person's notes). */
+  notes: string[];
+}
+
+const blockMark = z.object({
+  name: z.string().min(1).max(120),
+  x: z.coerce.number().min(-500).max(500),
+  z: z.coerce.number().min(-500).max(500),
+  facingDeg: z.coerce.number().min(-3600).max(3600).catch(0),
+  pose: z.string().max(30).catch('stand'),
+  toX: z.coerce.number().min(-500).max(500).nullable().optional().catch(null),
+  toZ: z.coerce.number().min(-500).max(500).nullable().optional().catch(null),
+});
+
+/** What `previz.block` answers: every shot's marks, by the shot's label and the cast's names. */
+export const PrevizBlockOutputSchema = z.object({
+  shots: lenientArray(
+    z.object({ shot: z.coerce.string().min(1).max(40), marks: lenientArray(blockMark, 16) }),
+    200,
+  ),
+  notes: str(2000),
+});
+export type PrevizBlockOutput = z.infer<typeof PrevizBlockOutputSchema>;
+
+/** One scene's previz as `previz.review` sees it (docs/design/previz.md#the-review), each shot's strip attached in order. */
+export interface PrevizSceneReviewInput {
+  film: { title: string; tone: string; style: string };
+  scene: { number: number; heading: string; timeOfDay: string; continuity: string; summary: string };
+  previousScene: { heading: string; summary: string } | null;
+  nextScene: { heading: string; summary: string } | null;
+  /** Each member's clay figure: its colour and kind. */
+  cast: { name: string; figure: string }[];
+  shots: {
+    index: number;
+    label: string;
+    durationSec: number;
+    camera: string;
+    description: string;
+    action: string;
+    characters: string[];
+    /** Where the desk put everyone, and who walks where. */
+    staged: string[];
+    /** The desk's checks of the shot. */
+    issues: string[];
+    strip: 'attached' | 'missing';
+  }[];
+  /** What the staging was asked to address. */
+  notes: string[];
+  video: VideoModelFacts;
+}
 
 export interface StoryboardSceneReviewInput {
   film: { title: string; tone: string; style: string; dialogueLevel: string | null; castOnly: boolean };

@@ -36,6 +36,7 @@ import {
   MusicInputSchema,
   OverrideInputSchema,
   OverrideNoteSchema,
+  PrevizStageInputSchema,
   RecipeInputSchema,
   RecipeRunInputSchema,
   ReferenceViewSchema,
@@ -667,6 +668,22 @@ export function registerRoutes(app: FastifyInstance, studio: Studio): void {
       p(req, 'shotId'),
       parse(ShotUpdateInputSchema, req.body),
     ),
+  );
+  // The Director's desk stage (docs/design/previz.md#surfaces): every storyboarded scene's previz, or one scene's
+  app.post('/api/projects/:id/previz', async (req, reply) =>
+    reply.code(202).send(await studio.previz.generate(actor(), pid(req))),
+  );
+  app.post('/api/projects/:id/clips/:clipId/previz', async (req, reply) =>
+    reply
+      .code(202)
+      .send(
+        await studio.previz.stage(
+          actor(),
+          pid(req),
+          p(req, 'clipId'),
+          parse(PrevizStageInputSchema, req.body ?? {}),
+        ),
+      ),
   );
   // The 3D-Editor's director's desk (docs/design/director-desk.md#surfaces): a clip's brief and the desk's state
   app.get('/api/projects/:id/clips/:clipId/desk-brief', async (req) =>

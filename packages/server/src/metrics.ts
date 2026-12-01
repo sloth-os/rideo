@@ -316,6 +316,32 @@ export class Metrics {
   readonly deskBriefs = this.add(
     new Counter('rideo_desk_briefs_total', "Briefs of the director's desk served (REST and MCP)"),
   );
+  /** The previz of the Director's desk stage (docs/design/previz.md#observability). */
+  readonly previzStagings = this.add(
+    new Counter(
+      'rideo_previz_stagings_total',
+      'Scenes staged and rendered as their previz, by source (brief, desk) and outcome (staged, failed)',
+    ),
+  );
+  readonly previzStageSeconds = this.add(
+    new Histogram(
+      'rideo_previz_stage_seconds',
+      "A scene's previz from its brief to its stored state, by source",
+    ),
+  );
+  readonly deskApiCalls = this.add(
+    new Counter(
+      'rideo_desk_api_calls_total',
+      "Calls to the 3D-Editor's MCP tools, by tool and outcome (ok, error)",
+    ),
+  );
+  readonly deskApiCallSeconds = this.add(
+    new Histogram(
+      'rideo_desk_api_call_seconds',
+      "Latency of the 3D-Editor's MCP tools, by tool",
+      [0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60, 120, 300, 600],
+    ),
+  );
   readonly httpSeconds = this.add(
     new Histogram(
       'rideo_http_request_seconds',

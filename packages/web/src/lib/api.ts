@@ -139,6 +139,8 @@ export interface PublicConfig {
     telemetry?: boolean;
     /** The 3D-Editor's desk page (docs/design/director-desk.md#the-setting); null or absent: no desk. */
     desk?: { url: string } | null;
+    /** The previz is staged on a 3D-Editor server (docs/design/previz.md#configuration). */
+    previz?: boolean;
   };
   llm: { provider: string; model: string; vision: string } | null;
   models: Record<'image' | 'video' | 'music', { id: string; limits?: Record<string, unknown> | null }[]>;
@@ -708,6 +710,11 @@ export const api = {
   // Storyboard and animatic (docs/design/storyboard.md#surfaces)
   generateStoryboard: (id: string, sceneIds?: string[]) =>
     request<Job>('POST', `${p(id)}/storyboard/generate`, sceneIds?.length ? { sceneIds } : {}),
+  /** The Director's desk stage (docs/design/previz.md#surfaces): every storyboarded scene's previz. */
+  generatePreviz: (id: string) => request<Job>('POST', `${p(id)}/previz`),
+  /** One scene's previz: from its plan (`brief`), or the desk state a person stored (`desk`). */
+  stagePreviz: (id: string, clipId: string, input: { source?: 'brief' | 'desk'; notes?: string[] } = {}) =>
+    request<Job>('POST', `${p(id)}/clips/${clipId}/previz`, input),
   storyboardClip: (id: string, clipId: string) =>
     request<Job>('POST', `${p(id)}/clips/${clipId}/storyboard`, {}),
   overrideBoardReview: (id: string, clipId: string, note: string) =>

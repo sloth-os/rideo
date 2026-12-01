@@ -48,10 +48,10 @@ async function setPins(api: Api, pid: string, elementId: string): Promise<number
 }
 
 const desk = (page: Page) => page.frameLocator('[data-testid="desk-frame"]');
-const sceneRow = (page: Page, index: number) => page.getByTestId('storyboard-scene').nth(index);
+const sceneRow = (page: Page, index: number) => page.getByTestId('desk-scene').nth(index);
 
 async function openDesk(page: Page, pid: string, index = 0) {
-  await page.goto(`/p/${pid}/storyboard`);
+  await page.goto(`/p/${pid}/desk`);
   await sceneRow(page, index).getByTestId('open-desk').click();
   await expect(page.getByTestId('desk-panel')).toBeVisible();
   await expect(desk(page).getByTestId('desk-connected')).toHaveText('open');

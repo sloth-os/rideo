@@ -3,7 +3,7 @@ import { ActorSchema, IdSchema, IsoDateSchema } from './common';
 import { FeedbackFramingSchema, FeedbackMovementSchema } from './feedback';
 
 /** The stages an AI review gates (docs/design/ai-review.md). */
-export const REVIEW_STAGES = ['screenplay', 'cast', 'storyboard', 'cut'] as const;
+export const REVIEW_STAGES = ['screenplay', 'cast', 'previz', 'storyboard', 'cut'] as const;
 export const ReviewStageSchema = z.enum(REVIEW_STAGES);
 export type ReviewStage = z.infer<typeof ReviewStageSchema>;
 
@@ -11,6 +11,7 @@ export type ReviewStage = z.infer<typeof ReviewStageSchema>;
 export const REVIEW_DIMENSIONS = {
   screenplay: ['story', 'character', 'dialogue', 'pacing', 'visual', 'continuity', 'feasibility', 'brief'],
   cast: ['likeness', 'consistency', 'distinct', 'clarity', 'style'],
+  previz: ['staging', 'composition', 'continuity', 'coverage', 'storytelling', 'pacing', 'feasibility'],
   storyboard: ['composition', 'continuity', 'character', 'coverage', 'storytelling', 'feasibility', 'pacing'],
   cut: ['takes', 'scenes', 'continuity', 'sound'],
 } as const satisfies Record<ReviewStage, readonly string[]>;
@@ -31,6 +32,8 @@ export const ReviewSettingsSchema = z.object({
   screenplay: z.boolean().default(true),
   /** Review the cast's references before it is locked (off in the schema, on for new projects). */
   cast: z.boolean().default(false),
+  /** Review the previz of the Director's desk (docs/design/previz.md#the-review). */
+  previz: z.boolean().default(true),
   storyboard: z.boolean().default(true),
   /** Review the cut at the take and the scene level before it is exported (off in the schema, on for new projects). */
   cut: z.boolean().default(false),
@@ -85,6 +88,21 @@ export const StageActionSchema = z.discriminatedUnion('kind', [
     durationSec: z.number().min(1).max(60).optional(),
   }),
   z.object({ kind: z.literal('replan_scene'), clipId: IdSchema, direction: z.string().min(1).max(2000) }),
+  /** The scene blocked and staged again with this instruction (docs/design/previz.md#the-review). */
+  z.object({ kind: z.literal('restage_scene'), clipId: IdSchema, instruction: z.string().min(1).max(2000) }),
+  /** The shot's plan changed, then its scene staged again (docs/design/previz.md#the-review). */
+  z.object({
+    kind: z.literal('revise_shot'),
+    clipId: IdSchema,
+    shotId: IdSchema,
+    description: z.string().max(4000).optional(),
+    action: z.string().max(4000).optional(),
+    framing: FeedbackFramingSchema.optional(),
+    movement: FeedbackMovementSchema.optional(),
+    /** Who is in frame after the change, by name. */
+    characters: z.array(z.string().min(1).max(100)).max(10).optional(),
+    durationSec: z.number().min(1).max(60).optional(),
+  }),
   z.object({
     kind: z.literal('regenerate_refs'),
     characterId: IdSchema.optional(),

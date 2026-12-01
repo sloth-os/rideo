@@ -9,6 +9,7 @@ import {
   SYSTEM_ACTOR,
   sortedClips,
   stageOfGate,
+  stageSkipped,
   type WorkflowEvaluation,
   workflowFor,
 } from '@rideo/shared';
@@ -57,23 +58,38 @@ export class WorkflowService extends Service {
         let tag = base;
         for (let n = 2; tags.has(tag); n++) tag = `${base}-${n}`;
         const def = workflowFor(project.kind);
-        const next = def.stages[found.index + 1]?.id ?? found.stage.id;
-        const updated: Project = {
-          ...project,
-          workflow: {
-            stage: next,
-            approvals: {
-              ...project.workflow.approvals,
-              [gate]: { at: new Date().toISOString(), actor, tag },
-            },
-          },
+        const at = new Date().toISOString();
+        const approvals: Project['workflow']['approvals'] = {
+          ...project.workflow.approvals,
+          [gate]: { at, actor, tag },
         };
+        // Stages whose skip condition holds are passed over, their gates recorded as skipped by the system
+        // (docs/design/workflows.md#skipped-stages)
+        let index = found.index + 1;
+        const skipped: string[] = [];
+        while (index < def.stages.length - 1 && stageSkipped(def.stages[index]!, docs)) {
+          const s = def.stages[index]!;
+          if (s.gate)
+            approvals[s.gate.id] = {
+              at,
+              actor: { ...SYSTEM_ACTOR, onBehalfOf: { kind: actor.kind, id: actor.id, name: actor.name } },
+              skipped: true,
+            };
+          skipped.push(s.id);
+          index++;
+        }
+        const next = def.stages[index]?.id ?? found.stage.id;
+        const updated: Project = { ...project, workflow: { stage: next, approvals } };
         if (gate === 'pilot_approved')
           updated.settings = { ...updated.settings, models: this.pinnedModels(docs) };
         tx.set('project.json', updated);
-        return { tag, next };
+        return { tag, next, skipped };
       },
-      { message: (r) => `Approve ${gate} → ${r.next}`, meta: { gate } },
+      {
+        message: (r) =>
+          `Approve ${gate} → ${r.next}${r.skipped.length ? ` (skipped ${r.skipped.join(', ')})` : ''}`,
+        meta: { gate },
+      },
     );
     await h.repo.createTag({ name: result.tag, message: `Approved ${gate}`, actor, unique: true });
     await this.enterStage(projectId, result.next as StageId, actor);

@@ -84,7 +84,8 @@ updated on its own.
 - **The demo reads `.env` too.** Compose fills the `${…}` values of `docker-compose.demo.yml` from `.env` as well, so
   values set there for a server (`DESK_EMBED_ORIGINS=https://studio.example.com`) apply to the demo; start the demo
   from a checkout without them.
-- **Without the desk**, set `RIDEO_DESK_URL=` (empty) in `.env` with no desk page in Settings, and start only the
+- **Without the desk**, set `RIDEO_DESK_URL=` and `RIDEO_DESK_API_URL=` (empty) in `.env` with no desk page in
+  Settings, and start only the
   studio and its gateway: `docker compose up -d rideo mm-gateway` (`docker compose -f docker-compose.demo.yml up
   rideo mock-gateway` for the demo). `docker compose stop 3d-editor` stops a 3D-Editor an earlier `up` started.
 - **The 3D Editor itself** is at http://127.0.0.1:8788/ as well. It keeps its projects on the `3d-editor-data`

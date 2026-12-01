@@ -234,8 +234,9 @@ describe('continuity-aware generation (prompt version 2)', () => {
   it('creates projects with the latest prompts and quality checks, and plans with the brief, the level and lenses', async () => {
     const { pid, clip, state } = await plannedClip();
     const settings = state.docs.project.settings;
-    // Version 2 and every framing spelled out (docs/design/first-pass.md#framings-spelled-out)
-    expect(settings.generation.promptVersion).toBe(4);
+    // Version 2, every framing spelled out (docs/design/first-pass.md#framings-spelled-out) and frames finished on
+    // their previz (docs/design/previz.md#the-storyboard-after-the-desk)
+    expect(settings.generation.promptVersion).toBe(5);
     expect(settings.consistency.qualityChecks).toBe(true);
     expect(state.docs.screenplay.scenes[0].continuity).toMatch(/night|day/);
     expect(state.docs.screenplay.outline[0].purpose).toBe('setup');

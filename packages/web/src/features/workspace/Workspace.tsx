@@ -1,6 +1,7 @@
 import { isTerminalJob, type View } from '@rideo/shared';
 import {
   BarChart3,
+  Box,
   Clapperboard,
   Download,
   FolderOpen,
@@ -34,6 +35,7 @@ import { useProject } from '../../store/project';
 import { AnalysisView } from '../analysis/AnalysisView';
 import { CastView } from '../cast/CastView';
 import { ClipsView } from '../clips/ClipsView';
+import { DeskView } from '../desk/DeskView';
 import { ElementsView } from '../elements/ElementsView';
 import { ExportsView } from '../exports/ExportsView';
 import { HistoryView } from '../history/HistoryView';
@@ -58,6 +60,8 @@ const STORY_NAV: NavItem[] = [
   { view: 'cast', label: 'Cast', icon: Users },
   { view: 'elements', label: 'Elements', icon: MapPin },
   { view: 'resources', label: 'Resources', icon: FolderOpen },
+  // the previz before the storyboard (docs/design/previz.md#the-section)
+  { view: 'desk', label: 'Director’s desk', icon: Box },
   { view: 'storyboard', label: 'Storyboard', icon: LayoutGrid },
   { view: 'clips', label: 'Clips', icon: Clapperboard },
   { view: 'editor', label: 'Editor', icon: Scissors },
@@ -97,6 +101,7 @@ const VIEWS: Record<View, ComponentType> = {
   cast: CastView,
   elements: ElementsView,
   resources: ResourcesView,
+  desk: DeskView,
   storyboard: StoryboardView,
   clips: ClipsView,
   editor: EditorView,

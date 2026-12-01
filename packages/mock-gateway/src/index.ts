@@ -8,6 +8,7 @@ export {
   type MockGatewayOptions,
   OVERLOAD_MARKER,
 } from './app';
+export { type FakeDeskOptions, type FakeDeskProject, type RunningFakeDesk, startFakeDesk } from './desk';
 export { type MockIdpUser, type RunningMockIdp, startMockIdp } from './idp';
 export { MOCK_MODELS } from './models';
 export { signatureColor } from './signature';

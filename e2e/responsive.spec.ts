@@ -15,6 +15,7 @@ const VIEWS = [
   'cast',
   'elements',
   'resources',
+  'desk',
   'storyboard',
   'clips',
   'editor',

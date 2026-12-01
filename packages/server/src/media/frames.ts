@@ -126,3 +126,38 @@ export async function toPng(
   await ff.run(['-i', input, '-frames:v', '1', ...vf, out], { signal });
   return out;
 }
+
+/**
+ * A clip's strip (docs/design/previz.md#the-review): its first, middle and last frames side by side, each at most
+ * `width` wide, as one JPEG. Frames past the pictures' end fall back to the nearest earlier one.
+ */
+export async function clipStrip(
+  ff: Ffmpeg,
+  input: string,
+  durationSec: number,
+  dir: string,
+  stem: string,
+  width = 384,
+  signal?: AbortSignal,
+): Promise<string> {
+  const end = Math.max(0, durationSec - 0.05);
+  const frames: string[] = [];
+  for (const [k, at] of [0, durationSec / 2, end].entries())
+    frames.push(await extractFrameNear(ff, input, at, join(dir, `${stem}-${k}.png`), width, signal));
+  const out = join(dir, `${stem}.jpg`);
+  await ff.run(
+    [
+      ...frames.flatMap((f) => ['-i', f]),
+      '-filter_complex',
+      // the three frames as they are, padded to one height, in a row with a 4 px gap
+      `[0:v]pad=iw+4:ih:0:0:white[a];[1:v]pad=iw+4:ih:0:0:white[b];[a][b][2:v]hstack=inputs=3`,
+      '-frames:v',
+      '1',
+      '-q:v',
+      '3',
+      out,
+    ],
+    { signal },
+  );
+  return out;
+}

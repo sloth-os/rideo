@@ -91,6 +91,40 @@ export const REVIEW_RUBRICS = {
       },
     ],
   },
+  previz: {
+    scale:
+      '10 = ready to storyboard, 7 = good with small fixes, 5 = clear problems, below 4 = must be staged again',
+    dimensions: [
+      {
+        id: 'staging',
+        ask: 'each shot stages its plan: the people it casts and nobody else, where its layout puts them, facing and moving as its action says, in a pose that reads; nobody floating, sunk into the ground, inside a prop or another figure, or walking on water.',
+      },
+      {
+        id: 'composition',
+        ask: 'the framing as planned (shot size, angle, who is left, centre and right), every subject inside the frame with room around it, silhouettes that read, the subject where the eye goes.',
+      },
+      {
+        id: 'continuity',
+        ask: 'one geography across the scene: positions, screen direction (the 180-degree rule) and eyelines carry across cuts; someone who walked somewhere is there in the next shot; a continuous shot picks up where the one before ended.',
+      },
+      {
+        id: 'coverage',
+        ask: "the shots together cover the scene's beats: an establishing view, shot and reverse shot with matching eyelines, reactions; sizes and angles varied and motivated; nothing that matters happens off-screen.",
+      },
+      {
+        id: 'storytelling',
+        ask: "each shot's beat reads from its staging alone, and the scene reads in order.",
+      },
+      {
+        id: 'pacing',
+        ask: "each shot's length fits its beat: a walk finishes within its shot, nobody stands idle through a long shot or rushes through a short one.",
+      },
+      {
+        id: 'feasibility',
+        ask: 'the video model can render each shot as staged: one clear action, two or three people at most, simple paths, nothing in "video.weaknesses".',
+      },
+    ],
+  },
   cast: {
     scale: '10 = ready to lock, 7 = good, 5 = clear problems, below 4 = must be redrawn',
     dimensions: [
@@ -113,7 +147,7 @@ export const REVIEW_RUBRICS = {
       { id: 'style', ask: `the references share the film's look.` },
     ],
   },
-} as const satisfies Record<'screenplay' | 'storyboard' | 'cast', Rubric>;
+} as const satisfies Record<'screenplay' | 'storyboard' | 'cast' | 'previz', Rubric>;
 
 export type RubricStage = keyof typeof REVIEW_RUBRICS;
 

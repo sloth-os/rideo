@@ -6,7 +6,10 @@ import { LibraryOriginSchema } from './library-link';
 export const ResourceKindSchema = z.enum(['image', 'video', 'audio', 'lut']);
 export type ResourceKind = z.infer<typeof ResourceKindSchema>;
 
-/** `extension`: frames generated to extend an item of the cut (docs/design/take-editing.md). */
+/**
+ * `extension`: frames generated to extend an item of the cut (docs/design/take-editing.md); `previz`: a shot's clay
+ * previz, rendered on the Director's desk (docs/design/previz.md#staging-a-scene).
+ */
 export const ResourceRoleSchema = z.enum([
   'reference',
   'source',
@@ -14,6 +17,7 @@ export const ResourceRoleSchema = z.enum([
   'voiceover',
   'sfx',
   'extension',
+  'previz',
   'other',
 ]);
 export type ResourceRole = z.infer<typeof ResourceRoleSchema>;

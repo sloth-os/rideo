@@ -8,6 +8,7 @@ import type { NotificationService } from '../auth/notifications';
 import type { Config } from '../config';
 import type { ConsistencyJudge } from '../consistency/judge';
 import type { VoiceJudge } from '../consistency/voice';
+import type { DeskApi } from '../desk/api';
 import type { GatewayClient } from '../gateway/gateway-client';
 import type { ProxyClient } from '../gateway/proxy-client';
 import type { GatewayProxies } from '../gateway/proxy-sync';
@@ -72,4 +73,6 @@ export interface Deps {
   notifications: NotificationService;
   /** Usage and cost of every call, and each project's ledger (docs/design/observability.md#usage-ledger). */
   usage: { meter: UsageMeter; ledger: UsageLedger };
+  /** The 3D-Editor's server, which stages and renders the previz (docs/design/previz.md#staging-a-scene). */
+  deskApi: DeskApi;
 }

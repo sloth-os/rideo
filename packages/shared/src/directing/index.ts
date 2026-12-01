@@ -115,5 +115,26 @@ export const PREVIZ_FRAME_PHRASE =
 /** The label of the previz poster in a frame's list of reference images. */
 export const PREVIZ_FRAME_LABEL = 'the clay previz of this frame (its layout only)';
 
+/**
+ * Prompt version 5: a frame drawn on its approved previz as the finished keyframe
+ * (docs/design/previz.md#the-storyboard-after-the-desk): the previz is the rough sketch and structure, the frame its
+ * clean line art, colour, lighting, rendering and post-processing.
+ */
+export const PREVIZ_FRAME_PHRASE_V5 =
+  "The first image is this shot's approved previz, the rough sketch of its structure: keep its composition, the camera's position, angle and lens, the framing, and every figure's and object's position, size, pose and facing exactly. Finish it as the keyframe: clean line art, full colour, richer lighting, rendering and post-processing in the film's look, every figure and place drawn as the other reference images show them; no clay, grey or untextured surface remains.";
+
+/** Prompt version 5's label of the previz poster in a frame's list of reference images. */
+export const PREVIZ_FRAME_LABEL_V5 = 'the approved previz of this frame (its structure only)';
+
+/** The previz frame's phrase at a prompt version. */
+export function previzFramePhrase(version: number): string {
+  return version >= 5 ? PREVIZ_FRAME_PHRASE_V5 : PREVIZ_FRAME_PHRASE;
+}
+
+/** The previz poster's label at a prompt version. */
+export function previzFrameLabel(version: number): string {
+  return version >= 5 ? PREVIZ_FRAME_LABEL_V5 : PREVIZ_FRAME_LABEL;
+}
+
 /** Seeds of variation `k` are offset by a prime: variations differ and stay reproducible. */
 export const VARIATION_SEED_STEP = 104_729;

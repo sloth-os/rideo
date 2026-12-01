@@ -14,12 +14,19 @@ services:
       RIDEO_TTS_PROVIDER: elevenlabs
       # Sound effects through the mock's ElevenLabs sound generation (docs/design/post-audio.md).
       RIDEO_SFX_PROVIDER: elevenlabs
-      # The desk page the Storyboard view embeds: the 3d-editor service below (docs/deployment.md#the-directors-desk).
+      # The desk page the Director's desk section embeds: the 3d-editor service below (docs/deployment.md#the-directors-desk).
       RIDEO_DESK_URL: ${RIDEO_DESK_URL-http://127.0.0.1:8788/desk.html}
+      # The same 3D-Editor's server, which stages and renders every scene's previz (docs/design/previz.md)
+      RIDEO_DESK_API_URL: ${RIDEO_DESK_API_URL-http://3d-editor:8080}
+      RIDEO_DESK_API_TOKEN: ${DESK_AUTH_TOKEN-}
     ports:
       - "8787:8787"
     volumes:
       - rideo-demo-data:/data
+    # the default network (the mock gateway) and the 3D-Editor's
+    networks:
+      - default
+      - desk
     depends_on:
       - mock-gateway
 
@@ -35,21 +42,21 @@ services:
     healthcheck:
       disable: true
 
-  # The 3D-Editor, serving its director's desk: browsers load it, rideo's server never calls it.
+  # The 3D-Editor: browsers load its director's desk, rideo's server stages and renders the previz on it.
   3d-editor:
     image: ${DESK_IMAGE:-ghcr.io/sloth-os/3d-editor:latest}
     environment:
       # The origins that may frame the desk (its frame-ancestors): the studio as browsers open it
       DESK_EMBED_ORIGINS: ${DESK_EMBED_ORIGINS:-http://localhost:8787}
-      # The desk calls no server: the 3D-Editor's MCP endpoint stays off unless asked for, and a token (set one on a
-      # server) closes its API, sync and WebDAV, which the desk page does not need
-      MCP_ENABLED: ${DESK_MCP_ENABLED:-false}
+      # Its MCP endpoint, for the studio's server, which stages and renders the previz through it; the token
+      # (set one on a server) closes MCP, the API, sync and WebDAV to everyone else, never the desk page
+      MCP_ENABLED: ${DESK_MCP_ENABLED:-true}
       AUTH_TOKEN: ${DESK_AUTH_TOKEN-}
     ports:
       - "127.0.0.1:8788:8080"
     volumes:
       - 3d-editor-demo-data:/data
-    # a network of its own: it reaches neither the studio nor the gateway, which it never needs
+    # a network it shares with the studio only: the studio's server calls it, it calls nothing
     networks:
       - desk
 

@@ -38,7 +38,17 @@ export const PORTS = {
    * shipped proxy files do.
    */
   ownPathProxy: E2E_PORT + 14,
+  /**
+   * The studio of the Director's desk stage (docs/design/previz.md#tests): its previz staged on the fake 3D-Editor
+   * below, its desk the fake desk page; the other studios have no 3D-Editor server, so their projects skip the stage.
+   */
+  previz: E2E_PORT + 15,
+  /** The fake 3D-Editor's server (MCP and export downloads) the previz studio stages its previz on. */
+  deskApi: E2E_PORT + 16,
 } as const;
+
+/** The fake 3D-Editor's token. */
+export const DESK_API_TOKEN = 'e2e-desk-token';
 
 export const at = (port: number, path = '') => `http://127.0.0.1:${port}${path}`;
 

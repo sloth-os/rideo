@@ -160,7 +160,7 @@ describe.each(['docker-compose.yml', 'docker-compose.demo.yml'])("%s runs the di
     expect(whenUnset(editor.environment.DESK_EMBED_ORIGINS ?? '')).toBe(deskOrigin(studio));
   });
 
-  it("gives the 3D-Editor none of the studio's settings, secrets, volumes or network", () => {
+  it("gives the 3D-Editor none of the studio's settings, secrets or volumes, and a network it shares with the studio only", () => {
     expect(editor.envFile).toBe(false);
     expect(Object.keys(editor.environment).sort()).toEqual([
       'AUTH_TOKEN',
@@ -173,17 +173,24 @@ describe.each(['docker-compose.yml', 'docker-compose.demo.yml'])("%s runs the di
     expect(target).toBe('/data');
     expect(all.volumes).toContain(own);
     for (const service of others) expect(service.volumes.map((v) => v.split(':')[0])).not.toContain(own);
-    // a network of its own, declared in the file, that no other service joins (they stay on the default one)
+    // the `desk` network, declared in the file: the 3D-Editor and the studio, which calls it for the previz
+    // (docs/design/previz.md#configuration); every other service stays on the default network only
     expect(editor.networks).toEqual(['desk']);
     expect(all.networks).toContain('desk');
-    for (const service of others) expect(service.networks).toEqual([]);
+    expect(rideo.networks).toEqual(['default', 'desk']);
+    for (const service of others.filter((o) => o !== rideo)) expect(service.networks).toEqual([]);
   });
 
-  it("keeps what the desk does not need closed: the 3D-Editor's MCP endpoint off, its token from .env", () => {
-    expect(editor.environment.MCP_ENABLED).toBe(`\${DESK_MCP_ENABLED:-false}`);
-    expect(whenUnset(editor.environment.MCP_ENABLED ?? '')).toBe('false');
+  it("opens the 3D-Editor's MCP endpoint to the studio's server, behind the token from .env", () => {
+    expect(editor.environment.MCP_ENABLED).toBe(`\${DESK_MCP_ENABLED:-true}`);
+    expect(whenUnset(editor.environment.MCP_ENABLED ?? '')).toBe('true');
     // `-`: unset or empty, no token (the 3D-Editor then needs none); set on a server
     expect(editor.environment.AUTH_TOKEN).toBe(`\${DESK_AUTH_TOKEN-}`);
+    // the studio reaches it on the shared network by its service name and the port its image listens on, with that token
+    expect(rideo.environment.RIDEO_DESK_API_URL).toBe(
+      `\${RIDEO_DESK_API_URL-http://3d-editor:${published.container}}`,
+    );
+    expect(rideo.environment.RIDEO_DESK_API_TOKEN).toBe(`\${DESK_AUTH_TOKEN-}`);
   });
 
   it('takes the desk page and the framing origins from .env, where an empty desk page hands it to Settings', () => {
@@ -199,9 +206,9 @@ describe.each(['docker-compose.yml', 'docker-compose.demo.yml'])("%s runs the di
     expect(deployment).toContain(`\`DESK_EMBED_ORIGINS=${deskOrigin(studio)}\``);
     expect(deployment).toContain(`port ${published.host} of ${published.address} only`);
     expect(deployment).toContain(`Opened at | ${studio} |`);
-    expect(deployment).toContain('`DESK_MCP_ENABLED=true` turns it on');
-    expect(deployment).toContain('pass `DESK_AUTH_TOKEN` as its `AUTH_TOKEN`');
-    expect(deployment).toContain('runs on a network of its own (`desk`)');
+    expect(deployment).toContain(`\`RIDEO_DESK_API_URL=http://3d-editor:${published.container}\``);
+    expect(deployment).toContain(`\`MCP_ENABLED=true\`, \`AUTH_TOKEN=\${DESK_AUTH_TOKEN}\``);
+    expect(deployment).toContain('on the `desk` network the two share');
     expect(deployment).toContain('`docker compose pull 3d-editor && docker compose up -d 3d-editor`');
     const setting = readFileSync(resolve(ROOT, 'docs/design/director-desk.md'), 'utf8').replace(/\s+/g, ' ');
     expect(setting).toContain(`set it to \`${deskUrl}\` for a studio opened on \`${studio}\``);

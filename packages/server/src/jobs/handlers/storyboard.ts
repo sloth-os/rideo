@@ -17,6 +17,7 @@ import {
   orderedShotElements,
   type ProjectDocs,
   plural,
+  previzFrameLabel,
   promptVersionOf,
   type Shot,
   type ShotBoard,
@@ -191,7 +192,7 @@ export async function shotBoard(deps: HandlerDeps, ctx: JobContext) {
     );
     // A previz shot is drawn from its clay render's first frame (docs/design/director-desk.md#previz-the-take-re-renders-the-staged-shot)
     const previzFrame = await previzFrameUri(deps, ctx, shot, docs, dir);
-    const refs = withPrevizFrame(view.refs, previzFrame);
+    const refs = withPrevizFrame(view.refs, previzFrame, previzFrameLabel(promptVersionOf(settings)));
     const shotCtx: ShotContext = {
       ...baseCtx,
       sceneReference: view.sceneReference,

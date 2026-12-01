@@ -40,6 +40,8 @@ import {
   MotionReferenceSchema,
   type Permission,
   ProjectSettingsPatchSchema,
+  previzEnabled,
+  previzProgress,
   REVIEW_STAGES,
   RecipeInputSchema,
   ReferenceViewSchema,
@@ -175,6 +177,7 @@ export function summarizeState(state: ProjectState) {
       inUse: elementsInUse(d).some((x) => x.id === e.id),
       references: e.references.map((r) => ({ id: r.id, view: r.view, approved: r.approved })),
     })),
+    previz: { enabled: previzEnabled(d), ...previzProgress(d) },
     storyboard: (() => {
       const { pending: _pending, ...progress } = storyboardProgress(d);
       return { enabled: d.project.settings.storyboard.enabled, ...progress };
@@ -855,6 +858,28 @@ function buildServer(studio: Studio): McpServer {
     { projectId: PROJECT, clipId: z.string().describe('Clip id (clp_…), a scene with planned shots') },
     (a) => studio.desk.brief(a.projectId, a.clipId),
     ro,
+  );
+  // The Director's desk stage (docs/design/previz.md#surfaces): the same PrevizService as REST
+  tool(
+    'previz_generate',
+    "Stage the previz of every storyboarded scene (job previz.generate, docs/design/previz.md): scenes without shots are planned, each scene is staged in 3D on the 3D-Editor (the text model blocks it: marks, poses and walks per shot; cameras solved), a clay clip per shot is rendered and attached as the shot's previz (motionReference mode 'previz'), the desk state is stored, then the previz is reviewed. Needs the project's previz on and a 3D-Editor server.",
+    { projectId: PROJECT },
+    (a, actor) => studio.previz.generate(actor, a.projectId),
+  );
+  tool(
+    'previz_stage',
+    "Stage one scene's previz (job previz.stage, docs/design/previz.md#staging-a-scene): source 'brief' (default) blocks and stages it anew from its shot plan, with notes for the blocking (what must change: shots, people, where they stand, face or walk); source 'desk' renders the desk state a person stored on the director's desk as it is.",
+    {
+      projectId: PROJECT,
+      clipId: z.string().describe('Clip id (clp_…), a scene with planned shots'),
+      source: z.enum(['brief', 'desk']).optional().describe("'brief' (default) or 'desk'"),
+      notes: z
+        .array(z.string().min(1).max(2000))
+        .max(20)
+        .optional()
+        .describe('What the blocking must change'),
+    },
+    (a, actor) => studio.previz.stage(actor, a.projectId, a.clipId, { source: a.source, notes: a.notes }),
   );
   // Take edits and extensions (docs/design/take-editing.md)
   tool(

@@ -168,6 +168,7 @@ export const TINY = {
   // The AI reviews have specs of their own (e2e/ai-review.spec.ts, e2e/clip-review.spec.ts)
   review: {
     screenplay: false,
+    previz: false,
     storyboard: false,
     scenes: false,
     cast: false,
@@ -176,6 +177,8 @@ export const TINY = {
     extensions: false,
   },
   storyboard: { production: false },
+  // The Director's desk stage has a spec and a studio of its own (e2e/previz.spec.ts)
+  previz: { enabled: false },
 };
 
 /** TINY with a spec's settings, the nested review and storyboard settings merged into TINY's. */

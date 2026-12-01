@@ -73,8 +73,9 @@ storyboarded scenes, then every other planned scene:
 
 `previz.stage` (lane `desk`, one at a time by default, as the 3D-Editor renders one export at a time) stages one
 scene, `{clipId, source: 'brief' | 'desk', notes?: string[]}`. `previz.generate` (lane `control`) plans every
-storyboarded scene without a clip (`clip.plan`), stages each one whose previz is missing, failed or outdated, waits,
-then queues the [previz review](#the-review).
+storyboarded scene without a clip (`clip.plan`), stages each one whose previz is missing, failed or outdated (from
+its stored desk state when a person staged it on the desk: *desk changed*, or a scene with a stored state and no
+previz yet), waits, then queues the [previz review](#the-review) once every scene is staged.
 
 1. **The brief** is the scene's [SceneBrief](director-desk.md#the-brief) (`deskBrief`), the one the desk gets.
 2. **The 3D-Editor project** is `rideo-<projectId>-<clipId>`, one per scene.
@@ -85,7 +86,8 @@ then queues the [previz review](#the-review).
      the text model for each cast member's mark per shot, and stages the brief again in a fresh project with that
      blocking (`desk_stage_brief {brief, blocking}`), every camera solved and fitted to the shot's planned layout.
    - `source: 'desk'`: the scene's stored [desk state](director-desk.md#the-desk-state) is loaded into the project
-     (`desk_state_import`, replacing it): what a person staged on the desk is rendered as it is.
+     (`desk_state_import`, replacing it) and brought up to the plan as it is now (`desk_stage_brief` on that project
+     runs the 3D-Editor's update, which keeps what the person moved by hand): what a person staged is rendered.
 3. **The results**: `desk_shot_results` gives each shot's camera (lens, move), where everyone stands and walks and the
    desk's checks (`line_crossed`, `subject_out_of_frame`, `walks_on_water`, `plan_mismatch` …), kept as the scene's
    issues.
@@ -94,8 +96,9 @@ then queues the [previz review](#the-review).
    clip carries its host shot id; rideo downloads every clip and its poster with the 3D-Editor's token.
 5. **Attached**: each clip becomes a video resource (role `previz`, its poster with it) that its shot follows
    (`motionReference: {resourceId, mode: 'previz'}`), and the shot's camera takes the staged lens and move, as the
-   desk's Send does ([the result](director-desk.md#the-result)). The scene's earlier previz resources that no shot
-   follows any more are deleted.
+   desk's Send does ([the result](director-desk.md#the-result)). Earlier previz clips stay among the project's
+   resources (role `previz`, which the Resources view leaves out: the Director's desk shows them), as every generated
+   medium does.
 6. **The desk state**: `desk_state_export` gives the project as a desk state, stored as the clip's
    [desk state](director-desk.md#the-desk-state) (`DeskService.saveState`, the system as the actor). The desk opens it
    from then on: the staging that rendered the clips.

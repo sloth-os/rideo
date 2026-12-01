@@ -59,12 +59,16 @@ export function withSceneReference(
  * A storyboard frame of a previz shot: the clay render's first frame goes first, with its label, and the prompt asks to
  * keep its layout (docs/design/director-desk.md#previz-the-take-re-renders-the-staged-shot).
  */
-export function withPrevizFrame(refs: ShotReferences, previzFrameUri: string | null): ShotReferences {
+export function withPrevizFrame(
+  refs: ShotReferences,
+  previzFrameUri: string | null,
+  label: string = PREVIZ_FRAME_LABEL,
+): ShotReferences {
   if (!previzFrameUri) return refs;
   return {
     ...refs,
     referenceUris: [previzFrameUri, ...refs.referenceUris],
-    referenceLabels: [PREVIZ_FRAME_LABEL, ...refs.referenceLabels.slice(0, refs.referenceUris.length)],
+    referenceLabels: [label, ...refs.referenceLabels.slice(0, refs.referenceUris.length)],
   };
 }
 

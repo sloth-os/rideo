@@ -1,0 +1,324 @@
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { type RunningFakeDesk, startFakeDesk } from '@rideo/mock-gateway';
+import type { Clip, Job, Resource, StageReview } from '@rideo/shared';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ApiError, expectSucceeded, readyStoryProject, type Stack, startStack } from '../helpers/stack';
+
+/**
+ * The Director's desk stage (docs/design/previz.md): every storyboarded scene staged on the 3D-Editor (a fake one that
+ * keeps the brief and the blocking and renders grey clips), its previz attached, its desk state stored and reviewed,
+ * the gate, and the stage passed over with the previz off.
+ */
+const TOKEN = 'desk-token';
+let desk: RunningFakeDesk;
+let stack: Stack;
+let client: Client;
+beforeAll(async () => {
+  desk = await startFakeDesk({ token: TOKEN });
+  stack = await startStack({ env: { RIDEO_DESK_API_URL: desk.url, RIDEO_DESK_API_TOKEN: TOKEN } });
+  client = new Client({ name: 'Previz agent', version: '1.0.0' });
+  await client.connect(new StreamableHTTPClientTransport(new URL(`${stack.url}/mcp`)));
+}, 60_000);
+afterAll(async () => {
+  await client?.close();
+  await stack?.stop();
+  await desk?.close();
+});
+
+const state = (pid: string) => stack.api<any>('GET', `/projects/${pid}/state`);
+const clipsOf = async (pid: string) =>
+  Object.values<Clip>((await state(pid)).docs.clips).sort((a, b) => a.index - b.index);
+const workflow = (pid: string) => stack.api<any>('GET', `/projects/${pid}/workflow`);
+const requirement = async (pid: string, id: string) =>
+  (await workflow(pid)).stages.flatMap((s: any) => s.gate?.requirements ?? []).find((r: any) => r.id === id);
+
+/** Approves the current stage's gate until the project is past `stage`'s predecessors (at `stage` or beyond it). */
+async function approveUntil(pid: string, stage: string): Promise<void> {
+  const order: string[] = (await workflow(pid)).stages.map((s: any) => s.id);
+  for (let w = await workflow(pid); order.indexOf(w.stage) < order.indexOf(stage); w = await workflow(pid)) {
+    const gate = w.stages.find((s: any) => s.id === w.stage)?.gate?.id;
+    await stack.api('POST', `/projects/${pid}/workflow/approve`, { gate });
+  }
+}
+
+/** A ready project with the previz on, at the Director's desk stage. */
+async function atTheDesk(settings: Record<string, unknown> = {}) {
+  const { projectId: pid } = await readyStoryProject(stack, {
+    storyboard: { scenes: 2 },
+    targetDurationSec: 60,
+    pilotDurationSec: 30,
+    previz: { enabled: true },
+    ...settings,
+  });
+  await approveUntil(pid, 'desk');
+  expect((await workflow(pid)).stage).toBe('desk');
+  return pid;
+}
+
+async function staged(pid: string): Promise<Job> {
+  const job = await stack.api<Job>('POST', `/projects/${pid}/previz`);
+  const done = expectSucceeded(await stack.waitJob(pid, job.id, 180_000));
+  await stack.waitIdle(pid);
+  return done;
+}
+
+describe('the previz of the Director’s desk', () => {
+  it('plans and stages every storyboarded scene, attaches a clip per shot and stores the desk state', async () => {
+    const pid = await atTheDesk();
+    expect((await requirement(pid, 'previz.ready')).ok).toBe(false);
+    const before = desk.calls.length;
+    const done = await staged(pid);
+    expect(done.result).toMatchObject({ scenes: 2, planned: 2, staged: 2, failed: 0 });
+    const s = await state(pid);
+    const clips = await clipsOf(pid);
+    expect(clips).toHaveLength(2);
+    for (const clip of clips) {
+      const name = `rideo-${pid}-${clip.id}`;
+      expect(clip.previz).toMatchObject({
+        status: 'ready',
+        source: 'brief',
+        deskProject: name,
+        stateHash: clip.deskState!.media.hash,
+        error: null,
+        notes: [],
+      });
+      expect(clip.previz!.blocking!.model).toBeTruthy();
+      expect(clip.previz!.blocking!.shots.map((b) => b.shotId)).toEqual(
+        [...clip.shots].sort((a, b) => a.index - b.index).map((x) => x.id),
+      );
+      expect(clip.previz!.shots).toHaveLength(clip.shots.length);
+      // every staged member's figure, in the 3D-Editor's palette
+      expect(clip.previz!.cast.length).toBeGreaterThan(0);
+      for (const f of clip.previz!.cast) expect(f.color).toMatch(/^#[0-9a-f]{6}$/);
+      for (const shot of clip.shots) {
+        expect(shot.motionReference).toMatchObject({ mode: 'previz' });
+        const r: Resource = s.docs.resources[shot.motionReference!.resourceId];
+        expect(r).toMatchObject({ kind: 'video', role: 'previz', status: 'ready' });
+        expect(r.media.poster?.path).toMatch(/^media\/posters\//);
+        // the lens the desk staged, written back as the desk's Send does
+        expect(shot.camera.lensMm).toBe(40);
+      }
+      // staged from the brief, then again in a fresh project with the text model's blocking
+      const stagings = desk.calls
+        .slice(before)
+        .filter((c) => c.tool === 'desk_stage_brief' && c.args.project === name);
+      expect(stagings).toHaveLength(2);
+      expect(stagings[0]!.args.blocking).toBeUndefined();
+      const blocking = stagings[1]!.args.blocking as { shots: Record<string, Record<string, unknown>> };
+      for (const shot of clip.shots)
+        for (const id of shot.characterIds)
+          expect(blocking.shots[shot.id]?.[id]).toMatchObject({ pose: expect.any(String) });
+      // the desk opens the staging that rendered the clips
+      const res = await fetch(`${stack.url}/api/projects/${pid}/clips/${clip.id}/desk-state`);
+      expect(res.status).toBe(200);
+      expect(JSON.parse(Buffer.from(await res.arrayBuffer()).toString('utf8'))).toMatchObject({
+        fake: '3d-editor',
+        sceneId: clip.id,
+      });
+    }
+    // every call carried the 3D-Editor's token (the fake refuses others)
+    expect((await requirement(pid, 'previz.ready')).ok).toBe(true);
+    // nothing to stage again: a second run stages nothing
+    const again = await staged(pid);
+    expect(again.result).toMatchObject({ staged: 0, failed: 0 });
+  }, 300_000);
+
+  it('makes a previz outdated when its plan changes, and stages it again', async () => {
+    const pid = await atTheDesk({ storyboard: { scenes: 1 } });
+    await staged(pid);
+    const [clip] = await clipsOf(pid);
+    const shot = clip!.shots[0]!;
+    // the lens and move the staging wrote back do not outdate it
+    await stack.api('PATCH', `/projects/${pid}/clips/${clip!.id}/shots/${shot.id}`, {
+      camera: { lensMm: 50 },
+    });
+    expect((await requirement(pid, 'previz.ready')).ok).toBe(true);
+    await stack.api('PATCH', `/projects/${pid}/clips/${clip!.id}/shots/${shot.id}`, {
+      description: `${shot.description} Seen from the ridge.`,
+    });
+    const unmet = await requirement(pid, 'previz.ready');
+    expect(unmet).toMatchObject({ ok: false });
+    expect(unmet.details.join(' ')).toMatch(/plan changed since its previz/);
+    const again = await staged(pid);
+    expect(again.result).toMatchObject({ staged: 1 });
+    expect((await requirement(pid, 'previz.ready')).ok).toBe(true);
+  }, 300_000);
+
+  it("renders a person's desk state as it is", async () => {
+    const pid = await atTheDesk({ storyboard: { scenes: 1 } });
+    await staged(pid);
+    const [clip] = await clipsOf(pid);
+    // a person changed the staging on the desk: the stored state is not the one the previz rendered
+    const bytes = new TextEncoder().encode('a staging a person made on the desk');
+    const put = await fetch(`${stack.url}/api/projects/${pid}/clips/${clip!.id}/desk-state`, {
+      method: 'PUT',
+      headers: {
+        'content-type': 'application/octet-stream',
+        'x-desk-state-format': '3d-editor.desk-state',
+        'x-desk-state-version': '1',
+      },
+      body: bytes,
+    });
+    expect(put.status).toBe(200);
+    expect((await requirement(pid, 'previz.ready')).details.join(' ')).toMatch(/staging changed on the desk/);
+    const job = await stack.api<Job>('POST', `/projects/${pid}/clips/${clip!.id}/previz`, { source: 'desk' });
+    expectSucceeded(await stack.waitJob(pid, job.id, 180_000));
+    const imported = desk.calls.filter((c) => c.tool === 'desk_state_import').at(-1)!;
+    expect(Buffer.from((imported.args.state as { data: string }).data, 'base64').toString('utf8')).toBe(
+      'a staging a person made on the desk',
+    );
+    const [after] = await clipsOf(pid);
+    expect(after!.previz).toMatchObject({
+      status: 'ready',
+      source: 'desk',
+      stateHash: after!.deskState!.media.hash,
+    });
+    expect((await requirement(pid, 'previz.ready')).ok).toBe(true);
+  }, 300_000);
+
+  it('renders a scene a person staged on the desk before its previz, brought up to the plan', async () => {
+    const pid = await atTheDesk({ storyboard: { scenes: 1 } });
+    const sceneId = (await state(pid)).docs.screenplay.scenes[0].id;
+    const plan = await stack.api<Job>('POST', `/projects/${pid}/clips/plan`, { sceneId });
+    expectSucceeded(await stack.waitJob(pid, plan.id));
+    const [clip] = await clipsOf(pid);
+    const name = `rideo-${pid}-${clip!.id}`;
+    // the desk's state of the scene (the fake 3D-Editor reads its own JSON as a staging of the scene)
+    const brief = await stack.api<any>('GET', `/projects/${pid}/clips/${clip!.id}/desk-brief`);
+    const put = await fetch(`${stack.url}/api/projects/${pid}/clips/${clip!.id}/desk-state`, {
+      method: 'PUT',
+      headers: {
+        'content-type': 'application/octet-stream',
+        'x-desk-state-format': '3d-editor.desk-state',
+        'x-desk-state-version': '1',
+      },
+      body: JSON.stringify({ fake: '3d-editor', sceneId: clip!.id, brief, lineage: 'a-person' }),
+    });
+    expect(put.status).toBe(200);
+    const before = desk.calls.length;
+    const done = await staged(pid);
+    expect(done.result).toMatchObject({ staged: 1, failed: 0 });
+    const [after] = await clipsOf(pid);
+    expect(after!.previz).toMatchObject({ status: 'ready', source: 'desk' });
+    // never staged from the brief anew: imported, then updated to the plan
+    const tools = desk.calls
+      .slice(before)
+      .filter((c) => c.args.project === name)
+      .map((c) => c.tool);
+    expect(tools).not.toContain('create_project');
+    expect(tools.indexOf('desk_state_import')).toBeGreaterThanOrEqual(0);
+    expect(tools.indexOf('desk_state_import')).toBeLessThan(tools.indexOf('desk_stage_brief'));
+  }, 300_000);
+
+  it('records a failed staging with its error and keeps what the shots followed', async () => {
+    const pid = await atTheDesk({ storyboard: { scenes: 1 } });
+    await staged(pid);
+    const [clip] = await clipsOf(pid);
+    const followed = clip!.shots.map((s) => s.motionReference?.resourceId);
+    desk.failing.set('export_video', 'the renderer is out of memory');
+    try {
+      const job = await stack.api<Job>('POST', `/projects/${pid}/clips/${clip!.id}/previz`, {});
+      const failed = await stack.waitJob(pid, job.id, 180_000);
+      expect(failed.status).toBe('failed');
+      expect(failed.error).toMatchObject({ code: 'desk_failed' });
+    } finally {
+      desk.failing.delete('export_video');
+    }
+    const [after] = await clipsOf(pid);
+    expect(after!.previz).toMatchObject({ status: 'failed', error: { code: 'desk_failed' } });
+    expect(after!.previz!.error!.message).toMatch(/out of memory/);
+    expect(after!.shots.map((s) => s.motionReference?.resourceId)).toEqual(followed);
+    expect((await requirement(pid, 'previz.ready')).details.join(' ')).toMatch(/previz failed/);
+  }, 300_000);
+
+  it('reviews the previz, restages a misstaged scene with its note and passes the gate', async () => {
+    const pid = await atTheDesk({ storyboard: { scenes: 1 }, review: { previz: true, maxRounds: 2 } });
+    await staged(pid);
+    // the review that followed the staging passed (the mock scores 8 unless a shot is misstaged)
+    const first = (await state(pid)).docs.aiReviews.previz as StageReview;
+    expect(first).toMatchObject({ status: 'succeeded', verdict: { passed: true } });
+    const [clip] = await clipsOf(pid);
+    const shot = [...clip!.shots].sort((a, b) => a.index - b.index)[0]!;
+    await stack.api('PATCH', `/projects/${pid}/clips/${clip!.id}/shots/${shot.id}`, {
+      description: `${shot.description} (misstaged)`,
+    });
+    await staged(pid);
+    const review = (await state(pid)).docs.aiReviews.previz as StageReview;
+    expect(review.verdict!.passed).toBe(true);
+    expect(review.round).toBe(2);
+    expect(review.history.some((h) => !h.passed && h.applied > 0)).toBe(true);
+    const applied = review.recommendations.find((r) => r.action?.kind === 'restage_scene');
+    expect(applied).toMatchObject({ status: 'applied', action: { clipId: clip!.id } });
+    const [after] = await clipsOf(pid);
+    expect(after!.previz!.notes.join(' ')).toContain('C1·S1');
+    const gate = await stack.api<any>('POST', `/projects/${pid}/workflow/approve`, {
+      gate: 'previz_approved',
+    });
+    expect(gate.stage).toBe('storyboard');
+  }, 600_000);
+
+  it('stages through MCP as through REST', async () => {
+    const pid = await atTheDesk({ storyboard: { scenes: 1 } });
+    await staged(pid);
+    const [clip] = await clipsOf(pid);
+    const res = (await client.callTool({
+      name: 'previz_stage',
+      arguments: { projectId: pid, clipId: clip!.id, notes: ['Keep everyone on the path.'] },
+    })) as { content: { text: string }[]; isError?: boolean };
+    expect(res.isError).toBeFalsy();
+    const job = JSON.parse(res.content[0]!.text) as Job;
+    expect(job).toMatchObject({ kind: 'previz.stage', params: { clipId: clip!.id, source: 'brief' } });
+    expectSucceeded(await stack.waitJob(pid, job.id, 180_000));
+    const [after] = await clipsOf(pid);
+    expect(after!.previz!.notes).toEqual(['Keep everyone on the path.']);
+  }, 300_000);
+});
+
+describe('the Director’s desk stage in the workflow', () => {
+  it('is passed over while the previz is off', async () => {
+    const { projectId: pid } = await readyStoryProject(stack, { previz: { enabled: false } });
+    await approveUntil(pid, 'desk');
+    const w = await workflow(pid);
+    expect(w.stage).toBe('storyboard');
+    expect(w.stages.find((s: any) => s.id === 'desk')).toMatchObject({ status: 'done', skipped: true });
+    const project = (await state(pid)).docs.project;
+    expect(project.workflow.approvals.previz_approved).toMatchObject({
+      skipped: true,
+      actor: { kind: 'system' },
+    });
+    // reopening it stays possible
+    await stack.api('POST', `/projects/${pid}/workflow/reopen`, { stage: 'desk' });
+    expect((await workflow(pid)).stage).toBe('desk');
+  }, 300_000);
+
+  it('refuses to stage a previz with the previz off, and without a 3D-Editor', async () => {
+    const p = await stack.api<{ id: string }>('POST', '/projects', { kind: 'story', title: 'Off' });
+    await expect(stack.api('POST', `/projects/${p.id}/previz`)).rejects.toMatchObject({
+      status: 422,
+      body: { code: 'validation_error' },
+    });
+    const bare = await startStack();
+    try {
+      const q = await bare.api<{ id: string; settings: any }>('POST', '/projects', {
+        kind: 'story',
+        title: 'No desk',
+        settings: { previz: { enabled: true } },
+      });
+      const err = await bare.api('POST', `/projects/${q.id}/previz`).catch((e) => e as ApiError);
+      expect(err).toBeInstanceOf(ApiError);
+      expect((err as ApiError).status).toBe(503);
+      expect((err as ApiError).body.code).toBe('desk_unavailable');
+      // new projects of a studio without a 3D-Editor have the previz off
+      const r = await bare.api<{ id: string }>('POST', '/projects', { kind: 'story', title: 'Default' });
+      expect(
+        (await bare.api<any>('GET', `/projects/${r.id}/state`)).docs.project.settings.previz.enabled,
+      ).toBe(false);
+    } finally {
+      await bare.stop();
+    }
+    // and on with one
+    const on = await stack.api<{ id: string }>('POST', '/projects', { kind: 'story', title: 'Default' });
+    expect((await state(on.id)).docs.project.settings.previz.enabled).toBe(true);
+  }, 300_000);
+});

@@ -47,12 +47,18 @@ export const JOB_KINDS = [
   'takes.watch',
   'cut.review',
   'clip.sheet',
+  'previz.generate',
+  'previz.stage',
+  'previz.review',
 ] as const;
 export const JobKindSchema = z.enum(JOB_KINDS);
 export type JobKind = z.infer<typeof JobKindSchema>;
 
-/** `client` jobs are editor jobs: run by studio tabs, never by the server (docs/design/editor.md#editor-jobs). */
-export const LANES = ['control', 'llm', 'image', 'video', 'music', 'media', 'client'] as const;
+/**
+ * `client` jobs are editor jobs: run by studio tabs, never by the server (docs/design/editor.md#editor-jobs); `desk`
+ * jobs stage and render on the 3D-Editor, which renders one export at a time (docs/design/previz.md#staging-a-scene).
+ */
+export const LANES = ['control', 'llm', 'image', 'video', 'music', 'media', 'desk', 'client'] as const;
 export const LaneSchema = z.enum(LANES);
 export type Lane = z.infer<typeof LaneSchema>;
 
@@ -95,6 +101,9 @@ export const JOB_LANES: Record<JobKind, Lane> = {
   'screenplay.revise': 'llm',
   // waits for the frames its fixes redraw
   'storyboard.review': 'control',
+  'previz.generate': 'control',
+  'previz.stage': 'desk',
+  'previz.review': 'control',
   // waits for the shots its fixes generate again
   'clip.review': 'control',
   // waits for its frames and review
@@ -149,6 +158,9 @@ export const JOB_GATEWAY: Record<JobKind, 'required' | 'optional' | 'none'> = {
   'screenplay.review': 'required',
   'screenplay.revise': 'required',
   'storyboard.review': 'required',
+  'previz.generate': 'optional',
+  'previz.stage': 'optional',
+  'previz.review': 'required',
   'clip.review': 'required',
   'clip.storyboard': 'required',
   'cast.review': 'required',

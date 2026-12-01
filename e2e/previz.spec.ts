@@ -1,0 +1,124 @@
+import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
+import { Api } from './support/api';
+import { at, PORTS } from './support/ports';
+
+/**
+ * The Director's desk stage (docs/design/previz.md): the section between Resources and Storyboard, every storyboarded
+ * scene staged on the previz studio's fake 3D-Editor, its previz reviewed, the gate, and the embedded desk opened on
+ * the staging that rendered the clips; desktop and phone.
+ */
+test.use({ baseURL: at(PORTS.previz) });
+
+const desk = (page: Page) => page.frameLocator('[data-testid="desk-frame"]');
+
+/** A story project at the Director's desk stage with its first scene storyboarded. */
+async function atTheDesk(api: Api, title: string, settings: Record<string, unknown> = {}) {
+  const pid = await api.storyProject(title, {
+    screenplay: true,
+    settings: { previz: { enabled: true }, storyboard: { scenes: 1 }, ...settings },
+  });
+  await api.readyForStoryboard(pid);
+  const state = await api.call<any>('GET', `/projects/${pid}/state`);
+  expect(state.docs.project.workflow.stage).toBe('desk');
+  return pid;
+}
+
+/** The section reached from the project's overview, as a person goes there. */
+async function deskFromOverview(page: Page, pid: string, mobile: boolean) {
+  await page.goto(`/p/${pid}`);
+  await expect(page.getByTestId('view-overview')).toBeVisible();
+  if (mobile) {
+    await page.getByTestId('mnav-more').click();
+    await page.getByTestId('mnav-desk').click();
+  } else await page.getByTestId('nav-desk').click();
+  await expect(page.getByTestId('view-desk')).toBeVisible();
+}
+
+async function noSidewaysScroll(page: Page) {
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+}
+
+async function storedState(request: APIRequestContext, pid: string, clipId: string) {
+  const res = await request.get(`/api/projects/${pid}/clips/${clipId}/desk-state`);
+  expect(res.status()).toBe(200);
+  return res.text();
+}
+
+test('stages every storyboarded scene, reviews the previz and approves it for the storyboard', async ({
+  page,
+  request,
+}, testInfo) => {
+  test.setTimeout(300_000);
+  const mobile = testInfo.project.name === 'mobile';
+  const api = new Api(request);
+  const pid = await atTheDesk(api, `Previz (${testInfo.project.name})`, { review: { previz: true } });
+  await deskFromOverview(page, pid, mobile);
+  const scene = page.getByTestId('desk-scene').first();
+  await expect(scene).toHaveAttribute('data-state', 'unplanned');
+  await expect(page.getByTestId('approve-previz')).toBeDisabled();
+  await noSidewaysScroll(page);
+
+  await page.getByTestId('generate-previz').click();
+  await expect(scene).toHaveAttribute('data-state', 'ready', { timeout: 180_000 });
+  const shots = (await api.call<any>('GET', `/projects/${pid}/state`)).docs.clips;
+  const clip = Object.values<any>(shots)[0];
+  await expect(scene.getByTestId('previz-shot')).toHaveCount(clip.shots.length);
+  await expect(scene.getByTestId('previz-shot').first()).toHaveAttribute('data-shot', 'C1·S1');
+  await expect(page.getByTestId('previz-progress')).toHaveText('1 of 1 scene staged');
+  // the review followed the staging and passed (the mock scores 8 a scene staged as planned)
+  await expect(page.getByTestId('ai-review-previz').getByTestId('ai-review-state')).toHaveText('Passed', {
+    timeout: 120_000,
+  });
+  await noSidewaysScroll(page);
+
+  await expect(page.getByTestId('approve-previz')).toBeEnabled();
+  await page.getByTestId('approve-previz').click();
+  await expect(page.getByTestId('view-storyboard')).toBeVisible();
+  const after = await api.call<any>('GET', `/projects/${pid}/state`);
+  expect(after.docs.project.workflow.stage).toBe('storyboard');
+  // every shot follows its clay previz, which the storyboard draws its frame on
+  for (const shot of after.docs.clips[clip.id].shots)
+    expect(shot.motionReference).toMatchObject({ mode: 'previz' });
+});
+
+test('the desk opens on the staging that rendered the previz, and renders a change made on it', async ({
+  page,
+  request,
+}, testInfo) => {
+  test.setTimeout(300_000);
+  const api = new Api(request);
+  const pid = await atTheDesk(api, `Previz desk (${testInfo.project.name})`);
+  const job = await api.call<any>('POST', `/projects/${pid}/previz`);
+  await api.waitJob(pid, job.id, 180_000);
+  await api.waitIdle(pid);
+  const clip = Object.values<any>((await api.call<any>('GET', `/projects/${pid}/state`)).docs.clips)[0];
+  const rendered = await storedState(request, pid, clip.id);
+  expect(JSON.parse(rendered)).toMatchObject({ fake: '3d-editor', sceneId: clip.id });
+
+  await page.goto(`/p/${pid}/desk`);
+  const scene = page.getByTestId('desk-scene').first();
+  await expect(scene).toHaveAttribute('data-state', 'ready');
+  await scene.getByTestId('open-desk').click();
+  await expect(page.getByTestId('desk-panel')).toBeVisible();
+  // the desk is given the state the previz stored: the staging that rendered the clips
+  await expect(desk(page).getByTestId('desk-given')).toHaveText(rendered);
+  await desk(page).getByTestId('desk-edit').click();
+  const edited = (await desk(page).getByTestId('desk-current').textContent())!;
+  await page.getByTestId('desk-close').click();
+  await expect(page.getByTestId('desk-panel')).toBeHidden();
+  // closed after a change: the section renders what was staged on the desk
+  await expect(scene.getByText('staged on the desk')).toBeVisible({ timeout: 120_000 });
+  await expect(scene).toHaveAttribute('data-state', 'ready', { timeout: 120_000 });
+  const done = (await api.call<any>('GET', `/projects/${pid}/state`)).docs.clips[clip.id];
+  expect(done.previz).toMatchObject({
+    status: 'ready',
+    source: 'desk',
+    stateHash: done.deskState.media.hash,
+  });
+  // the render loaded the desk's own state into the 3D-Editor, and the state it gave back is stored
+  expect(await storedState(request, pid, clip.id)).not.toBe(edited);
+  await noSidewaysScroll(page);
+});

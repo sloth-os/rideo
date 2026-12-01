@@ -141,6 +141,7 @@ export async function startStack(
 /** Every AI review off: what tests of other things create their projects with. */
 export const NO_REVIEWS = {
   screenplay: false,
+  previz: false,
   storyboard: false,
   scenes: false,
   cast: false,

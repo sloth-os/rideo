@@ -150,9 +150,10 @@ export class ClipService extends Service {
     sceneId: string,
     /**
      * `direction`: what a new plan must do (a feedback recommendation, docs/design/feedback.md#actions); `thenBoard`:
-     * draw the new shots' storyboard frames (an AI review's fix, docs/design/ai-review.md#how-a-review-runs).
+     * draw the new shots' storyboard frames (an AI review's fix, docs/design/ai-review.md#how-a-review-runs);
+     * `thenPreviz`: stage the new shots' previz (a previz review's fix, docs/design/previz.md#the-review).
      */
-    opts: { thenGenerate?: boolean; thenBoard?: boolean; direction?: string } = {},
+    opts: { thenGenerate?: boolean; thenBoard?: boolean; thenPreviz?: boolean; direction?: string } = {},
   ): Promise<Job> {
     const docs = await this.docs(projectId);
     const sp = docs.screenplay as Screenplay | null;
@@ -164,6 +165,7 @@ export class ClipService extends Service {
         sceneId,
         thenGenerate: !!opts.thenGenerate,
         ...(opts.thenBoard ? { thenBoard: true } : {}),
+        ...(opts.thenPreviz ? { thenPreviz: true } : {}),
         ...(opts.direction ? { direction: opts.direction.slice(0, 2000) } : {}),
       },
       actor,

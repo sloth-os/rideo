@@ -1,0 +1,502 @@
+import { describe, expect, it } from 'vitest';
+import {
+  assembleStageReview,
+  blockingFromAnswer,
+  type Clip,
+  checkRequirement,
+  type DeskBrief,
+  deskBrief,
+  evaluateWorkflow,
+  figureColourName,
+  type ProjectDocs,
+  ProjectSettingsSchema,
+  previzEnabled,
+  previzFramePhrase,
+  previzProgress,
+  previzReviewSubject,
+  previzState,
+  previzSubject,
+  type Resource,
+  reviewEnabled,
+  type Scene,
+  STORY_WORKFLOW,
+  type StageReviewOutput,
+  stageSkipped,
+} from '../src';
+import * as f from '../src/testing/fixtures';
+
+/** The Director's desk stage (docs/design/previz.md). */
+
+const scene = (index: number): Scene => ({
+  id: `scn_00000000000000${index.toString().padStart(2, '0')}`,
+  index,
+  beatId: null,
+  heading: `EXT. TRAIL ${index + 1} - DAY`,
+  location: 'Trail',
+  timeOfDay: 'morning',
+  summary: '',
+  action: '',
+  dialogue: [],
+  characterIds: [],
+  locationId: null,
+  elementIds: [],
+  estDurationSec: 10,
+  continuity: '',
+});
+
+const settings = (patch: Record<string, unknown> = {}) =>
+  ProjectSettingsSchema.parse({
+    targetDurationSec: 60,
+    pilotDurationSec: 10,
+    previz: { enabled: true },
+    ...patch,
+  });
+
+/** Two storyboarded scenes; the first planned with two shots, each following a ready previz clip. */
+function setup(opts: { previz?: boolean } = {}) {
+  const rosie = f.character({ name: 'Rosie' });
+  const sammy = f.character({ name: 'Sammy' });
+  const clipVideo = (n: number): Resource => ({
+    id: `res_previz0000000${n}`,
+    kind: 'video',
+    role: 'previz',
+    name: `previz-${n}.mp4`,
+    media: f.media(),
+    createdAt: '2026-12-01T00:00:00.000Z',
+    origin: 'generated',
+    status: 'ready',
+  });
+  const r1 = clipVideo(1);
+  const r2 = clipVideo(2);
+  const s1 = f.shot({
+    index: 0,
+    durationSec: 4,
+    description: 'Rosie and Sammy at the trailhead sign.',
+    action: 'Rosie points up the trail.',
+    characterIds: [rosie.id, sammy.id],
+    layout: [
+      { characterId: rosie.id, side: 'left', facing: 'right' },
+      { characterId: sammy.id, side: 'right', facing: 'left' },
+    ],
+    motionReference: { resourceId: r1.id, mode: 'previz' },
+  });
+  const s2 = f.shot({
+    index: 1,
+    durationSec: 3,
+    description: 'Sammy walks toward the bridge.',
+    action: 'Sammy walks to the bridge.',
+    characterIds: [sammy.id],
+    continuity: 'continuous',
+    layout: [{ characterId: sammy.id, side: 'centre', facing: 'away' }],
+    motionReference: { resourceId: r2.id, mode: 'previz' },
+  });
+  const clip = f.clip({ index: 0, sceneId: scene(0).id, title: 'EXT. TRAIL 1 - DAY', shots: [s1, s2] });
+  const docs: ProjectDocs = f.docs({
+    project: f.project({
+      settings: settings({ previz: { enabled: opts.previz ?? true }, storyboard: { scenes: 2 } }),
+    }),
+    screenplay: f.screenplay({ scenes: [scene(0), scene(1)] }),
+    characters: f.byId([rosie, sammy]),
+    clips: f.byId([clip]),
+    resources: f.byId([r1, r2]),
+  });
+  const ready = (d: ProjectDocs, c: Clip = clip): ProjectDocs => {
+    const state = f.media({ path: 'media/desk/trail-0123456789ab.bin', mime: 'application/octet-stream' });
+    const staged: Clip = {
+      ...c,
+      deskState: {
+        format: '3d-editor.desk-state',
+        version: 1,
+        media: state,
+        updatedAt: '2026-12-01T00:00:00.000Z',
+      },
+      previz: {
+        status: 'ready',
+        jobId: null,
+        deskProject: `rideo-p-${c.id}`,
+        source: 'brief',
+        subject: previzSubject(d, c.id)!,
+        stateHash: state.hash,
+        blocking: null,
+        cast: [],
+        shots: [],
+        issues: [],
+        warnings: [],
+        notes: [],
+        stagedAt: '2026-12-01T00:00:00.000Z',
+        error: null,
+      },
+    };
+    return { ...d, clips: { ...d.clips, [c.id]: staged } };
+  };
+  return { docs, clip, rosie, sammy, s1, s2, ready };
+}
+
+describe('the previz state of a scene', () => {
+  it('is off with the previz off or outside a story project', () => {
+    const { docs, clip } = setup({ previz: false });
+    expect(previzEnabled(docs)).toBe(false);
+    expect(previzState(docs, clip)).toBe('off');
+    const edit = { ...docs, project: { ...docs.project, kind: 'edit' as const, settings: settings() } };
+    expect(previzEnabled(edit)).toBe(false);
+  });
+
+  it('goes unplanned → missing → staging → ready, and failed', () => {
+    const { docs, clip, ready } = setup();
+    expect(previzState(docs, undefined)).toBe('unplanned');
+    expect(previzState(docs, { ...clip, shots: [] })).toBe('unplanned');
+    expect(previzState(docs, clip)).toBe('missing');
+    const done = ready(docs);
+    const staged = done.clips[clip.id]!;
+    expect(previzState(done, staged)).toBe('ready');
+    expect(previzState(done, { ...staged, previz: { ...staged.previz!, status: 'staging' } })).toBe(
+      'staging',
+    );
+    expect(previzState(done, { ...staged, previz: { ...staged.previz!, status: 'failed' } })).toBe('failed');
+  });
+
+  it('is outdated when the plan changes, but not by the lens and move the staging writes back', () => {
+    const { docs, clip, ready } = setup();
+    const done = ready(docs);
+    const staged = done.clips[clip.id]!;
+    const withCamera: Clip = {
+      ...staged,
+      shots: staged.shots.map((s) => ({
+        ...s,
+        camera: { ...s.camera, lensMm: 50, move: 'push_in' as const },
+      })),
+    };
+    const lensed = { ...done, clips: { [clip.id]: withCamera } };
+    expect(previzState(lensed, withCamera)).toBe('ready');
+    const reworded: Clip = {
+      ...staged,
+      shots: staged.shots.map((s, i) =>
+        i === 0 ? { ...s, description: `${s.description} From the ridge.` } : s,
+      ),
+    };
+    const changed = { ...done, clips: { [clip.id]: reworded } };
+    expect(previzState(changed, reworded)).toBe('outdated');
+  });
+
+  it('shows a desk state a person stored since the previz as desk_changed', () => {
+    const { docs, clip, ready } = setup();
+    const done = ready(docs);
+    const staged = done.clips[clip.id]!;
+    const edited: Clip = {
+      ...staged,
+      deskState: { ...staged.deskState!, media: f.media({ mime: 'application/octet-stream' }) },
+    };
+    expect(previzState({ ...done, clips: { [clip.id]: edited } }, edited)).toBe('desk_changed');
+  });
+});
+
+describe('the gate requirement previz.ready', () => {
+  it('names the scenes to stage, then the shots off their previz, then holds', () => {
+    const { docs, clip, ready, s2 } = setup();
+    expect(checkRequirement('previz.ready', docs)).toMatchObject({ ok: false, message: '2 scenes to stage' });
+    // the second scene planned and staged too
+    const second = f.clip({
+      index: 1,
+      sceneId: scene(1).id,
+      shots: [{ ...s2, id: 'shot_second00000001', motionReference: null }],
+    });
+    let d = ready(ready({ ...docs, clips: { ...docs.clips, [second.id]: second } }), second);
+    const offShot = checkRequirement('previz.ready', d);
+    expect(offShot.ok).toBe(false);
+    expect(offShot.details).toEqual(['C2·S2 has no ready previz clip']);
+    // following a motion reference instead of its previz
+    const followed: Clip = {
+      ...d.clips[second.id]!,
+      shots: [
+        {
+          ...d.clips[second.id]!.shots[0]!,
+          motionReference: { resourceId: s2.motionReference!.resourceId, mode: 'motion' },
+        },
+      ],
+    };
+    d = { ...d, clips: { ...d.clips, [second.id]: followed } };
+    expect(checkRequirement('previz.ready', d).details).toEqual([
+      'C2·S2 follows a motion reference, not its previz',
+    ]);
+    const fixed: Clip = {
+      ...followed,
+      shots: [
+        {
+          ...followed.shots[0]!,
+          motionReference: { resourceId: s2.motionReference!.resourceId, mode: 'previz' },
+        },
+      ],
+    };
+    d = { ...d, clips: { ...d.clips, [second.id]: fixed } };
+    expect(checkRequirement('previz.ready', d)).toMatchObject({
+      ok: true,
+      message: 'Every shot of 2 scenes follows its previz',
+    });
+    expect(previzProgress(d)).toMatchObject({ scenes: 2, planned: 2, ready: 2, pending: [] });
+    expect(clip.id).toBeTruthy();
+  });
+
+  it('holds with the previz off', () => {
+    const { docs } = setup({ previz: false });
+    expect(checkRequirement('previz.ready', docs)).toEqual({
+      id: 'previz.ready',
+      ok: true,
+      message: 'The previz is off',
+    });
+    expect(checkRequirement('previz.reviewPassed', docs).ok).toBe(true);
+    expect(reviewEnabled(docs, 'previz')).toBe(false);
+  });
+});
+
+describe('the workflow', () => {
+  it('puts the Director’s desk between Resources and Storyboard, skipped while the previz is off', () => {
+    const ids = STORY_WORKFLOW.stages.map((s) => s.id);
+    expect(ids.slice(3, 6)).toEqual(['resources', 'desk', 'storyboard']);
+    const desk = STORY_WORKFLOW.stages.find((s) => s.id === 'desk')!;
+    expect(desk.gate).toMatchObject({
+      id: 'previz_approved',
+      requirements: ['previz.ready', 'previz.reviewPassed'],
+    });
+    expect(desk.autoOnEnter).toEqual(['previz.stage']);
+    expect(stageSkipped(desk, setup({ previz: false }).docs)).toBe(true);
+    expect(stageSkipped(desk, setup().docs)).toBe(false);
+    const ev = evaluateWorkflow(setup({ previz: false }).docs);
+    expect(ev.stages.find((s) => s.id === 'desk')!.skipped).toBe(true);
+    expect(ev.stages.filter((s) => s.skipped).map((s) => s.id)).toEqual(['desk']);
+  });
+});
+
+describe('the previz review', () => {
+  it('has a subject of the previz and the plans, not of the frames', () => {
+    const { docs, ready, clip } = setup();
+    const done = ready(docs);
+    const a = previzReviewSubject(done);
+    const framed: Clip = {
+      ...done.clips[clip.id]!,
+      shots: done.clips[clip.id]!.shots.map((s) => ({ ...s, board: null })),
+    };
+    expect(previzReviewSubject({ ...done, clips: { [clip.id]: framed } })).toBe(a);
+    const restaged: Clip = { ...framed, previz: { ...framed.previz!, stateHash: f.fakeHash('other') } };
+    expect(previzReviewSubject({ ...done, clips: { [clip.id]: restaged } })).not.toBe(a);
+  });
+
+  it("points its fixes at the scene's clip and shots", () => {
+    const { docs, clip, s1, s2 } = setup();
+    const out: StageReviewOutput = {
+      scores: {
+        staging: 6,
+        composition: 8,
+        continuity: 8,
+        coverage: 8,
+        storytelling: 8,
+        pacing: 8,
+        feasibility: 8,
+      },
+      summary: '',
+      strengths: [],
+      issues: [],
+      recommendations: [
+        {
+          scene: 1,
+          shot: 1,
+          dimension: 'staging',
+          priority: 1,
+          title: 'Sammy walks the wrong way',
+          detail: '',
+          action: { kind: 'restage_scene', instruction: 'Sammy walks away from the camera.' },
+        },
+        {
+          scene: 1,
+          shot: 0,
+          dimension: 'composition',
+          priority: 2,
+          title: 'Wider',
+          detail: '',
+          action: { kind: 'revise_shot', framing: 'wide' },
+        },
+        {
+          scene: 1,
+          shot: 0,
+          dimension: 'staging',
+          priority: 2,
+          title: 'Old kind',
+          detail: '',
+          action: { kind: 'redraw_board', description: 'Both at the sign.' },
+        },
+        {
+          scene: 1,
+          dimension: 'coverage',
+          priority: 2,
+          title: 'Replan',
+          detail: '',
+          action: { kind: 'replan_scene', direction: 'Add a reverse shot.' },
+        },
+        {
+          scene: 2,
+          dimension: 'coverage',
+          priority: 3,
+          title: 'No such scene',
+          detail: '',
+          action: { kind: 'restage_scene', instruction: 'x' },
+        },
+      ],
+    };
+    const targets = {
+      scenes: new Map([[1, scene(0).id]]),
+      clips: new Map([
+        [
+          1,
+          {
+            clipId: clip.id,
+            shots: [
+              { shotId: s1.id, label: 'C1·S1' },
+              { shotId: s2.id, label: 'C1·S2' },
+            ],
+          },
+        ],
+      ]),
+    };
+    const r = assembleStageReview('previz', out, targets, 8, 1, 8);
+    expect(r.recommendations.map((x) => x.action)).toEqual([
+      { kind: 'restage_scene', clipId: clip.id, instruction: 'C1·S2: Sammy walks away from the camera.' },
+      { kind: 'revise_shot', clipId: clip.id, shotId: s1.id, framing: 'wide' },
+      { kind: 'revise_shot', clipId: clip.id, shotId: s1.id, description: 'Both at the sign.' },
+      { kind: 'replan_scene', clipId: clip.id, direction: 'Add a reverse shot.' },
+      { kind: 'note' },
+    ]);
+    expect(r.verdict).toMatchObject({ passed: false });
+    expect(r.verdict!.blocking.join(' ')).toMatch(/staging 6\/10/);
+    expect(docs.project.settings.review.previz).toBe(true);
+  });
+});
+
+describe('the blocking from the text model', () => {
+  const brief = (): { brief: DeskBrief; ids: { rosie: string; sammy: string; s1: string; s2: string } } => {
+    const { docs, clip, rosie, sammy, s1, s2 } = setup();
+    return {
+      brief: deskBrief(docs, clip.id)!,
+      ids: { rosie: rosie.id, sammy: sammy.id, s1: s1.id, s2: s2.id },
+    };
+  };
+  const set = { width: 12, depth: 10 };
+
+  it('maps shots by label and the cast by name, and opens everyone on their first mark', () => {
+    const { brief: b, ids } = brief();
+    const { blocking, marks, warnings } = blockingFromAnswer(
+      {
+        shots: [
+          {
+            shot: 'S1',
+            marks: [
+              { name: 'Rosie', x: -0.6, z: 0.4, facingDeg: 90, pose: 'point' },
+              { name: 'sammy', x: 0.6, z: 0.4, facingDeg: -90, pose: 'stand' },
+            ],
+          },
+          {
+            shot: 'C1·S2',
+            marks: [{ name: 'Sammy', x: 0.6, z: 0.4, facingDeg: 180, pose: 'walk', toX: 0.6, toZ: -2.5 }],
+          },
+        ],
+      },
+      b,
+      set,
+    );
+    expect(warnings).toEqual([]);
+    expect(blocking.actors).toEqual({
+      [ids.rosie]: { x: -0.6, z: 0.4, facingDeg: 90, pose: 'point' },
+      [ids.sammy]: { x: 0.6, z: 0.4, facingDeg: -90, pose: 'stand' },
+    });
+    expect(blocking.shots[ids.s2]).toEqual({
+      [ids.sammy]: { x: 0.6, z: 0.4, facingDeg: 180, pose: 'walk', toX: 0.6, toZ: -2.5 },
+    });
+    expect(marks.map((m) => m.shotId)).toEqual([ids.s1, ids.s2]);
+  });
+
+  it('keeps marks inside the set, walks within the shot, a continuous shot where the one before ended', () => {
+    const { brief: b, ids } = brief();
+    const { blocking, warnings } = blockingFromAnswer(
+      {
+        shots: [
+          {
+            shot: 'S1',
+            marks: [
+              { name: 'Rosie', x: -40, z: 0, facingDeg: 90, pose: 'dance' },
+              { name: 'Sammy', x: 0, z: 0, facingDeg: 0, pose: 'run', toX: 0, toZ: 4.5 },
+            ],
+          },
+          // S2 is continuous: Sammy starts where S1 left him, his walk kept as given from there
+          {
+            shot: 'S2',
+            marks: [
+              { name: 'Sammy', x: 3, z: 3, facingDeg: 180, pose: 'walk', toX: 3, toZ: -1 },
+              { name: 'Rosie', x: 0, z: 0, facingDeg: 0, pose: 'stand' },
+            ],
+          },
+        ],
+      },
+      b,
+      set,
+    );
+    expect(blocking.shots[ids.s1]![ids.rosie]).toMatchObject({ x: -5.7, pose: 'stand' });
+    // a 4 s shot runs 14 m at most, so the run to the edge stays as given
+    expect(blocking.shots[ids.s1]![ids.sammy]).toMatchObject({ toX: 0, toZ: 4.5 });
+    // the 4 m walk is shortened to the 3 s shot's 3.9 m, then starts where S1 left him
+    expect(blocking.shots[ids.s2]![ids.sammy]).toMatchObject({ x: 0, z: 4.5, toX: 0, toZ: 0.6 });
+    expect(blocking.shots[ids.s2]![ids.rosie]).toBeUndefined();
+    expect(warnings).toEqual(
+      expect.arrayContaining([
+        "S1: Rosie's mark was outside the set: moved inside",
+        "S1: Rosie's pose 'dance' is not one the desk stages: stand",
+        "S2: Sammy's walk was longer than the shot allows: shortened",
+        'S2: a continuous shot: Sammy starts where the shot before left them',
+        'S2: Rosie is not in the shot: their mark is left out',
+      ]),
+    );
+  });
+
+  it('shortens a walk the shot is too short for, and keeps an unmarked member where they were', () => {
+    const { brief: b, ids } = brief();
+    const { blocking, warnings } = blockingFromAnswer(
+      {
+        shots: [
+          {
+            shot: 'S1',
+            marks: [
+              { name: 'Rosie', x: -1, z: 0, facingDeg: 90, pose: 'walk', toX: -1, toZ: -20 },
+              { name: 'Sammy', x: 1, z: 0, facingDeg: 0, pose: 'stand', toX: 1, toZ: -2 },
+            ],
+          },
+        ],
+      },
+      b,
+      set,
+    );
+    // inside the set (z ≥ −4.7), then 4 s at 1.3 m/s: 5.2 m at most
+    expect(blocking.shots[ids.s1]![ids.rosie]!.toZ).toBe(-4.7);
+    expect(blocking.shots[ids.s2]![ids.sammy]).toMatchObject({
+      x: 1,
+      z: -2,
+      toX: null,
+      toZ: null,
+      pose: 'stand',
+    });
+    expect(warnings).toContain('S2: no mark for Sammy: kept where the shot before left them');
+  });
+});
+
+describe('the storyboard after the desk', () => {
+  it('finishes a frame on its previz from prompt version 5, version 4 unchanged', () => {
+    expect(previzFramePhrase(4)).toMatch(/^The first image is a white clay previz of this frame/);
+    expect(previzFramePhrase(5)).toMatch(/approved previz, the rough sketch of its structure/);
+    expect(previzFramePhrase(5)).toMatch(
+      /clean line art, full colour, richer lighting, rendering and post-processing/,
+    );
+  });
+
+  it('names a figure colour of the 3D-Editor’s palette', () => {
+    expect(figureColourName('#ff8a3d')).toBe('orange');
+    expect(figureColourName('#3D8BFF')).toBe('blue');
+    expect(figureColourName('#3dbe6b')).toBe('green');
+    expect(figureColourName('nonsense')).toBe('grey');
+  });
+});

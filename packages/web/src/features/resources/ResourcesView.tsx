@@ -1,4 +1,10 @@
-import { formatDuration, isTerminalJob, type Resource, type ResourceRole } from '@rideo/shared';
+import {
+  formatDuration,
+  isTerminalJob,
+  previzEnabled,
+  type Resource,
+  type ResourceRole,
+} from '@rideo/shared';
 import { Music, ScanSearch, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -81,7 +87,10 @@ export function ResourcesView() {
   const navigate = useNavigate();
   if (!docs || !projectId) return null;
   const isEdit = docs.project.kind === 'edit';
-  const resources = Object.values(docs.resources).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  // A shot's previz clips are the Director's desk's (docs/design/previz.md#staging-a-scene): not listed here
+  const resources = Object.values(docs.resources)
+    .filter((r) => r.role !== 'previz')
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const musicJob = Object.values(jobs).find((j) => j.kind === 'music.generate' && !isTerminalJob(j));
   const upload = async (files: FileList | File[] | null) => {
     if (!files?.length) return;
@@ -122,6 +131,10 @@ export function ResourcesView() {
         const source = videos.find((v) => v.role === 'source') ?? videos[0];
         if (source) await api.analyze(projectId, source.id);
         navigate(`/p/${projectId}/analysis`);
+      } else if (docs && previzEnabled(docs)) {
+        // The Director's desk stages the previz before the storyboard (docs/design/previz.md#the-stage)
+        useUi.getState().toast(`${gate.title}: done`, 'success');
+        navigate(`/p/${projectId}/desk`);
       } else if (docs?.project.settings.storyboard.enabled === false) {
         // No storyboard: its gate has nothing to check, so the pilot follows (docs/design/storyboard.md).
         await api.approve(projectId, 'storyboard_approved');
@@ -158,9 +171,11 @@ export function ResourcesView() {
                 >
                   {isEdit
                     ? 'Analyze footage'
-                    : docs?.project.settings.storyboard.enabled === false
-                      ? 'Continue to pilot'
-                      : 'Continue to storyboard'}
+                    : docs && previzEnabled(docs)
+                      ? 'Continue to the Director’s desk'
+                      : docs?.project.settings.storyboard.enabled === false
+                        ? 'Continue to pilot'
+                        : 'Continue to storyboard'}
                 </Button>
               ) : null}
             </>

@@ -20,6 +20,7 @@ export * from './library';
 export * from './library/unit-file';
 export * from './localization';
 export * from './media';
+export * from './previz';
 export * from './prompt';
 export * from './prompt/multishot';
 export * from './prompt/sheet';

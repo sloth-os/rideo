@@ -6,6 +6,7 @@ import {
   checkRequirement,
   dialogueMode,
   docPath,
+  previzEnabled,
   SYSTEM_ACTOR,
   sortedClips,
   speakingCharacters,
@@ -23,6 +24,7 @@ import { NotificationService } from '../auth/notifications';
 import type { Config } from '../config';
 import { OffJudge, VisionLlmJudge } from '../consistency/judge';
 import { LlmVoiceJudge } from '../consistency/voice';
+import { DeskApi } from '../desk/api';
 import { AppError } from '../errors';
 import { GatewayClient } from '../gateway/gateway-client';
 import { ProxyClient } from '../gateway/proxy-client';
@@ -37,6 +39,8 @@ import { localizeGenerate } from '../jobs/handlers/localize';
 import { maskGenerate } from '../jobs/handlers/mask';
 import { analysisSuggest, editAuto, exportFinish, timelineAssemble } from '../jobs/handlers/media';
 import { scoreGenerate, sfxGenerate } from '../jobs/handlers/post-audio';
+import { previzGenerate, previzStage } from '../jobs/handlers/previz';
+import { previzReview } from '../jobs/handlers/previz-review';
 import { consistencyRecheck } from '../jobs/handlers/recheck';
 import { recipeRun } from '../jobs/handlers/recipe';
 import { castReview, clipStoryboard, cutReview, takesWatch } from '../jobs/handlers/reviews';
@@ -88,6 +92,7 @@ import { jobNotice, jobRecipient } from './job-notices';
 import { LibraryService } from './library';
 import { LocalizationService } from './localization';
 import { PerformanceService } from './performance';
+import { PrevizService } from './previz';
 import { ProjectService } from './projects';
 import { RecipeService } from './recipes';
 import { ProjectRegistry } from './registry';
@@ -130,6 +135,8 @@ export interface Studio {
   performance: PerformanceService;
   /** The 3D-Editor's director's desk: briefs and desk states (docs/design/director-desk.md#surfaces). */
   desk: DeskService;
+  /** The Director's desk stage: the previz of every storyboarded scene (docs/design/previz.md). */
+  previz: PrevizService;
   inbox: InboxService;
   push: PushService;
   editor: EditorService;
@@ -366,6 +373,7 @@ export function createStudio(
     ...(config.sfx ? { sfx: new SfxClient(proxy, config.sfx, metrics) } : {}),
     voiceJudge: config.voiceJudge ? new LlmVoiceJudge(llm) : null,
     usage: { meter, ledger },
+    deskApi: new DeskApi(config.deskApi, { log: log.child({ component: 'desk-api' }), metrics }),
   };
   const workflow = new WorkflowService(deps);
   const projectService = new ProjectService(deps);
@@ -373,6 +381,7 @@ export function createStudio(
   const storyboardService = new StoryboardService(deps);
   const storyService = new StoryService(deps);
   const elementService = new ElementService(deps);
+  const previzService = new PrevizService(deps);
   const services = {
     projects: projectService,
     bundles: new BundleService(deps, projectService),
@@ -390,6 +399,7 @@ export function createStudio(
     search: new SearchService(deps),
     performance: new PerformanceService(deps),
     desk: new DeskService(deps),
+    previz: previzService,
     inbox: new InboxService(deps),
     push,
     brand: new BrandService(deps),
@@ -401,6 +411,7 @@ export function createStudio(
       storyboard: storyboardService,
       story: storyService,
       elements: elementService,
+      previz: previzService,
     }),
     insights: new InsightsService(deps),
   } satisfies Record<string, unknown>;
@@ -445,6 +456,8 @@ export function createStudio(
   reg('element.refs', elementRefs);
   reg('voice.design', voiceDesign);
   reg('storyboard.generate', storyboardGenerate);
+  reg('previz.generate', previzGenerate);
+  reg('previz.stage', previzStage);
   reg('shot.board', shotBoard);
   reg('clip.sheet', clipSheet);
   reg('take.edit', takeEdit);
@@ -470,6 +483,7 @@ export function createStudio(
   reg('screenplay.review', screenplayReview);
   reg('screenplay.revise', screenplayRevise);
   reg('storyboard.review', storyboardReview);
+  reg('previz.review', previzReview);
   reg('clip.review', clipReview);
   reg('clip.storyboard', clipStoryboard);
   reg('cast.review', castReview);
@@ -524,6 +538,17 @@ export function createStudio(
             await services.edit.createExport(actor, projectId, {});
           return;
         }
+        case 'previz.stage':
+          // Stage the storyboarded scenes in 3D and review their previz (docs/design/previz.md#the-stage); with the
+          // previz off the stage is passed over (approving it here covers a project that reached it before)
+          if (!previzEnabled(docs)) {
+            await services.workflow.approve(actor, projectId, 'previz_approved');
+            return;
+          }
+          if (!docs.screenplay?.scenes.length) return;
+          if (!checkRequirement('previz.ready', docs).ok) await services.previz.generate(actor, projectId);
+          else await services.aiReviews.followUp(actor, projectId, 'previz');
+          return;
         case 'storyboard.generate':
           // Plan and draw the storyboarded scenes that still need frames (docs/design/storyboard.md).
           if (docs.project.settings.storyboard?.enabled === false || !docs.screenplay?.scenes.length) return;

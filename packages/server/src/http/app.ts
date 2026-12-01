@@ -394,6 +394,8 @@ export async function buildServer(
         interchange: { mediaBase: studio.interchange.defaultMediaBase() },
         /** The 3D-Editor's desk page (docs/design/director-desk.md#the-setting); null: no desk. */
         desk: config.desk ? { url: config.desk.url } : null,
+        /** The previz is staged on a 3D-Editor server (docs/design/previz.md#configuration). */
+        previz: !!config.deskApi,
       },
       llm: ai
         ? { provider: config.llm.provider, model: config.llm.model, vision: config.vision.model }

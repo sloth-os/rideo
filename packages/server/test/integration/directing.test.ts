@@ -1,4 +1,14 @@
-import { boardState, type Clip, type Job, type Shot, type Take } from '@rideo/shared';
+import {
+  boardState,
+  type Clip,
+  type Job,
+  PREVIZ_FRAME_LABEL,
+  PREVIZ_FRAME_LABEL_V5,
+  PREVIZ_FRAME_PHRASE,
+  PREVIZ_FRAME_PHRASE_V5,
+  type Shot,
+  type Take,
+} from '@rideo/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { makeFootage, makeStill, uploadReady } from '../helpers/media';
 import { ApiError, expectSucceeded, readyStoryProject, type Stack, startStack } from '../helpers/stack';
@@ -170,8 +180,9 @@ describe('directing controls', () => {
     expectSucceeded(await stack.waitJob(pid, board.id));
     const drawn = (await shotOf()).board!;
     const image = requestOf(drawn.gatewayTaskIds[0]!);
-    expect(image.input[0].text).toContain('The first image is a white clay previz of this frame');
-    expect(image.input[0].text).toContain('1 the clay previz of this frame (its layout only)');
+    // prompt version 5: the approved previz, finished as the keyframe (docs/design/previz.md#the-storyboard-after-the-desk)
+    expect(image.input[0].text).toContain(PREVIZ_FRAME_PHRASE_V5);
+    expect(image.input[0].text).toContain(`1 ${PREVIZ_FRAME_LABEL_V5}`);
     expect(image.input[1]).toMatchObject({ type: 'image' });
     expect(image.input[1].uri).toMatch(/^data:image\/png;base64,/);
     // A later previz frame is drawn without the scene's opening frame (prompt version 4)
@@ -198,6 +209,17 @@ describe('directing controls', () => {
       );
       expect(images.length).toBe(labels.length);
     }
+    // a project on prompt version 4 keeps that version's phrase and label, byte for byte
+    await stack.api('PATCH', `/projects/${pid}`, { settings: { generation: { promptVersion: 4 } } });
+    const v4 = await stack.api<Job>(
+      'POST',
+      `/projects/${pid}/clips/${clip.id}/shots/${shot.id}/board/generate`,
+    );
+    expectSucceeded(await stack.waitJob(pid, v4.id));
+    const v4Text = requestOf((await shotOf()).board!.gatewayTaskIds[0]!).input[0].text as string;
+    expect(v4Text).toContain(PREVIZ_FRAME_PHRASE);
+    expect(v4Text).toContain(`1 ${PREVIZ_FRAME_LABEL}`);
+    expect(v4Text).not.toContain(PREVIZ_FRAME_PHRASE_V5);
     // the take: the cast's references and the clip, no frame, though the shot has a frame
     const take = await generate(pid, clip, shot);
     expect(take.request.firstFrameSource).toBe('none');

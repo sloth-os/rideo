@@ -3,7 +3,7 @@ import {
   lensFragment,
   MOTION_REFERENCE_PHRASES,
   PREVIZ_AVOID,
-  PREVIZ_FRAME_PHRASE,
+  previzFramePhrase,
   VARIATION_SEED_STEP,
 } from '../directing';
 import {
@@ -641,7 +641,7 @@ function compileShotPromptV2(
   if (previz) lines.push(...previzLines(ctx));
   if (mode === 'keyframe') {
     if (clean(ctx.correction ?? '')) lines.push(`Make sure: ${clean(ctx.correction!)}.`);
-    if (ctx.previzFrame) lines.push(PREVIZ_FRAME_PHRASE);
+    if (ctx.previzFrame) lines.push(previzFramePhrase(promptVersionOf(settings)));
     if (ctx.referenceLabels?.length)
       lines.push(
         `Reference images, in order: ${ctx.referenceLabels.map((l, i) => `${i + 1} ${l}`).join('; ')}.`,

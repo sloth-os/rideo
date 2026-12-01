@@ -10,6 +10,8 @@ export const VIEWS = [
   'cast',
   'elements',
   'resources',
+  /** The Director's desk (docs/design/previz.md#the-section) */
+  'desk',
   'storyboard',
   'clips',
   'editor',

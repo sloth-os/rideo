@@ -87,6 +87,8 @@ export const ProjectSettingsPatchSchema = z
     dialogue: z
       .object({ mode: DialogueModeSchema, lipSync: z.boolean(), level: DialogueLevelSchema })
       .partial(),
+    /** The Director's desk stage (docs/design/previz.md#the-stage). */
+    previz: z.object({ enabled: z.boolean(), blocking: z.boolean() }).partial(),
     /** The storyboard stage (docs/design/storyboard.md). */
     storyboard: z
       .object({
@@ -124,6 +126,7 @@ export const ProjectSettingsPatchSchema = z
     review: z
       .object({
         screenplay: z.boolean(),
+        previz: z.boolean(),
         storyboard: z.boolean(),
         threshold: z.number().min(5).max(9.5),
         maxRounds: z.number().int().min(0).max(3),
@@ -157,6 +160,13 @@ export const ProjectSettingsPatchSchema = z
   })
   .partial();
 export type ProjectSettingsPatch = z.infer<typeof ProjectSettingsPatchSchema>;
+
+/** `POST /api/projects/:id/clips/:clipId/previz` and MCP `previz_stage` (docs/design/previz.md#surfaces). */
+export const PrevizStageInputSchema = z.object({
+  source: z.enum(['brief', 'desk']).optional(),
+  notes: z.array(z.string().trim().min(1).max(2000)).max(20).optional(),
+});
+export type PrevizStageInput = z.infer<typeof PrevizStageInputSchema>;
 
 export const BriefPatchSchema = z
   .object({ prompt: z.string().max(20000), attachmentResourceIds: z.array(IdSchema) })

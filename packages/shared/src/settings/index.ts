@@ -843,7 +843,22 @@ export const SETTING_FIELDS: readonly SettingField[] = [
     label: 'Director’s desk page',
     kind: 'url',
     placeholder: 'https://desk.example.com/desk.html',
-    help: 'The 3D-Editor’s desk page the Storyboard view embeds (docs/design/director-desk.md#the-setting), on another host than this studio’s (never another port of its host: the session cookie goes to every port), served with Cross-Origin-Embedder-Policy: require-corp, Cross-Origin-Resource-Policy: cross-origin and a Content-Security-Policy: frame-ancestors naming this studio. https://, or http:// on localhost or 127.0.0.1. Empty: no desk.',
+    help: 'The 3D-Editor’s desk page the Director’s desk section embeds (docs/design/director-desk.md#the-setting), on another host than this studio’s (never another port of its host: the session cookie goes to every port), served with Cross-Origin-Embedder-Policy: require-corp, Cross-Origin-Resource-Policy: cross-origin and a Content-Security-Policy: frame-ancestors naming this studio. https://, or http:// on localhost or 127.0.0.1. Empty: no desk.',
+  },
+  {
+    env: 'RIDEO_DESK_API_URL',
+    group: 'jobs',
+    label: 'Director’s desk server',
+    kind: 'url',
+    placeholder: 'http://3d-editor:8080',
+    help: 'The same 3D-Editor’s server as this studio’s server reaches it, whose MCP endpoint stages and renders every scene’s previz (docs/design/previz.md#configuration). Empty: no previz; new projects skip the Director’s desk stage.',
+  },
+  {
+    env: 'RIDEO_DESK_API_TOKEN',
+    group: 'jobs',
+    label: 'Director’s desk server token',
+    kind: 'secret',
+    help: 'The 3D-Editor’s AUTH_TOKEN (or MCP_TOKEN with its API open), sent to its MCP endpoint and its export downloads.',
   },
   // Appearance (docs/design/embedding.md#themes)
   {

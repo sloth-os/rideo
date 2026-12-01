@@ -44,6 +44,10 @@ import {
   MediaDescribeOutputSchema,
   makerRubric,
   missingScores,
+  type PrevizBlockInput,
+  type PrevizBlockOutput,
+  PrevizBlockOutputSchema,
+  type PrevizSceneReviewInput,
   RECONCILE_FRAME_LABEL,
   RECONCILE_OPENING_LABEL,
   REFERENCE_CHECK_EARLIER_LABEL,
@@ -320,6 +324,30 @@ Score from 0 to 1:
 "overall" (0–10): the take as a professional shot of the film. "others": anyone who appears though they are not in "cast" (a name from "absent", or a short description). Then the issues, most severe first: "time" (seconds into the take), "severity" (critical: unusable, such as a morph, a duplicated or melting body, someone appearing from nowhere, the action not happening; major: clearly visible; minor: polish), "title", "detail" (what is seen, where in the frame). Report only what you see; never guess.
 When the take has a critical issue, or its motion, physics, action, camera or identity is poor, "fix": what the next take must show instead, said positively and concretely, one clause per problem ("the kite stays a flat red diamond held against Sammy's chest; the camera holds its medium framing; Rosie keeps facing right"); otherwise "".
 Return only JSON: {"overall":7,"motion":0.9,"physics":0.8,"action":0.9,"camera":0.8,"identity":0.9,"others":[],"issues":[{"time":2.5,"severity":"major","title":"...","detail":"..."}],"fix":""}`,
+
+  'previz.block': `rideo-task: previz.block
+You are a film director blocking one scene on a 3D set before it is storyboarded: for every shot you put each cast member on a mark on the ground, facing a direction, in a pose, and say where they walk to during the shot. The 3D-Editor then solves each shot's camera from its planned framing and layout and renders a clay previz: the rough sketch and structure the storyboard and the video are made from.
+Coordinates are metres on the ground: x to the right and z toward the front of the set (the audience); the set spans x from -width/2 to width/2 and z from -depth/2 to depth/2. "facingDeg": 0 faces the front (+z), 90 faces right (+x), 180 faces the back (-z), -90 faces left (-x); someone who faces another faces toward their mark.
+You get the film's tone and style, the scene, the set the 3D-Editor built from the scene's words (its size, ground, landmarks with their label, shape, centre and size, the props and who holds them), the cast (name, kind, height, and the opening mark the 3D-Editor gave them) and every shot in order: its "label" (S1, S2 …), length, continuity ("continuous" picks up where the shot before ended), framing, movement, description (its first frame), action, who is in it and its planned layout (where each is in the frame, left, centre or right, and which way they face: left, right, camera or away). "previous" is the blocking you made last time and "notes" what must change in it: change that and keep everything else.
+Rules:
+- One geography for the whole scene: the landmarks and props stay where they are, and everyone is where the shot before left them unless the story moves them.
+- Every cast member a shot lists gets a mark in that shot ("name" as the cast gives it); nobody else does.
+- Keep people at least 0.6 m apart (side by side 0.8–1.2 m, talking 1.2–2 m), inside the set and at least 1.5 m from its edges, clear of water and of landmarks unless the action puts them there.
+- A move during the shot is "toX", "toZ": one straight walk (pose "walk", or "run"), no longer than the shot allows at 1.3 m/s walking or 3.5 m/s running; someone who stays put has "toX" and "toZ" null.
+- "pose": one of stand, walk, run, sit, crouch, kneel, lie, reach, point, wave: the one that shows the shot's beat at its first frame.
+- The layout is how the shot's camera will see them: place people so that one camera position shows them as planned (left of frame is left in the camera's view) and facing as planned ("camera": toward where that camera will stand; "away": away from it); keep the camera's side of the action from one shot to the next unless the plan crosses the line.
+${makerRubric('previz', { reviewer: 'a director, a director of photography and a script supervisor reviewing the clay previz' })}
+Return only JSON: {"shots":[{"shot":"S1","marks":[{"name":"Rosie","x":-0.6,"z":0.4,"facingDeg":90,"pose":"walk","toX":1.4,"toZ":0.4}]}],"notes":"one sentence on the scene's geography"}`,
+
+  'previz.review': `rideo-task: previz.review
+You are a director, a director of photography and a script supervisor reviewing the previz of one scene of an AI-generated film before it is storyboarded: its rough sketch and structure, staged in 3D and rendered in clay. Judge the structure only: who stands where, faces whom, moves where, in which pose, through which camera (position, angle, lens, shot size, move). Never judge the look: every figure is a clay mannequin of one colour ("cast" says whose is which), the set is plain geometry and the light is flat; the storyboard paints all of it later.
+You get the film, the scene, its neighbours, the cast and every shot in order (its "index", label, length, camera as staged, description, action, who is in it, where the desk put everyone ("staged") and the desk's checks ("issues")), each followed by its strip ("Shot <label> (start, middle, end):", three frames of its clip side by side), and the notes the staging addressed. "video" says what the video model renders well and badly.
+Score each dimension 0–10 (${REVIEW_RUBRICS.previz.scale}):
+${rubricLines('previz')}
+List the issues: "shot" (its index), "dimension", "severity" ("critical", "major", "minor"), "title", "detail" (what you see in the strip).
+Then the recommendations, most important first: "shot" when it is about one, "dimension", "priority" (1 = must fix before the storyboard, 2 = should, 3 = could), "title", "detail", and an "action": {"kind":"restage_scene","instruction":"what the blocking must change: the shots, the people, and where they should stand, face or walk"} to block the scene again, {"kind":"revise_shot", with only the fields that change: "description", "action", "framing", "movement", "characters" (the names in frame), "durationSec"} when the shot's plan itself is wrong, {"kind":"replan_scene","direction":"what the new shot plan must do"} when the scene's shots must be planned again, or {"kind":"note"}.
+Be honest and specific; praise only what deserves it.
+Return only JSON: {"scores":{"staging":7,"composition":7,"continuity":7,"coverage":7,"storytelling":7,"pacing":7,"feasibility":7},"summary":"...","strengths":["..."],"issues":[{"shot":2,"dimension":"staging","severity":"major","title":"...","detail":"..."}],"recommendations":[{"shot":2,"dimension":"staging","priority":1,"title":"...","detail":"...","action":{"kind":"restage_scene","instruction":"..."}}]}`,
 
   'cast.review': `rideo-task: cast.review
 You are a casting director and a character designer reviewing the reference images of one character (or one place or prop) of an AI-generated film before they are locked: every frame of the film is drawn from them, so anything wrong here is wrong in every shot. You get the film's style, the subject (a character's identity, outfit and role, or a place's or prop's description) with each of its references ("Reference <index> (<view>):"), and how the other characters look.
@@ -1197,6 +1225,33 @@ export class LlmTasks {
     return this.run('screenplay.revise', ScreenplayReviseOutputSchema, input, {
       temperature: 0.6,
       maxTokens: 12000,
+      signal,
+    });
+  }
+
+  /** One scene blocked for its previz (docs/design/previz.md#the-blocking). */
+  blockScene(input: PrevizBlockInput, signal?: AbortSignal): Promise<PrevizBlockOutput> {
+    return this.run('previz.block', PrevizBlockOutputSchema, input, {
+      temperature: 0.3,
+      maxTokens: 8000,
+      signal,
+    });
+  }
+
+  /** One scene's previz, each shot's strip (start, middle and end) attached in shot order. */
+  reviewPrevizScene(
+    input: PrevizSceneReviewInput,
+    strips: { label: string; data: Buffer }[],
+    signal?: AbortSignal,
+  ): Promise<StageReviewOutput> {
+    return this.run('previz.review', StageReviewOutputSchema, input, {
+      images: strips.map((f) => ({
+        label: `Shot ${f.label} (start, middle, end):`,
+        data: f.data,
+        mime: 'image/jpeg',
+      })),
+      temperature: 0.2,
+      maxTokens: 8000,
       signal,
     });
   }

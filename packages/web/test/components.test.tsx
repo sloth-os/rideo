@@ -133,8 +133,22 @@ describe('WorkflowStepper', () => {
     docs.project.workflow.stage = 'cast';
     render(<WorkflowStepper workflow={evaluateWorkflow(docs)} />);
     expect(screen.getByText('Cast & elements').closest('li')?.getAttribute('aria-current')).toBe('step');
-    expect(document.querySelectorAll('li[data-stage]').length).toBe(9);
+    expect(document.querySelectorAll('li[data-stage]').length).toBe(10);
     expect(screen.getByText('Storyboard').closest('li')?.getAttribute('data-stage')).toBe('storyboard');
+    // the Director's desk is off in the schema: shown, marked as skipped (docs/design/workflows.md#skipped-stages)
+    const desk = screen.getByText('Director’s desk').closest('li');
+    expect(desk?.getAttribute('data-skipped')).toBe('true');
+    expect(desk?.textContent).toContain('(off)');
+  });
+
+  it('shows the Director’s desk as a stage when the previz is on', () => {
+    const docs = f.docs();
+    docs.project.workflow.stage = 'desk';
+    docs.project.settings.previz = { enabled: true, blocking: true };
+    render(<WorkflowStepper workflow={evaluateWorkflow(docs)} />);
+    const desk = screen.getByText('Director’s desk').closest('li');
+    expect(desk?.getAttribute('aria-current')).toBe('step');
+    expect(desk?.getAttribute('data-skipped')).toBeNull();
   });
 });
 

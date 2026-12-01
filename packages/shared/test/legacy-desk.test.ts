@@ -170,7 +170,8 @@ describe('documents from before the 3D-Editor desk (docs/design/director-desk.md
     const { clip } = legacyStory();
     expect(() => validateDoc(docPath.clip(clip.id), { ...clip, boardReview: review })).not.toThrow();
     expect(ReviewDimensionSchema.safeParse('blocking').success).toBe(true);
-    expect(ReviewDimensionSchema.safeParse('staging').success).toBe(false);
+    // the previz review's `staging` is a dimension of its own (docs/design/previz.md#the-review); others are not
+    expect(ReviewDimensionSchema.safeParse('lighting').success).toBe(false);
   });
 
   it('never asks a reviewer for the blocking dimension, and never produces it', () => {

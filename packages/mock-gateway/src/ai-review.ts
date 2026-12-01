@@ -1,5 +1,8 @@
 import type {
   CastReviewInput,
+  PrevizBlockInput,
+  PrevizBlockOutput,
+  PrevizSceneReviewInput,
   ScreenplayReviewInput,
   ScreenplayReviseInput,
   ScreenplayReviseOutput,
@@ -23,6 +26,10 @@ const BLURRY = /\bblurry\b/i;
 const MOTION_GLITCH = /\bmotion glitch\b/i;
 /** A character whose references do not match each other, so tests see the cast review draw them again. */
 const INCONSISTENT = /\binconsistent\b/i;
+/** A shot staged against its plan, so tests see the previz review restage it (docs/design/previz.md#the-review). */
+const MISSTAGED = /\bmisstaged\b/i;
+/** Words of an action that move someone during the shot. */
+const MOVING = /\b(walks?|walking|runs?|running|steps?|crosses|heads?)\b/i;
 
 const SCREENPLAY_DIMENSIONS = [
   'story',
@@ -42,6 +49,16 @@ const STORYBOARD_DIMENSIONS = [
   'storytelling',
   'feasibility',
   'pacing',
+];
+
+const PREVIZ_DIMENSIONS = [
+  'staging',
+  'composition',
+  'continuity',
+  'coverage',
+  'storytelling',
+  'pacing',
+  'feasibility',
 ];
 
 const scoresOf = (dims: string[], value: number) => Object.fromEntries(dims.map((d) => [d, value]));
@@ -221,5 +238,70 @@ export function castReview(input: CastReviewInput, references: number): StageRev
           },
         ]
       : [],
+  };
+}
+
+const SIDE_X: Record<string, number> = { left: -1.2, centre: 0, right: 1.2 };
+const FACING_DEG: Record<string, number> = { left: -90, right: 90, camera: 0, away: 180 };
+
+/**
+ * `previz.block`: everyone on the mark their planned layout gives (left −1.2 m, centre 0, right 1.2 m, facing as
+ * planned); someone whose shot's action walks, runs or crosses walks 1 m to the right.
+ */
+export function previzBlock(input: PrevizBlockInput): PrevizBlockOutput {
+  return {
+    shots: input.shots.map((s) => ({
+      shot: s.label,
+      marks: s.characters.map((name, i) => {
+        const planned = s.layout.find((l) => l.name === name);
+        const x = planned ? (SIDE_X[planned.side] ?? 0) : (i - (s.characters.length - 1) / 2) * 1.2;
+        const moving = MOVING.test(s.action);
+        return {
+          name,
+          x,
+          z: 0,
+          facingDeg: planned ? (FACING_DEG[planned.facing] ?? 0) : 0,
+          pose: moving ? 'walk' : 'stand',
+          toX: moving ? x + 1 : null,
+          toZ: moving ? 0 : null,
+        };
+      }),
+    })),
+    notes: `Scene ${input.scene.number}: everyone where the plan puts them.`,
+  };
+}
+
+/** `previz.review`: a shot whose plan says "misstaged" is restaged until a note names it; the rest scores 8. */
+export function previzReview(input: PrevizSceneReviewInput, strips: number): StageReviewOutput {
+  const scores = scoresOf(PREVIZ_DIMENSIONS, 8);
+  const issues: StageReviewOutput['issues'] = [];
+  const recommendations: StageReviewOutput['recommendations'] = [];
+  for (const s of input.shots) {
+    const missing = s.strip !== 'attached';
+    const misstaged = MISSTAGED.test(s.description) && !input.notes.some((n) => n.includes(s.label));
+    if (!missing && !misstaged) continue;
+    scores.staging = 3;
+    issues.push({
+      shot: s.index,
+      dimension: 'staging',
+      severity: 'major',
+      title: missing ? `${s.label} has no previz` : `${s.label} is not staged as planned`,
+      detail: 'The clay figures do not stand where the plan puts them.',
+    });
+    recommendations.push({
+      shot: s.index,
+      dimension: 'staging',
+      priority: 1,
+      title: `Stage ${s.label} again`,
+      detail: 'Everyone where the plan puts them.',
+      action: { kind: 'restage_scene', instruction: `Stage ${s.label} as its plan says.` },
+    });
+  }
+  return {
+    scores,
+    summary: `Scene ${input.scene.number}: ${plural(input.shots.length, 'shot')}, ${plural(strips, 'strip')}.`,
+    strengths: ['Readable geography.'],
+    issues,
+    recommendations,
   };
 }

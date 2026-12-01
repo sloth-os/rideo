@@ -77,6 +77,7 @@ function SettingsDialog({
           disclosure: s.disclosure,
           dialogue: s.dialogue,
           storyboard: s.storyboard,
+          previz: s.previz,
           feedback: s.feedback,
           review: s.review,
           brief: s.brief,
@@ -295,6 +296,12 @@ function SettingsDialog({
               'reviewCast',
             )}
             {toggle(
+              'Review the previz of the Director’s desk before the storyboard',
+              s.review.previz,
+              (v) => setS({ ...s, review: { ...s.review, previz: v } }),
+              'reviewPreviz',
+            )}
+            {toggle(
               'Review the scenes production writes before they are planned',
               s.review.extensions,
               (v) => setS({ ...s, review: { ...s.review, extensions: v } }),
@@ -382,6 +389,26 @@ function SettingsDialog({
           </div>
           <p className="mt-2 text-[12px] text-muted">
             Switching the prompt version makes current storyboard frames outdated.
+          </p>
+        </div>
+        <div className="rounded-[var(--radius-control)] border border-border p-3">
+          <p className="mb-2 text-[13px] font-medium">Director’s desk</p>
+          <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2">
+            {toggle(
+              'Stage the storyboarded scenes in 3D and review their previz before the storyboard',
+              s.previz.enabled,
+              (v) => setS({ ...s, previz: { ...s.previz, enabled: v } }),
+              'previzEnabled',
+            )}
+            {toggle(
+              'Block each scene with the text model: marks, poses and walks per shot',
+              s.previz.blocking,
+              (v) => setS({ ...s, previz: { ...s.previz, blocking: v } }),
+              'previzBlocking',
+            )}
+          </div>
+          <p className="mt-2 text-[12px] text-muted">
+            Off: the project goes from Resources to the Storyboard, which draws its frames without a previz.
           </p>
         </div>
         <div className="rounded-[var(--radius-control)] border border-border p-3">

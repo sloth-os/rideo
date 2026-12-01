@@ -5,7 +5,7 @@ import { PORTS } from './support/ports';
 import { requestEnds } from './support/ui';
 
 /**
- * The 3D-Editor's director's desk embedded in the Storyboard view (docs/design/director-desk.md), against the fake
+ * The 3D-Editor's director's desk embedded in the Director's desk section (docs/design/director-desk.md), against the fake
  * desk of e2e/fixtures/desk on another origin (localhost, the studio is 127.0.0.1), desktop and phone.
  */
 const DESK_URL = `http://localhost:${PORTS.desk}/desk.html`;
@@ -25,8 +25,8 @@ async function planned(api: Api, title: string, settings: Record<string, unknown
 const desk = (page: Page) => page.frameLocator('[data-testid="desk-frame"]');
 
 async function openDesk(page: Page, pid: string) {
-  await page.goto(`/p/${pid}/storyboard`);
-  await page.getByTestId('storyboard-scene').first().getByTestId('open-desk').click();
+  await page.goto(`/p/${pid}/desk`);
+  await page.getByTestId('desk-scene').first().getByTestId('open-desk').click();
   await expect(page.getByTestId('desk-panel')).toBeVisible();
 }
 
@@ -67,17 +67,17 @@ async function storeAsAnotherSession(request: APIRequestContext, pid: string, cl
 }
 
 /**
- * The Storyboard view reached from the project's overview inside the studio (a navigation of the page, not a load),
- * so the browser's back leaves it for the overview.
+ * The Director's desk section reached from the project's overview inside the studio (a navigation of the page, not a
+ * load), so the browser's back leaves it for the overview (docs/design/previz.md#the-section).
  */
-async function storyboardFromOverview(page: Page, pid: string, mobile: boolean) {
+async function deskFromOverview(page: Page, pid: string, mobile: boolean) {
   await page.goto(`/p/${pid}`);
   await expect(page.getByTestId('view-overview')).toBeVisible();
   if (mobile) {
     await page.getByTestId('mnav-more').click();
-    await page.getByTestId('mnav-storyboard').click();
-  } else await page.getByTestId('nav-storyboard').click();
-  await expect(page.getByTestId('view-storyboard')).toBeVisible();
+    await page.getByTestId('mnav-desk').click();
+  } else await page.getByTestId('nav-desk').click();
+  await expect(page.getByTestId('view-desk')).toBeVisible();
 }
 
 /** The commits that stored a desk state of the clip. */
@@ -190,7 +190,7 @@ test('the desk connects, its Send attaches every shot’s clip and camera, and i
   const stored = (await api.call<any>('GET', `/projects/${pid}/state`)).docs.clips[clip.id].deskState;
   expect(stored).toMatchObject({ format: '3d-editor.desk-state', version: 1 });
   expect(stored.media.path).toMatch(/^media\/desk\/.+-[0-9a-f]{12}\.bin$/);
-  await page.getByTestId('storyboard-scene').first().getByTestId('open-desk').click();
+  await page.getByTestId('desk-scene').first().getByTestId('open-desk').click();
   await expect(desk(page).getByTestId('desk-given')).toHaveText(staged);
   await expect(page.getByTestId('desk-status')).toContainText('Opened from the stored desk');
   // opened and closed without an edit: the desk sends the same bytes, nothing is stored (the same file, no commit)
@@ -201,7 +201,7 @@ test('the desk connects, its Send attaches every shot’s clip and camera, and i
     stored,
   );
   expect(await deskCommits(api, pid, clip.id)).toBe(commits);
-  await page.getByTestId('storyboard-scene').first().getByTestId('open-desk').click();
+  await page.getByTestId('desk-scene').first().getByTestId('open-desk').click();
   await expect(desk(page).getByTestId('desk-given')).toHaveText(staged);
   // the desk's own Done: its last state stored, the panel closed
   await desk(page).getByTestId('desk-edit').click();
@@ -210,9 +210,9 @@ test('the desk connects, its Send attaches every shot’s clip and camera, and i
   await expect(page.getByTestId('desk-panel')).toBeHidden();
   expect(await storedState(request, pid, clip.id)).toBe(done);
 
-  // leaving the Storyboard view without Close (the browser's back): the edit is stored on the way out
-  await storyboardFromOverview(page, pid, testInfo.project.name === 'mobile');
-  await page.getByTestId('storyboard-scene').first().getByTestId('open-desk').click();
+  // leaving the Director's desk section without Close (the browser's back): the edit is stored on the way out
+  await deskFromOverview(page, pid, testInfo.project.name === 'mobile');
+  await page.getByTestId('desk-scene').first().getByTestId('open-desk').click();
   await expect(desk(page).getByTestId('desk-given')).toHaveText(done);
   await desk(page).getByTestId('desk-edit').click();
   const left = (await desk(page).getByTestId('desk-current').textContent())!;
@@ -244,7 +244,7 @@ test('the desk connects, its Send attaches every shot’s clip and camera, and i
 
   // a state this tab stored comes back after the tab saw the server move past it (another session stored another,
   // the next panel loaded that, then the first was put back, a restore): a conflict like any other, never stored over
-  await page.getByTestId('storyboard-scene').first().getByTestId('open-desk').click();
+  await page.getByTestId('desk-scene').first().getByTestId('open-desk').click();
   await expect(desk(page).getByTestId('desk-given')).toHaveText('stored by another session');
   await desk(page).getByTestId('desk-edit').click();
   const mine = (await desk(page).getByTestId('desk-current').textContent())!;
@@ -252,7 +252,7 @@ test('the desk connects, its Send attaches every shot’s clip and camera, and i
   await expect(page.getByTestId('desk-panel')).toBeHidden();
   expect(await storedState(request, pid, clip.id)).toBe(mine);
   await storeAsAnotherSession(request, pid, clip.id, 'stored by another session, later');
-  await page.getByTestId('storyboard-scene').first().getByTestId('open-desk').click();
+  await page.getByTestId('desk-scene').first().getByTestId('open-desk').click();
   await expect(desk(page).getByTestId('desk-given')).toHaveText('stored by another session, later');
   await storeAsAnotherSession(request, pid, clip.id, mine);
   await desk(page).getByTestId('desk-edit').click();
@@ -328,7 +328,7 @@ test('a stored state the desk cannot read is kept until the person replaces it; 
   expect(await storedState(request, pid, clip.id)).toBe(unreadable);
 
   // Replace the stored desk state, once confirmed: what the desk holds now replaces it, later edits are stored
-  await page.getByTestId('storyboard-scene').first().getByTestId('open-desk').click();
+  await page.getByTestId('desk-scene').first().getByTestId('open-desk').click();
   await expect(page.getByTestId('desk-kept')).toBeVisible();
   await page.getByTestId('desk-replace').click();
   await expect(page.getByTestId('desk-replace-what')).toContainText(
@@ -362,7 +362,7 @@ test('a stored state the desk cannot read is kept until the person replaces it; 
         })
       : route.fallback(),
   );
-  await page.getByTestId('storyboard-scene').first().getByTestId('open-desk').click();
+  await page.getByTestId('desk-scene').first().getByTestId('open-desk').click();
   await expect(page.getByTestId('desk-failure')).toContainText(
     'The stored desk could not be loaded: the stored desk state of scene 1 could not be read: storage answered 404',
   );
@@ -380,7 +380,7 @@ test('a stored state the desk cannot read is kept until the person replaces it; 
 
   // a state gone for good: Start over, once confirmed, clears it and opens the desk from the brief
   failing = true;
-  await page.getByTestId('storyboard-scene').first().getByTestId('open-desk').click();
+  await page.getByTestId('desk-scene').first().getByTestId('open-desk').click();
   await expect(page.getByTestId('desk-failure')).toBeVisible();
   await page.getByTestId('desk-start-over').click();
   await expect(page.getByTestId('desk-start-over-what')).toContainText(
@@ -447,7 +447,7 @@ test("the desk's own Follow menu decides the reference the shots get; the projec
   await expect(page.getByTestId('desk-panel')).toBeHidden();
   // remembered for the project: the next desk opens on Poses
   await page.reload();
-  await page.getByTestId('storyboard-scene').first().getByTestId('open-desk').click();
+  await page.getByTestId('desk-scene').first().getByTestId('open-desk').click();
   await expect(desk(page).getByTestId('desk-connected')).toHaveText('open');
   await expect(desk(page).getByTestId('desk-follow')).toHaveValue('pose');
   await expect(desk(page).getByTestId('desk-options')).toContainText('"defaultMode":"pose"');
@@ -459,7 +459,7 @@ test("the desk's own Follow menu decides the reference the shots get; the projec
   // back, and so does rideo, though the opened list still names the shot
   const first = [...clip.shots].sort((a: any, b: any) => a.index - b.index)[0].id;
   await storeAsAnotherSession(request, pid, clip.id, 'retimed: staged before the brief changed');
-  await page.getByTestId('storyboard-scene').first().getByTestId('open-desk').click();
+  await page.getByTestId('desk-scene').first().getByTestId('open-desk').click();
   const r = desk(page);
   await expect(r.getByTestId('desk-connected')).toHaveText('open');
   await expect(r.getByTestId('desk-retimed')).toHaveText(first);

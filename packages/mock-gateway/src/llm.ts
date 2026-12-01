@@ -9,7 +9,15 @@ import {
   TASK_MARKER_PATTERN,
   VOICE_REFERENCE_LABEL,
 } from '@rideo/shared';
-import { castReview, screenplayReview, screenplayRevise, storyboardReview, takeWatch } from './ai-review';
+import {
+  castReview,
+  previzBlock,
+  previzReview,
+  screenplayReview,
+  screenplayRevise,
+  storyboardReview,
+  takeWatch,
+} from './ai-review';
 import { feedbackFilm, feedbackListen, feedbackScene, soundCheck } from './feedback';
 import {
   characterDescribe,
@@ -292,6 +300,12 @@ export function answer(req: ChatRequest, opts: ChatOptions = {}): string {
       break;
     case 'storyboard.review':
       out = storyboardReview(input, imagesOf(req.parts).length);
+      break;
+    case 'previz.block':
+      out = previzBlock(input);
+      break;
+    case 'previz.review':
+      out = previzReview(input, imagesOf(req.parts).length);
       break;
     case 'take.watch':
       out = takeWatch(input, videoCount > 0);

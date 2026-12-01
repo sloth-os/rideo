@@ -20,12 +20,14 @@ import { Service } from './base';
 import type { ClipService } from './clips';
 import type { Deps } from './deps';
 import type { ElementService } from './elements';
+import type { PrevizService } from './previz';
 import type { StoryService } from './story';
 import type { StoryboardService } from './storyboard';
 
 const JOB_OF: Record<ReviewStage, JobKind> = {
   screenplay: 'screenplay.review',
   cast: 'cast.review',
+  previz: 'previz.review',
   storyboard: 'storyboard.review',
   cut: 'cut.review',
 };
@@ -39,6 +41,7 @@ export class AiReviewService extends Service {
       storyboard: StoryboardService;
       story: StoryService;
       elements: ElementService;
+      previz: PrevizService;
     },
   ) {
     super(deps);
@@ -239,9 +242,40 @@ export class AiReviewService extends Service {
     } else if (action.kind === 'replan_scene') {
       const sceneId = docs.clips[action.clipId]?.sceneId;
       if (!sceneId) throw stale(`the scene of clip ${action.clipId} no longer exists`);
+      // a previz fix stages the new shots, a storyboard fix draws them (docs/design/previz.md#the-review)
       job = await this.services.clips.planClip(actor, projectId, sceneId, {
         direction: action.direction,
-        thenBoard: true,
+        ...(stage === 'previz' ? { thenPreviz: true } : { thenBoard: true }),
+      });
+    } else if (action.kind === 'restage_scene') {
+      if (!docs.clips[action.clipId]?.shots.length)
+        throw stale(`scene ${action.clipId} has no shots any more`);
+      job = await this.services.previz.stage(actor, projectId, action.clipId, {
+        source: 'brief',
+        notes: [action.instruction],
+      });
+    } else if (action.kind === 'revise_shot') {
+      const clip = docs.clips[action.clipId];
+      if (!clip?.shots.some((s) => s.id === action.shotId))
+        throw stale(`shot ${action.shotId} no longer exists`);
+      const cast = action.characters?.length ? castIdsOf(action.characters, docs.characters) : [];
+      const camera =
+        action.framing || action.movement
+          ? {
+              ...(action.framing ? { framing: action.framing } : {}),
+              ...(action.movement ? { movement: action.movement } : {}),
+            }
+          : undefined;
+      await this.services.clips.updateShot(actor, projectId, action.clipId, action.shotId, {
+        ...(action.description ? { description: action.description } : {}),
+        ...(action.action ? { action: action.action } : {}),
+        ...(camera ? { camera } : {}),
+        ...(cast.length ? { characterIds: cast } : {}),
+        ...(action.durationSec ? { durationSec: action.durationSec } : {}),
+      });
+      job = await this.services.previz.stage(actor, projectId, action.clipId, {
+        source: 'brief',
+        notes: [rec.title],
       });
     }
     this.deps.metrics.aiReviewRecommendations.inc({ stage, action: action.kind, outcome: 'applied' });

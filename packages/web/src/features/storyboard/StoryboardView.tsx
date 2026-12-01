@@ -17,7 +17,6 @@ import {
 import {
   ArrowLeft,
   ArrowRight,
-  Box,
   Check,
   Clapperboard,
   Download,
@@ -28,7 +27,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { lazy, Suspense, useRef, useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Entity } from '../../components/Entity';
 import { JobRow } from '../../components/JobProgress';
@@ -45,12 +44,9 @@ import {
   Spinner,
 } from '../../components/ui';
 import { api, shotListUrl } from '../../lib/api';
-import { useConfig } from '../../lib/config';
 import { useProject } from '../../store/project';
 import { reportError, useUi } from '../../store/ui';
 import { AiReviewPanel, ReviewCard } from '../ai-review/AiReviewPanel';
-import { DeskPanel } from '../desk/DeskPanel';
-import { DeskUnitBadge } from '../desk/DeskUnitBadge';
 
 // The player pulls in mediabunny (WebCodecs); load it only when an animatic exists.
 const AnimaticPlayer = lazy(() => import('./AnimaticPlayer').then((m) => ({ default: m.AnimaticPlayer })));
@@ -344,46 +340,14 @@ function SceneRow({
   production?: boolean;
 }) {
   const shots = clip ? [...clip.shots].sort((a, b) => a.index - b.index) : [];
-  // The 3D-Editor's desk on the scene, when the studio has one (docs/design/director-desk.md#the-desk)
-  const desk = !!useConfig()?.features.desk && !!clip?.shots.length;
-  const [deskOpen, setDeskOpen] = useState(false);
-  const section = useRef<HTMLElement>(null);
   return (
-    <section
-      ref={section}
-      className="space-y-2"
-      data-testid={production ? 'production-scene' : 'storyboard-scene'}
-    >
+    <section className="space-y-2" data-testid={production ? 'production-scene' : 'storyboard-scene'}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <h3 className="min-w-0 text-[13px] font-semibold">
-            {title}
-            <span className="ml-2 font-normal text-muted">{formatDuration(duration)}</span>
-          </h3>
-          {/* the scene's library units against its stored desk state (docs/design/director-desk.md#drift-the-storyboard-badge) */}
-          {desk && clip ? <DeskUnitBadge clipId={clip.id} /> : null}
-        </div>
-        {desk ? (
-          <Button
-            size="sm"
-            icon={<Box className="size-4" />}
-            onClick={() => setDeskOpen(true)}
-            data-testid="open-desk"
-            title={clip?.status === 'approved' ? 'Opens read-only: the clip is approved' : undefined}
-          >
-            Director’s desk
-          </Button>
-        ) : null}
+        <h3 className="min-w-0 text-[13px] font-semibold">
+          {title}
+          <span className="ml-2 font-normal text-muted">{formatDuration(duration)}</span>
+        </h3>
       </div>
-      {deskOpen && clip ? (
-        <DeskPanel
-          clip={clip}
-          onClose={() => {
-            setDeskOpen(false);
-            section.current?.querySelector<HTMLButtonElement>('[data-testid="open-desk"]')?.focus();
-          }}
-        />
-      ) : null}
       {production && clip ? <BoardReviewCard clip={clip} /> : null}
       {clip ? (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">

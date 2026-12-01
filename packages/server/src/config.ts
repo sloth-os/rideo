@@ -230,8 +230,11 @@ export const EnvSchema = z
     RIDEO_BASE_PATH: basePath,
     /** Origins whose pages may use this server through the studio library (docs/design/embedding.md). */
     RIDEO_CORS_ORIGINS: str(''),
-    /** The 3D-Editor's desk page the Storyboard view embeds (docs/design/director-desk.md#the-setting). */
+    /** The 3D-Editor's desk page the Director's desk section embeds (docs/design/director-desk.md#the-setting). */
     RIDEO_DESK_URL: str(),
+    /** The same 3D-Editor's server, which stages and renders the previz (docs/design/previz.md#configuration). */
+    RIDEO_DESK_API_URL: str(),
+    RIDEO_DESK_API_TOKEN: str(),
     /** The studio theme (docs/design/embedding.md#themes), JSON. */
     RIDEO_THEME: theme,
     RIDEO_API_TOKEN: str(),
@@ -387,6 +390,7 @@ export const EnvSchema = z
       'MM_GATEWAY_URL',
       'RIDEO_OIDC_ISSUER',
       'RIDEO_C2PA_TSA_URL',
+      'RIDEO_DESK_API_URL',
     ] as const) {
       const v = e[key];
       if (v && !/^https?:\/\/[^\s/]+/i.test(v))
@@ -471,6 +475,8 @@ export interface Config {
   cors: { origins: string[] };
   /** The 3D-Editor's desk page (docs/design/director-desk.md#the-setting); null: no desk. */
   desk: { url: string } | null;
+  /** The 3D-Editor's server that stages and renders the previz (docs/design/previz.md#configuration); null: none. */
+  deskApi: { url: string; token: string | null } | null;
   /** The studio theme (docs/design/embedding.md#themes). */
   theme: Theme | null;
   /** Where projects live (docs/design/browser-storage.md). */
@@ -600,6 +606,8 @@ export const DEFAULT_LANES: Record<string, number> = {
   video: 2,
   music: 1,
   media: 1,
+  /** Previz staging on the 3D-Editor, which renders one export at a time (docs/design/previz.md). */
+  desk: 1,
 };
 
 export function parseLanes(spec: string | undefined): Record<string, number> {
@@ -653,6 +661,12 @@ export function loadConfig(
         .filter(Boolean),
     },
     desk: e.RIDEO_DESK_URL?.trim() ? { url: e.RIDEO_DESK_URL.trim() } : null,
+    deskApi: e.RIDEO_DESK_API_URL?.trim()
+      ? {
+          url: withoutTrailingSlashes(e.RIDEO_DESK_API_URL.trim()),
+          token: e.RIDEO_DESK_API_TOKEN?.trim() || null,
+        }
+      : null,
     theme: e.RIDEO_THEME ? ThemeSchema.parse(e.RIDEO_THEME) : null,
     storage: { mode: storageMode },
     apiToken: e.RIDEO_API_TOKEN,

@@ -1,3 +1,4 @@
+import { previzEnabled, previzReviewSubject } from '../previz';
 import {
   DEFAULT_REVIEW_SETTINGS,
   REVIEW_DIMENSIONS,
@@ -143,6 +144,8 @@ export function reviewSubject(docs: ProjectDocs, stage: ReviewStage): string {
       return screenplayReviewSubject(docs);
     case 'cast':
       return castReviewSubject(docs);
+    case 'previz':
+      return previzReviewSubject(docs);
     case 'storyboard':
       return storyboardReviewSubject(docs);
     case 'cut':
@@ -156,6 +159,7 @@ export function reviewSettings(docs: Pick<ProjectDocs, 'project'>) {
 
 export function reviewEnabled(docs: Pick<ProjectDocs, 'project'>, stage: ReviewStage): boolean {
   if (stage === 'storyboard' && docs.project.settings.storyboard?.enabled === false) return false;
+  if (stage === 'previz' && !previzEnabled(docs)) return false;
   if (stage === 'cut' && docs.project.kind !== 'story') return false;
   return reviewSettings(docs)[stage] === true;
 }
@@ -262,6 +266,35 @@ function actionOf(
     return { kind: 'note' };
   }
   const clip = at.scene !== undefined ? targets.clips?.get(at.scene) : undefined;
+  if (stage === 'previz') {
+    if (!clip) return { kind: 'note' };
+    const shot = at.shot !== undefined ? clip.shots[at.shot] : undefined;
+    if (a.kind === 'restage_scene') {
+      if (!instruction) return { kind: 'note' };
+      // an instruction about one shot names it, so the blocking knows where it applies
+      const named = shot && !instruction.includes(shot.label) ? `${shot.label}: ${instruction}` : instruction;
+      return { kind: 'restage_scene', clipId: clip.clipId, instruction: named.slice(0, 2000) };
+    }
+    if (a.kind === 'revise_shot' || a.kind === 'redraw_board') {
+      if (!shot) return { kind: 'note' };
+      return {
+        kind: 'revise_shot',
+        clipId: clip.clipId,
+        shotId: shot.shotId,
+        ...(a.description ? { description: a.description } : {}),
+        ...(a.action ? { action: a.action } : {}),
+        ...(a.framing ? { framing: a.framing } : {}),
+        ...(a.movement ? { movement: a.movement } : {}),
+        ...(a.characters?.length ? { characters: a.characters } : {}),
+        ...(a.durationSec ? { durationSec: a.durationSec } : {}),
+      };
+    }
+    if (a.kind === 'replan_scene')
+      return instruction
+        ? { kind: 'replan_scene', clipId: clip.clipId, direction: instruction }
+        : { kind: 'note' };
+    return { kind: 'note' };
+  }
   if (a.kind === 'redraw_board') {
     const shot = clip && at.shot !== undefined ? clip.shots[at.shot] : undefined;
     if (!clip || !shot) return { kind: 'note' };

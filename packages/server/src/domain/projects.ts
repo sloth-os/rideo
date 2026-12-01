@@ -98,6 +98,8 @@ export class ProjectService extends Service {
       // whole, the cut before export (docs/design/ai-review.md#autopilot-every-step-reviewed-and-approved), every score
       // of every review held at 8 (docs/design/first-pass.md#the-gate-at-8).
       storyboard: { enabled: true, scenes: 3, production: true },
+      // The Director's desk stage when the server has a 3D-Editor to stage the previz on (docs/design/previz.md#the-stage)
+      previz: { enabled: !!c.deskApi, blocking: true },
       review: {
         cast: true,
         cut: true,

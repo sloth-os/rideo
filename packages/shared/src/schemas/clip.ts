@@ -461,6 +461,80 @@ export const ClipDeskStateSchema = z.object({
 });
 export type ClipDeskState = z.infer<typeof ClipDeskStateSchema>;
 
+/** A check the 3D-Editor's desk made of a staged shot (docs/design/previz.md#staging-a-scene). */
+export const PrevizIssueSchema = z.object({
+  /** The shot it is about (rideo's id), null for the scene. */
+  shotId: IdSchema.nullable().default(null),
+  severity: z.enum(['error', 'warning']),
+  code: z.string().max(60),
+  message: z.string().max(1000),
+});
+export type PrevizIssue = z.infer<typeof PrevizIssueSchema>;
+
+/** A cast member's mark in one shot, in the 3D-Editor's coordinates (docs/design/previz.md#the-blocking). */
+export const PrevizMarkSchema = z.object({
+  castId: IdSchema,
+  x: z.number().min(-500).max(500),
+  z: z.number().min(-500).max(500),
+  facingDeg: z.number().min(-3600).max(3600),
+  pose: z.string().max(30),
+  toX: z.number().min(-500).max(500).nullable().default(null),
+  toZ: z.number().min(-500).max(500).nullable().default(null),
+});
+export type PrevizMark = z.infer<typeof PrevizMarkSchema>;
+
+/**
+ * The scene's previz on the Director's desk (docs/design/previz.md#staging-a-scene): staged and rendered by rideo on the
+ * 3D-Editor; each shot follows its clip (`motionReference.mode: 'previz'`).
+ */
+export const ClipPrevizSchema = z.object({
+  status: z.enum(['staging', 'ready', 'failed']),
+  jobId: IdSchema.nullable().default(null),
+  /** The 3D-Editor project it is staged in (`rideo-<projectId>-<clipId>`). */
+  deskProject: z.string().max(200),
+  /** Blocked and staged from the plan, or rendered from the desk state a person stored. */
+  source: z.enum(['brief', 'desk']),
+  /** `previzSubject` of the plan it was staged from: a plan changed since makes it outdated. */
+  subject: z.string().max(40),
+  /** The media hash of the desk state it stored (and rendered): another stored state means a person changed it. */
+  stateHash: z.string().max(80).nullable().default(null),
+  /** The marks the text model staged, by shot (null: the 3D-Editor's brief staging alone). */
+  blocking: z
+    .object({
+      model: z.string().max(200),
+      shots: z.array(z.object({ shotId: IdSchema, marks: z.array(PrevizMarkSchema).max(16) })).max(200),
+    })
+    .nullable()
+    .default(null),
+  /** Each staged member's figure: its colour (#rrggbb) and kind, as the reviewer is told. */
+  cast: z
+    .array(z.object({ castId: IdSchema, color: z.string().max(20), kind: z.string().max(40) }))
+    .max(16)
+    .default([]),
+  /** Each staged shot as the desk reports it: where everyone stands and faces, who walks where, the plan shown. */
+  shots: z
+    .array(
+      z.object({
+        shotId: IdSchema,
+        line: z.string().max(2000),
+        moves: z.string().max(2000).nullable(),
+        planAgrees: z.boolean().nullable(),
+      }),
+    )
+    .max(200)
+    .default([]),
+  issues: z.array(PrevizIssueSchema).max(200).default([]),
+  warnings: z.array(z.string().max(1000)).max(100).default([]),
+  /** What the staging was asked to address (a review's fixes, a person's notes). */
+  notes: z.array(z.string().max(2000)).max(20).default([]),
+  stagedAt: IsoDateSchema.nullable().default(null),
+  error: z
+    .object({ code: z.string().max(60), message: z.string().max(2000) })
+    .nullable()
+    .default(null),
+});
+export type ClipPreviz = z.infer<typeof ClipPrevizSchema>;
+
 export const ClipSchema = z.object({
   id: IdSchema,
   index: z.number().int().nonnegative(),
@@ -477,6 +551,8 @@ export const ClipSchema = z.object({
   boardReview: StageReviewSchema.nullable().default(null),
   /** The 3D-Editor desk's state of the scene (docs/design/director-desk.md#the-desk-state); null: none stored. */
   deskState: ClipDeskStateSchema.nullable().default(null),
+  /** The scene's previz on the Director's desk (docs/design/previz.md); null: not staged. */
+  previz: ClipPrevizSchema.nullable().default(null),
 });
 export type Clip = z.infer<typeof ClipSchema>;
 

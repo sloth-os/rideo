@@ -91,9 +91,24 @@ export const StoryboardSettingsSchema = z.object({
 });
 export type StoryboardSettings = z.infer<typeof StoryboardSettingsSchema>;
 
-export const PromptVersionSchema = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]);
+/** The Director's desk stage (docs/design/previz.md#the-stage). */
+export const PrevizSettingsSchema = z.object({
+  /** Stage every storyboarded scene in 3D and review its previz before the storyboard: off in the schema, on for new projects with a 3D-Editor. */
+  enabled: z.boolean().default(false),
+  /** The text model blocks each scene (marks, poses, walks per shot); off: the 3D-Editor's brief staging alone. */
+  blocking: z.boolean().default(true),
+});
+export type PrevizSettings = z.infer<typeof PrevizSettingsSchema>;
+
+export const PromptVersionSchema = z.union([
+  z.literal(1),
+  z.literal(2),
+  z.literal(3),
+  z.literal(4),
+  z.literal(5),
+]);
 /** The prompt version new projects are created with (docs/design/continuity.md#prompt-version). */
-export const LATEST_PROMPT_VERSION = 4 as const;
+export const LATEST_PROMPT_VERSION = 5 as const;
 export type PromptVersion = z.infer<typeof PromptVersionSchema>;
 
 export const ProjectSettingsSchema = z.object({
@@ -153,6 +168,7 @@ export const ProjectSettingsSchema = z.object({
     sheet: false,
     sheetPixels: 4_600_000,
   }),
+  previz: PrevizSettingsSchema.default({ enabled: false, blocking: true }),
   generation: z
     .object({
       includeAudio: z.boolean().default(false),
@@ -256,7 +272,13 @@ export function workingBrief(project: Pick<Project, 'brief'>): string {
   return briefAdaptation(project)?.prompt ?? project.brief.prompt;
 }
 
-export const ApprovalSchema = z.object({ at: IsoDateSchema, actor: ActorSchema, tag: z.string().optional() });
+export const ApprovalSchema = z.object({
+  at: IsoDateSchema,
+  actor: ActorSchema,
+  tag: z.string().optional(),
+  /** The stage was passed over, not approved (docs/design/workflows.md#skipped-stages). */
+  skipped: z.literal(true).optional(),
+});
 export type Approval = z.infer<typeof ApprovalSchema>;
 
 export const ProjectSchema = z.object({
