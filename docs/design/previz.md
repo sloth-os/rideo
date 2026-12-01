@@ -250,9 +250,12 @@ One 3D-Editor container serves the desk page to browsers (`RIDEO_DESK_URL`) and 
 
 - Unit: the stage table, skipping and the requirements (`packages/shared/test/workflow.test.ts`,
   `previz.test.ts`), the review's subject and fixes (`ai-review.test.ts`), the blocking schema and its conversion
-  (`previz.test.ts`), the 3D-Editor client against a fake MCP server (`packages/server/test/unit/desk-api.test.ts`).
-- Integration (`packages/server/test/integration/previz.test.ts`, a fake 3D-Editor in `test/helpers/fake-desk.ts`):
-  staging every scene, attaching clips and the desk state, a failed staging, a review round that restages, rendering a
-  person's desk state, the gate and autopilot, and the stage skipped with the previz off.
+  (`previz.test.ts`), the blocking's input (`packages/server/test/unit/previz-input.test.ts`), a waiting job's
+  params (`queue.test.ts`).
+- Integration (`packages/server/test/integration/previz.test.ts`, the fake 3D-Editor of
+  `packages/mock-gateway/src/desk.ts`, which renders with ffmpeg): staging every scene, attaching clips and the desk
+  state, the checked blocking, set pieces and beats, a scene's staging requests merged, a failed staging, a review
+  round that restages, rendering a person's desk state, the gate and autopilot, and the stage skipped with the previz
+  off; the 3D-Editor client against the fake MCP server (`desk-api.test.ts`).
 - E2E (`e2e/previz.spec.ts`, desktop and mobile; the fake 3D-Editor served beside the mock desk page): the section,
   staging, the clips, the review, the gate; the desk opened from the section (`e2e/director-desk.spec.ts`).
