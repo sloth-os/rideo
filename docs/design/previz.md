@@ -86,11 +86,12 @@ previz yet), waits, then queues the [previz review](#the-review) once every scen
      the text model for each cast member's mark per shot, and stages the brief again in a fresh project with that
      blocking (`desk_stage_brief {brief, blocking}`), every camera solved and fitted to the shot's planned layout.
      **Checked before it renders**: the desk's checks of that staging that the blocking can fix (its errors:
-     `line_crossed`, `camera_inside`, `subject_out_of_frame`, `walks_on_water` …, and `plan_mismatch`) go back to the
-     text model with its marks, as notes naming the shots ("S5: the camera crossed the line between Sammy and Rosie"),
-     and the scene is blocked and staged again, up to twice (`PREVIZ_BLOCKING_CHECKS`); the staging with the fewest
-     of them is the one rendered, and the warnings say how many were left. A later pass that fails (an answer cut at
-     its token limit) keeps the best blocking so far; only a first blocking that fails stages the brief alone.
+     `line_crossed`, `camera_inside`, `subject_out_of_frame`, `walks_on_water`, `stands_inside` …, and `plan_mismatch`)
+     go back to the text model with its marks, as notes naming the shots ("S5: the camera crossed the line between
+     Sammy and Rosie"), and the scene is blocked and staged again, up to twice (`PREVIZ_BLOCKING_CHECKS`); the staging
+     with the fewest of them is the one rendered, and the warnings say how many were left. A later pass that fails (an
+     answer cut at its token limit) keeps the best blocking so far; only a first blocking that fails stages the brief
+     alone.
    - `source: 'desk'`: the scene's stored [desk state](director-desk.md#the-desk-state) is loaded into the project
      (`desk_state_import`, replacing it) and brought up to the plan as it is now (`desk_stage_brief` on that project
      runs the 3D-Editor's update, which keeps what the person moved by hand): what a person staged is rendered.
@@ -153,15 +154,18 @@ moves during the shot, where they walk to (`toX`, `toZ`). Two more parts stage w
 Its rules: one geography for the scene, people at least 0.6 m apart and clear of water and props unless the action
 puts them there, a walk short enough for the shot at 1.3 m/s (a run 3.5 m/s), a continuous shot starting where the
 shot before ended, marks that let a camera frame the planned layout (who is left, centre and right, facing whom),
-nobody on or inside a prop, a landmark or a set piece (the desk stands everyone on the ground, so a mark inside a
-footprint buries the figure in it, and a bridge is crossed at its ends or beside it), and every object a shot's
-action touches built as a set piece. The marks are validated (`PrevizBlockOutputSchema`: inside the set, members of
+nobody inside a prop, a landmark or a set piece and nobody on a prop (the 3D-Editor stands a mark, and a walk step
+by step, on the flat top under it: a footbridge's deck, a pier, a flat rock up to 1.4 m, so a footbridge is crossed
+along its span; a mark inside anything else buries the figure in it, and the desk's `stands_inside` check says so),
+and every object a shot's action touches built as a set piece. The marks are validated (`PrevizBlockOutputSchema`: inside the set, members of
 the shot, the shot's own ids; beats inside their shot, on known targets; pieces inside the set and of known models);
 an answer that fails is repaired once, then the scene is staged without blocking, with a warning.
 
 The 3D-Editor stages the marks as a SceneBlocking import does: a CONSTANT key at each shot's first frame, a walk to
-`toX`/`toZ` over the shot, a jump between two shots in a pre-roll gap no clip shows; the cameras are solved for the
-marks and fitted to the planned layouts.
+`toX`/`toZ` over the shot, a jump between two shots in a pre-roll gap no clip shows; the beats are keyed at their
+moments (a pose blended in, a turn toward its target, the head tracking a look); the cameras are solved for the marks,
+fitted to the planned layouts and turned (15°, 30° or 45° round their target, on their side of the line) to see past
+a set piece that blocks them.
 
 ## The review
 
