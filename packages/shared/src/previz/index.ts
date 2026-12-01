@@ -760,6 +760,25 @@ export function blockingFromAnswer(
       }
       marks[castId] = mark;
     }
+    // whom someone faces when the answer says nothing: the plan's layout (left of frame facing right, the one
+    // person to their right: they face that person), and an over-the-shoulder's two always face each other
+    const sides = { left: 0, centre: 1, right: 2 } as const;
+    const overShoulder = shot.framing === 'over_shoulder' && inShot.length === 2;
+    for (const e of shot.layout) {
+      const mark = marks[e.castId];
+      if (!mark || facing.has(e.castId) || mark.toX !== null) continue;
+      if (overShoulder) {
+        const other = inShot.find((id) => id !== e.castId);
+        if (other && marks[other]) facing.set(e.castId, nameOf.get(other) ?? other);
+        continue;
+      }
+      if (e.facing !== 'left' && e.facing !== 'right') continue;
+      const way = e.facing === 'right' ? 1 : -1;
+      const there = shot.layout.filter(
+        (o) => o.castId !== e.castId && marks[o.castId] && Math.sign(sides[o.side] - sides[e.side]) === way,
+      );
+      if (there.length === 1) facing.set(e.castId, nameOf.get(there[0]!.castId) ?? there[0]!.castId);
+    }
     // facing someone or something by name: the heading toward where it is in this shot; a hug or a helping
     // hand moves the mark to it (docs/design/previz.md#the-blocking). Contacts with things first, then with
     // people (who may have moved to a thing), then the facings, so every target stands where it ends up.

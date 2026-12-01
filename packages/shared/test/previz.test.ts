@@ -794,6 +794,44 @@ describe('set pieces and beats from the text model', () => {
     expect(blocking.shots[ids.s1]![ids.rosie]!.arriveSec).toBeUndefined();
     expect(warnings.filter((w) => w.startsWith('S1'))).toEqual([]);
   });
+  it("faces the people the plan's layout faces when the answer does not say, an over-the-shoulder's two each other", () => {
+    const { brief: b, ids } = brief();
+    const layout = [
+      { castId: ids.sammy, side: 'left' as const, facing: 'right' as const },
+      { castId: ids.rosie, side: 'right' as const, facing: 'left' as const },
+    ];
+    const shots = b.shots.map((sh, i) =>
+      i === 0
+        ? { ...sh, castIds: [ids.sammy, ids.rosie], layout }
+        : {
+            ...sh,
+            castIds: [ids.sammy, ids.rosie],
+            framing: 'over_shoulder' as const,
+            layout: [
+              { castId: ids.sammy, side: 'left' as const, facing: 'away' as const },
+              { castId: ids.rosie, side: 'right' as const, facing: 'camera' as const },
+            ],
+          },
+    );
+    const marks = [
+      { name: 'Sammy', x: -1, z: 0, facingDeg: 0, pose: 'stand' },
+      { name: 'Rosie', x: 1, z: 0.5, facingDeg: 0, pose: 'talk' },
+    ];
+    const { blocking } = blockingFromAnswer(
+      {
+        shots: [
+          { shot: 'S1', marks },
+          { shot: 'S2', marks },
+        ],
+      },
+      { ...b, shots },
+      set,
+    );
+    for (const shot of [ids.s1, ids.s2]) {
+      expect(blocking.shots[shot]![ids.sammy]!.facingDeg, shot).toBe(headingTo(-1, 0, 1, 0.5));
+      expect(blocking.shots[shot]![ids.rosie]!.facingDeg, shot).toBe(headingTo(1, 0.5, -1, 0));
+    }
+  });
 });
 
 describe("the desk's checks a blocking can fix", () => {
