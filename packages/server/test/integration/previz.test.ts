@@ -211,6 +211,56 @@ describe('the previz of the Director’s desk', () => {
     expect(tools.indexOf('desk_state_import')).toBeLessThan(tools.indexOf('desk_stage_brief'));
   }, 300_000);
 
+  it("blocks a scene again from the desk's checks before it renders", async () => {
+    const pid = await atTheDesk({ storyboard: { scenes: 1 } });
+    const sceneId = (await state(pid)).docs.screenplay.scenes[0].id;
+    const plan = await stack.api<Job>('POST', `/projects/${pid}/clips/plan`, { sceneId });
+    expectSucceeded(await stack.waitJob(pid, plan.id));
+    const [clip] = await clipsOf(pid);
+    const first = [...clip!.shots].sort((a, b) => a.index - b.index)[0]!;
+    const who = first.characterIds[0]!;
+    // the desk sees the first shot's line crossed while its first member stands where the first blocking put them
+    let firstX: number | undefined;
+    desk.checks = (shotId, marks) => {
+      const m = shotId === first.id ? marks[who] : undefined;
+      if (!m) return [];
+      firstX ??= m.x;
+      return m.x === firstX
+        ? [
+            {
+              code: 'line_crossed',
+              severity: 'error',
+              message: "The camera of shot 'Shot 1' crossed the line",
+            },
+          ]
+        : [];
+    };
+    const name = `rideo-${pid}-${clip!.id}`;
+    const before = desk.calls.length;
+    try {
+      await staged(pid);
+    } finally {
+      desk.checks = null;
+    }
+    const stagings = desk.calls
+      .slice(before)
+      .filter((c) => c.tool === 'desk_stage_brief' && c.args.project === name);
+    // the brief, its blocking, and the blocking again after the desk's check
+    expect(stagings).toHaveLength(3);
+    const marksOf = (i: number) =>
+      (stagings[i]!.args.blocking as { shots: Record<string, Record<string, { x: number }>> }).shots[
+        first.id
+      ]![who]!;
+    expect(marksOf(2).x).toBeCloseTo(marksOf(1).x + 0.5, 5);
+    const [after] = await clipsOf(pid);
+    expect(after!.previz!.issues.map((i) => i.code)).not.toContain('line_crossed');
+    expect(after!.previz!.warnings.join(' ')).not.toMatch(/checks? left/);
+    expect(after!.previz!.blocking!.shots.find((b) => b.shotId === first.id)!.marks[0]!.x).toBeCloseTo(
+      marksOf(2).x,
+      5,
+    );
+  }, 300_000);
+
   it('records a failed staging with its error and keeps what the shots followed', async () => {
     const pid = await atTheDesk({ storyboard: { scenes: 1 } });
     await staged(pid);

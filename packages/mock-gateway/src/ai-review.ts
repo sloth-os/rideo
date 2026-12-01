@@ -246,7 +246,8 @@ const FACING_DEG: Record<string, number> = { left: -90, right: 90, camera: 0, aw
 
 /**
  * `previz.block`: everyone on the mark their planned layout gives (left −1.2 m, centre 0, right 1.2 m, facing as
- * planned); someone whose shot's action walks, runs or crosses walks 1 m to the right.
+ * planned); someone whose shot's action walks, runs or crosses walks 1 m to the right. A shot a note names (a review's
+ * fix, the desk's check of the last blocking) is staged 0.5 m further right.
  */
 export function previzBlock(input: PrevizBlockInput): PrevizBlockOutput {
   return {
@@ -254,7 +255,10 @@ export function previzBlock(input: PrevizBlockInput): PrevizBlockOutput {
       shot: s.label,
       marks: s.characters.map((name, i) => {
         const planned = s.layout.find((l) => l.name === name);
-        const x = planned ? (SIDE_X[planned.side] ?? 0) : (i - (s.characters.length - 1) / 2) * 1.2;
+        const named = input.notes.some((n) => new RegExp(`\\b${s.label}\\b`).test(n));
+        const x =
+          (planned ? (SIDE_X[planned.side] ?? 0) : (i - (s.characters.length - 1) / 2) * 1.2) +
+          (named ? 0.5 : 0);
         const moving = MOVING.test(s.action);
         return {
           name,

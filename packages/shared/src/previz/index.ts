@@ -223,6 +223,36 @@ export function previzReviewSubject(docs: Pick<ProjectDocs, 'screenplay' | 'proj
   ).toString(16);
 }
 
+/**
+ * How often a scene is blocked again from the desk's checks of its staging before it renders
+ * (docs/design/previz.md#staging-a-scene).
+ */
+export const PREVIZ_BLOCKING_CHECKS = 2;
+
+/** The desk's warnings a blocking can fix (its errors all can). */
+const BLOCKING_WARNINGS = new Set(['plan_mismatch']);
+
+/**
+ * The desk's checks of a staging that the blocking can fix, as notes for the text model: every error, and the plans
+ * the cameras could not show ("S5: The camera of shot 'Shot 5' crossed the line…"), each once, in shot order.
+ */
+export function blockingProblems(
+  results: readonly {
+    shotId: string;
+    issues: readonly { code: string; severity: string; message: string }[];
+  }[],
+  labels: ReadonlyMap<string, string>,
+): string[] {
+  const out: string[] = [];
+  for (const r of results)
+    for (const i of r.issues)
+      if (i.severity === 'error' || BLOCKING_WARNINGS.has(i.code)) {
+        const note = `${labels.get(r.shotId) ?? r.shotId}: ${i.message}`;
+        if (!out.includes(note)) out.push(note);
+      }
+  return out;
+}
+
 /** The 3D-Editor's cast palette, in order, named for the reviewer (its figures are clay mannequins of one colour each). */
 const FIGURE_COLOURS: [string, [number, number, number]][] = [
   ['orange', [0xff, 0x8a, 0x3d]],

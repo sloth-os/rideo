@@ -85,6 +85,11 @@ previz yet), waits, then queues the [previz review](#the-review) once every scen
      the scene: it reads the staging back (`desk.export_rideo_blocking`: the set, landmarks and props in metres), asks
      the text model for each cast member's mark per shot, and stages the brief again in a fresh project with that
      blocking (`desk_stage_brief {brief, blocking}`), every camera solved and fitted to the shot's planned layout.
+     **Checked before it renders**: the desk's checks of that staging that the blocking can fix (its errors:
+     `line_crossed`, `camera_inside`, `subject_out_of_frame`, `walks_on_water` …, and `plan_mismatch`) go back to the
+     text model with its marks, as notes naming the shots ("S5: the camera crossed the line between Sammy and Rosie"),
+     and the scene is blocked and staged again, up to twice (`PREVIZ_BLOCKING_CHECKS`); the staging with the fewest
+     of them is the one rendered, and the warnings say how many were left.
    - `source: 'desk'`: the scene's stored [desk state](director-desk.md#the-desk-state) is loaded into the project
      (`desk_state_import`, replacing it) and brought up to the plan as it is now (`desk_stage_brief` on that project
      runs the 3D-Editor's update, which keeps what the person moved by hand): what a person staged is rendered.
@@ -157,9 +162,10 @@ never the look (the figures are clay mannequins, one colour each).
 | `pacing` | Shot lengths and the moves' timing fit the beats: walks finish within their shot, nothing rushed or idle |
 | `feasibility` | The video model can render each shot as staged: one clear action, few people, simple paths |
 
-- **What it sees**: the film, the scene and its neighbours, the cast with their figure colours and kinds, every shot
-  (label, length, camera as staged, description, action, who is in it, where the desk put everyone, the desk's
-  issues for it) followed by its strip: the clip's first, middle and last frames side by side
+- **What it sees**: the film, the scene and its neighbours, the cast with their figures' kinds (the figures are
+  uniform clay mannequins: the desk's line of each shot says who stands where), every shot (label, length, camera as
+  staged, description, action, who is in it, where the desk put everyone, the desk's issues for it) followed by its
+  strip: the clip's first, middle and last frames side by side
   ("Shot C1·S3 (start, middle, end):"), and the notes the staging addressed.
 - **Its fixes**: `restage_scene` (an instruction for the blocking, naming shots and people: the scene is blocked
   again with it), `revise_shot` (the shot's plan changes: description, action, framing, movement, who is in it,

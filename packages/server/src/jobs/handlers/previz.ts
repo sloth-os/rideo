@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import {
   blockingFromAnswer,
+  blockingProblems,
   type Clip,
   type ClipPreviz,
   ClipPrevizSchema,
@@ -11,8 +12,10 @@ import {
   DeskMoveSchema,
   deskBrief,
   docPath,
+  PREVIZ_BLOCKING_CHECKS,
   type PrevizBlockInput,
   type PrevizIssue,
+  type PrevizMark,
   type Probe,
   type ProjectDocs,
   plural,
@@ -137,7 +140,11 @@ export function previzBlockInput(
   staged: StagedBlocking,
   kinds: Map<string, string>,
   notes: string[],
+  /** The marks to change (the last pass's); default: the clip's previz when there are notes. */
+  previous?: { shotId: string; marks: PrevizMark[] }[] | null,
 ): PrevizBlockInput {
+  const before =
+    previous !== undefined ? previous : notes.length ? (clip.previz?.blocking?.shots ?? null) : null;
   const sp = docs.screenplay;
   const scenes = [...(sp?.scenes ?? [])].sort(byIndex);
   const scene = scenes.find((s) => s.id === clip.sceneId);
@@ -201,23 +208,22 @@ export function previzBlockInput(
         facing: l.facing,
       })),
     })),
-    previous:
-      notes.length && clip.previz?.blocking
-        ? clip.previz.blocking.shots
-            .filter((s) => label.has(s.shotId))
-            .map((s) => ({
-              shot: label.get(s.shotId)!,
-              marks: s.marks.map((m) => ({
-                name: nameOf.get(m.castId) ?? m.castId,
-                x: m.x,
-                z: m.z,
-                facingDeg: m.facingDeg,
-                pose: m.pose,
-                toX: m.toX,
-                toZ: m.toZ,
-              })),
-            }))
-        : null,
+    previous: before
+      ? before
+          .filter((s) => label.has(s.shotId))
+          .map((s) => ({
+            shot: label.get(s.shotId)!,
+            marks: s.marks.map((m) => ({
+              name: nameOf.get(m.castId) ?? m.castId,
+              x: m.x,
+              z: m.z,
+              facingDeg: m.facingDeg,
+              pose: m.pose,
+              toX: m.toX,
+              toZ: m.toZ,
+            })),
+          }))
+      : null,
     notes,
   };
 }
@@ -317,17 +323,57 @@ export async function previzStage(deps: HandlerDeps, ctx: JobContext) {
             throwIfAborted(ctx.signal);
             ctx.progress(0.15, 1, 'blocking the scene');
             const set = await desk.stagedBlocking(deskProject);
+            const labels = new Map(brief.shots.map((s, i) => [s.id, `S${i + 1}`]));
             try {
-              const answer = await deps.llm.blockScene(
-                previzBlockInput(docs, clip, brief, set, kinds, notes),
-                ctx.signal,
-              );
-              const made = blockingFromAnswer(answer, brief, set.set);
-              await desk.deleteProject(deskProject);
-              await desk.createProject(deskProject);
-              report = await desk.stageBrief(deskProject, brief, made.blocking as DeskBriefBlocking);
-              warnings.push(...made.warnings);
-              blocking = { model: deps.llm.text.model, shots: made.marks };
+              // Blocked, staged and checked; what the desk's checks say the blocking can fix goes back to the text
+              // model, up to PREVIZ_BLOCKING_CHECKS times (docs/design/previz.md#staging-a-scene)
+              type Pass = { made: ReturnType<typeof blockingFromAnswer>; problems: string[] };
+              let best: Pass | null = null;
+              let last: Pass | null = null;
+              let previous: { shotId: string; marks: PrevizMark[] }[] | null | undefined;
+              let passNotes = notes;
+              for (let pass = 0; pass <= PREVIZ_BLOCKING_CHECKS; pass++) {
+                throwIfAborted(ctx.signal);
+                if (pass)
+                  ctx.progress(
+                    0.15,
+                    1,
+                    `blocking the scene again: ${plural(last!.problems.length, 'check')}`,
+                  );
+                const answer = await deps.llm.blockScene(
+                  previzBlockInput(docs, clip, brief, set, kinds, passNotes, previous),
+                  ctx.signal,
+                );
+                const made = blockingFromAnswer(answer, brief, set.set);
+                await desk.deleteProject(deskProject);
+                await desk.createProject(deskProject);
+                report = await desk.stageBrief(deskProject, brief, made.blocking as DeskBriefBlocking);
+                const problems = blockingProblems(await desk.shotResults(deskProject), labels);
+                last = { made, problems };
+                if (!best || problems.length < best.problems.length) best = last;
+                ctx.log.info({ ...log, pass, problems: problems.length }, 'previz blocking checked');
+                if (!problems.length) break;
+                previous = made.marks;
+                passNotes = [
+                  ...notes,
+                  ...problems.map((p) => `The desk's check of your last blocking: ${p}`),
+                ].slice(0, 20);
+              }
+              if (best !== last) {
+                // the best pass is staged again: the last one is what the project holds
+                await desk.deleteProject(deskProject);
+                await desk.createProject(deskProject);
+                report = await desk.stageBrief(deskProject, brief, best!.made.blocking as DeskBriefBlocking);
+              }
+              warnings.push(...best!.made.warnings);
+              if (best!.problems.length)
+                warnings.push(
+                  `blocked with the desk's checks: ${plural(best!.problems.length, 'check')} left (${best!.problems
+                    .slice(0, 3)
+                    .join('; ')
+                    .slice(0, 400)})`,
+                );
+              blocking = { model: deps.llm.text.model, shots: best!.made.marks };
             } catch (err) {
               if (ctx.signal.aborted) throw err;
               const e = toAppError(err);
@@ -432,23 +478,24 @@ export async function previzStage(deps: HandlerDeps, ctx: JobContext) {
       contentLength: staged.state.bytes.length,
       body: Readable.from(staged.state.bytes),
     });
+    // each check once: the shots' own, then the staging report's that no shot gives (the report repeats them)
     const issues: PrevizIssue[] = [];
-    for (const r of staged.results)
-      for (const i of r.issues)
-        issues.push({
-          shotId: r.shotId,
-          severity: i.severity,
-          code: i.code.slice(0, 60),
-          message: i.message.slice(0, 1000),
-        });
-    for (const i of staged.reportIssues)
-      if (!i.shot)
-        issues.push({
-          shotId: null,
-          severity: i.severity,
-          code: i.code.slice(0, 60),
-          message: i.message.slice(0, 1000),
-        });
+    const seen = new Set<string>();
+    const add = (
+      shotId: string | null,
+      i: { code: string; severity: 'error' | 'warning'; message: string },
+    ) => {
+      if (seen.has(i.message)) return;
+      seen.add(i.message);
+      issues.push({
+        shotId,
+        severity: i.severity,
+        code: i.code.slice(0, 60),
+        message: i.message.slice(0, 1000),
+      });
+    };
+    for (const r of staged.results) for (const i of r.issues) add(r.shotId, i);
+    for (const i of staged.reportIssues) add(null, i);
     await writePreviz(
       deps,
       ctx,

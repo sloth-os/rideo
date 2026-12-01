@@ -4,7 +4,6 @@ import {
   autoApplicable,
   type Clip,
   castIdsOf,
-  figureColourName,
   mergeSceneReviews,
   type PrevizSceneReviewInput,
   type ProjectDocs,
@@ -77,7 +76,8 @@ export function previzSceneInput(
     nextScene: neighbour(ordered[at + 1]),
     cast: (previz?.cast ?? [])
       .filter((f) => !!docs.characters[f.castId])
-      .map((f) => ({ name: name(f.castId), figure: `the ${figureColourName(f.color)} ${f.kind} figure` })),
+      // the clay look renders every figure alike: the shot's staged line says who stands where
+      .map((f) => ({ name: name(f.castId), figure: `a clay mannequin (${f.kind})` })),
     shots: [...clip.shots].sort(byIndex).map((s, i) => {
       const st = staged.get(s.id);
       return {

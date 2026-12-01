@@ -1280,7 +1280,7 @@ export interface PrevizSceneReviewInput {
   scene: { number: number; heading: string; timeOfDay: string; continuity: string; summary: string };
   previousScene: { heading: string; summary: string } | null;
   nextScene: { heading: string; summary: string } | null;
-  /** Each member's clay figure: its colour and kind. */
+  /** Each member's clay figure: its kind (the figures look alike; `staged` says who stands where). */
   cast: { name: string; figure: string }[];
   shots: {
     index: number;

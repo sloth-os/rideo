@@ -33,7 +33,7 @@ export interface FakeDeskProject {
   name: string;
   brief: FakeDeskBrief | null;
   /** The blocking `desk_stage_brief` was given (marks by shot and cast id). */
-  blocking: { shots?: Record<string, Record<string, { toX?: number | null }>> } | null;
+  blocking: { shots?: Record<string, Record<string, { x: number; z: number; toX?: number | null }>> } | null;
   lineage: string;
 }
 
@@ -70,7 +70,18 @@ export interface RunningFakeDesk {
   projects: Map<string, FakeDeskProject>;
   /** Tools that fail with this message, for tests of failures. */
   failing: Map<string, string>;
+  /**
+   * The desk's checks of a staged shot from its blocking marks (by cast id), for tests of the checked blocking
+   * (docs/design/previz.md#staging-a-scene); null: every shot passes.
+   */
+  checks: ((shotId: string, marks: Record<string, { x: number; z: number }>) => FakeDeskIssue[]) | null;
   close(): Promise<void>;
+}
+
+export interface FakeDeskIssue {
+  code: string;
+  severity: 'error' | 'warning';
+  message: string;
 }
 
 const PALETTE = ['#ff8a3d', '#3d8bff', '#3dbe6b', '#a35bff', '#f2c230', '#ff5fa2', '#2ec4c4', '#e5484d'];
@@ -84,6 +95,7 @@ export async function startFakeDesk(opts: FakeDeskOptions = {}): Promise<Running
   const projects = new Map<string, FakeDeskProject>();
   const exports = new Map<string, FakeExport>();
   const failing = new Map<string, string>();
+  const running = { checks: null as RunningFakeDesk['checks'] };
   let seq = 0;
 
   const find = (ref: unknown): FakeDeskProject => {
@@ -266,7 +278,7 @@ export async function startFakeDesk(opts: FakeDeskOptions = {}): Promise<Running
                 ? walkers.map(([id]) => `${names.get(id) ?? id} walks right`).join('; ')
                 : null,
               planAgrees: true,
-              issues: [],
+              issues: running.checks ? running.checks(s.id, marks) : [],
             };
           }),
         };
@@ -419,6 +431,12 @@ export async function startFakeDesk(opts: FakeDeskOptions = {}): Promise<Running
     calls,
     projects,
     failing,
+    get checks() {
+      return running.checks;
+    },
+    set checks(fn) {
+      running.checks = fn;
+    },
     close: async () => {
       await new Promise<void>((resolve) => server.close(() => resolve()));
       await rm(dir, { recursive: true, force: true });

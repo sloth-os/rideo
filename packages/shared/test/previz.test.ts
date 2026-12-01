@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import {
   assembleStageReview,
   blockingFromAnswer,
+  blockingProblems,
   type Clip,
   checkRequirement,
   type DeskBrief,
   deskBrief,
   evaluateWorkflow,
   figureColourName,
+  PREVIZ_BLOCKING_CHECKS,
   type ProjectDocs,
   ProjectSettingsSchema,
   previzEnabled,
@@ -481,6 +483,39 @@ describe('the blocking from the text model', () => {
       pose: 'stand',
     });
     expect(warnings).toContain('S2: no mark for Sammy: kept where the shot before left them');
+  });
+});
+
+describe("the desk's checks a blocking can fix", () => {
+  it('lists the errors and the plans the cameras could not show, by shot label, once each', () => {
+    const labels = new Map([
+      ['shot_a', 'S1'],
+      ['shot_b', 'S2'],
+    ]);
+    expect(
+      blockingProblems(
+        [
+          {
+            shotId: 'shot_a',
+            issues: [
+              { code: 'line_crossed', severity: 'error', message: 'The camera crossed the line' },
+              { code: 'line_crossed', severity: 'error', message: 'The camera crossed the line' },
+              { code: 'subject_near_edge', severity: 'warning', message: 'Rosie is near the edge' },
+            ],
+          },
+          {
+            shotId: 'shot_b',
+            issues: [{ code: 'plan_mismatch', severity: 'warning', message: 'Rosie faces left' }],
+          },
+          {
+            shotId: 'shot_c',
+            issues: [{ code: 'camera_inside', severity: 'error', message: 'Inside the sign' }],
+          },
+        ],
+        labels,
+      ),
+    ).toEqual(['S1: The camera crossed the line', 'S2: Rosie faces left', 'shot_c: Inside the sign']);
+    expect(PREVIZ_BLOCKING_CHECKS).toBe(2);
   });
 });
 
