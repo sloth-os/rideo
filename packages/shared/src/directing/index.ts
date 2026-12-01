@@ -101,9 +101,23 @@ export const MOTION_REFERENCE_PHRASES = {
     "Video 1 is a white clay previz render of this shot: use it as the sole blueprint for the layout, the camera position and movement, the shot size, every object's position and the characters' paths, poses, motion and timing. Change nothing except materials and colors, and render it as the finished shot with the looks of the reference images.",
 } as const;
 
+/** A colour previz's reference video (docs/design/previz.md#the-render): its figures are mannequins of one colour each. */
+export const PREVIZ_COLOUR_VIDEO_PHRASE =
+  "Video 1 is a previz render of this shot, each figure a plain mannequin of one colour: use it as the sole blueprint for the layout, the camera position and movement, the shot size, every object's position and the characters' paths, poses, motion and timing. Change nothing except materials and colors, and render it as the finished shot with the looks of the reference images.";
+
+/** The phrase of a shot's motion reference; a previz rendered in colour has its own (docs/design/previz.md#the-render). */
+export function motionReferencePhrase(
+  mode: keyof typeof MOTION_REFERENCE_PHRASES,
+  colourPreviz = false,
+): string {
+  return mode === 'previz' && colourPreviz ? PREVIZ_COLOUR_VIDEO_PHRASE : MOTION_REFERENCE_PHRASES[mode];
+}
+
 /** What a previz take must not change (docs/design/director-desk.md#previz-the-take-re-renders-the-staged-shot). */
 export const PREVIZ_AVOID =
   "objects added or removed, positions changed from Video 1, a camera other than Video 1's, costume changes, scale drift, clay or untextured surfaces";
+/** What a take of a colour previz must not keep of it either (docs/design/previz.md#the-render). */
+export const PREVIZ_AVOID_COLOUR = `${PREVIZ_AVOID}, mannequins, a character in one flat colour`;
 
 /**
  * A storyboard frame drawn from the previz poster, the first image of its request
@@ -114,6 +128,11 @@ export const PREVIZ_FRAME_PHRASE =
 
 /** The label of the previz poster in a frame's list of reference images. */
 export const PREVIZ_FRAME_LABEL = 'the clay previz of this frame (its layout only)';
+
+/** Version 4's phrase and label for a previz rendered in colour (docs/design/previz.md#the-render). */
+export const PREVIZ_FRAME_PHRASE_COLOUR =
+  "The first image is a plain-colour previz of this frame: keep its composition, camera angle, framing and every figure's and object's position, size, pose and facing exactly; change only the materials and colors, drawing every figure and place as the other reference images show them, with no mannequin, flat-coloured or untextured surfaces.";
+export const PREVIZ_FRAME_LABEL_COLOUR = 'the colour previz of this frame (its layout only)';
 
 /**
  * Prompt version 5: a frame drawn on its approved previz as the finished keyframe
@@ -126,14 +145,14 @@ export const PREVIZ_FRAME_PHRASE_V5 =
 /** Prompt version 5's label of the previz poster in a frame's list of reference images. */
 export const PREVIZ_FRAME_LABEL_V5 = 'the approved previz of this frame (its structure only)';
 
-/** The previz frame's phrase at a prompt version. */
-export function previzFramePhrase(version: number): string {
-  return version >= 5 ? PREVIZ_FRAME_PHRASE_V5 : PREVIZ_FRAME_PHRASE;
+/** The previz frame's phrase at a prompt version, for a previz rendered in clay or in colour. */
+export function previzFramePhrase(version: number, colour = false): string {
+  return version >= 5 ? PREVIZ_FRAME_PHRASE_V5 : colour ? PREVIZ_FRAME_PHRASE_COLOUR : PREVIZ_FRAME_PHRASE;
 }
 
-/** The previz poster's label at a prompt version. */
-export function previzFrameLabel(version: number): string {
-  return version >= 5 ? PREVIZ_FRAME_LABEL_V5 : PREVIZ_FRAME_LABEL;
+/** The previz poster's label at a prompt version, for a previz rendered in clay or in colour. */
+export function previzFrameLabel(version: number, colour = false): string {
+  return version >= 5 ? PREVIZ_FRAME_LABEL_V5 : colour ? PREVIZ_FRAME_LABEL_COLOUR : PREVIZ_FRAME_LABEL;
 }
 
 /** Seeds of variation `k` are offset by a prime: variations differ and stay reproducible. */

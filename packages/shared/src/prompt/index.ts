@@ -1,8 +1,9 @@
 import {
   cameraMove,
   lensFragment,
-  MOTION_REFERENCE_PHRASES,
+  motionReferencePhrase,
   PREVIZ_AVOID,
+  PREVIZ_AVOID_COLOUR,
   previzFramePhrase,
   VARIATION_SEED_STEP,
 } from '../directing';
@@ -315,6 +316,11 @@ export interface ShotContext {
   /** A storyboard frame whose first image is the shot's previz poster (docs/design/director-desk.md#previz-the-take-re-renders-the-staged-shot). */
   previzFrame?: boolean;
   /**
+   * The colour of each of the shot's cast in its colour previz (docs/design/previz.md#the-render), for the prompts that
+   * send the previz: a stand-in that tells the figures apart.
+   */
+  previzColours?: { name: string; colour: string }[];
+  /**
    * Version 2, a video that starts from a frame: the shot's description and action as that frame shows them
    * (`frame.reconcile`, docs/design/first-pass.md#the-video-reads-its-first-frame), in place of the planned ones.
    */
@@ -546,7 +552,7 @@ export function shotBodyV2(
     lines.push(`Continues from the previous shot: ${previous}.`);
   if (!opts.cameraSaid) lines.push(cameraLine(ctx, mode));
   if (mode === 'video' && opts.motionReference && shot.motionReference)
-    lines.push(MOTION_REFERENCE_PHRASES[shot.motionReference.mode]);
+    lines.push(motionReferencePhrase(shot.motionReference.mode, !!ctx.previzColours?.length));
   return lines;
 }
 
@@ -641,7 +647,12 @@ function compileShotPromptV2(
   if (previz) lines.push(...previzLines(ctx));
   if (mode === 'keyframe') {
     if (clean(ctx.correction ?? '')) lines.push(`Make sure: ${clean(ctx.correction!)}.`);
-    if (ctx.previzFrame) lines.push(previzFramePhrase(promptVersionOf(settings)));
+    if (ctx.previzFrame) {
+      lines.push(previzFramePhrase(promptVersionOf(settings), !!ctx.previzColours?.length));
+      // a colour previz: who each figure is, and that its colours are stand-ins (docs/design/previz.md#the-render)
+      const who = previzColoursWho(ctx.previzColours, 'the previz');
+      if (who) lines.push(who, previzColoursNote('the previz'));
+    }
     if (ctx.referenceLabels?.length)
       lines.push(
         `Reference images, in order: ${ctx.referenceLabels.map((l, i) => `${i + 1} ${l}`).join('; ')}.`,
@@ -657,7 +668,7 @@ function compileShotPromptV2(
   if (sound) lines.push(sound);
   lines.push(PHYSICS_LINE);
   lines.push(
-    `Avoid: ${EXCLUSIONS_MOTION}${avoidsTheLens(ctx) ? `, ${LOOKING_INTO_CAMERA}` : ''}${previz ? `, ${PREVIZ_AVOID}` : ''}.`,
+    `Avoid: ${EXCLUSIONS_MOTION}${avoidsTheLens(ctx) ? `, ${LOOKING_INTO_CAMERA}` : ''}${previz ? `, ${ctx.previzColours?.length ? PREVIZ_AVOID_COLOUR : PREVIZ_AVOID}` : ''}.`,
   );
   return lines.join(' ');
 }
@@ -673,7 +684,9 @@ const SIDE_WORDS = { left: 'on the left', centre: 'in the centre', right: 'on th
  * A previz take's own lines: what each reference image shows, in Wan's "Image N" form, and which clay figure is whom
  * where the plan places them (docs/design/director-desk.md#previz-the-take-re-renders-the-staged-shot).
  */
-export function previzLines(ctx: Pick<ShotContext, 'shot' | 'characters' | 'referenceLabels'>): string[] {
+export function previzLines(
+  ctx: Pick<ShotContext, 'shot' | 'characters' | 'referenceLabels' | 'previzColours'>,
+): string[] {
   const lines: string[] = [];
   const labels = (ctx.referenceLabels ?? []).filter((l) => clean(l));
   if (labels.length)
@@ -681,12 +694,36 @@ export function previzLines(ctx: Pick<ShotContext, 'shot' | 'characters' | 'refe
       `Reference images, for the looks only: ${labels.map((l, i) => `Image ${i + 1} is ${clean(l)}`).join('; ')}.`,
     );
   const names = new Map(ctx.characters.map((c) => [c.id, c.name]));
+  const colours = new Map((ctx.previzColours ?? []).map((c) => [c.name, c.colour]));
+  // a colour previz names each figure's colour (docs/design/previz.md#the-render)
+  const figure = (name: string) => (colours.has(name) ? `the ${colours.get(name)} figure` : 'the figure');
   const placed = (ctx.shot.layout ?? []).filter((p) => names.has(p.characterId));
   if (placed.length)
     lines.push(
-      `In Video 1, ${placed.map((p) => `${names.get(p.characterId)} is the figure ${SIDE_WORDS[p.side]}`).join(', ')}.`,
+      `In Video 1, ${placed.map((p) => `${names.get(p.characterId)} is ${figure(names.get(p.characterId)!)} ${SIDE_WORDS[p.side]}`).join(', ')}.`,
     );
+  if (!placed.length) {
+    const who = previzColoursWho(ctx.previzColours, 'Video 1');
+    if (who) lines.push(who);
+  }
+  if (colours.size) lines.push(previzColoursNote('Video 1'));
   return lines;
+}
+
+/** Who each figure of a colour previz is (docs/design/previz.md#the-render), or null without colours. */
+export function previzColoursWho(
+  colours: { name: string; colour: string }[] | undefined,
+  what: 'the previz' | 'Video 1',
+): string | null {
+  const known = (colours ?? []).filter((c) => clean(c.name) && clean(c.colour));
+  return known.length
+    ? `In ${what}, ${known.map((c) => `${clean(c.name)} is the ${clean(c.colour)} figure`).join(', ')}.`
+    : null;
+}
+
+/** What a colour previz's figure colours are: stand-ins that tell the figures apart. */
+export function previzColoursNote(what: 'the previz' | 'Video 1'): string {
+  return `${what === 'Video 1' ? "Video 1's" : "The previz's"} figure colours only tell the figures apart: draw each character as their reference images show them, never in their figure's colour.`;
 }
 
 /** What a frame corrected by an edit of itself keeps (docs/design/first-pass.md#frames-that-follow-their-shot). */
@@ -799,7 +836,7 @@ export function compileShotPrompt(
     `Camera: ${FRAMING[shot.camera.framing]}${mode === 'video' ? `, ${move ? move.phrase : MOVEMENT[shot.camera.movement]}` : ''}${lens ? `; ${lens}` : ''}.`,
   );
   if (mode === 'video' && opts.motionReference && shot.motionReference)
-    lines.push(MOTION_REFERENCE_PHRASES[shot.motionReference.mode]);
+    lines.push(motionReferencePhrase(shot.motionReference.mode, !!ctx.previzColours?.length));
   if (ctx.characters.length) {
     lines.push(
       `Characters (keep identities exactly as described and as in the reference images): ${ctx.characters.map((c) => identityFragment(c, shot)).join(' ')}`,

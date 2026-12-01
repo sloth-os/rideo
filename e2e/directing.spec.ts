@@ -98,7 +98,7 @@ test("a shot follows the desk's previz: its take re-renders the clay clip from r
   await expect(panel.getByTestId('motion-ref-mode')).toBeEnabled();
   await expect(panel.getByTestId('previz-note')).toHaveCount(0);
   await panel.getByTestId('motion-ref-mode').selectOption('previz');
-  await expect(panel.getByTestId('previz-note')).toContainText('The take re-renders this clay previz');
+  await expect(panel.getByTestId('previz-note')).toContainText('The take re-renders this previz');
   const shotNow = async () => {
     state = await api.call<any>('GET', `/projects/${pid}/state`);
     return Object.values<any>(state.docs.clips)[0].shots.find((s: { id: string }) => s.id === shotId);

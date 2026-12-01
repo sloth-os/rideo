@@ -1,4 +1,5 @@
 import { isStale, takeState } from '../consistency';
+import { figureColourName } from '../previz/colours';
 import {
   compileShotPrompt,
   isPrevizShot,
@@ -23,19 +24,40 @@ type BoardDocs = Pick<ProjectDocs, 'characters' | 'elements' | 'screenplay' | 'p
   Partial<Pick<ProjectDocs, 'clips'>>;
 
 /**
+ * The colour of each of the shot's cast in its clip's colour previz (docs/design/previz.md#the-render), in the shot's
+ * order; none for a clay previz, or none ready.
+ */
+export function previzColoursOf(
+  shot: Shot,
+  docs: BoardDocs,
+  clip: Clip | undefined,
+): { name: string; colour: string }[] {
+  const previz = clip?.previz;
+  if (previz?.status !== 'ready' || previz.look !== 'colour') return [];
+  const colourOf = new Map(previz.cast.map((f) => [f.castId, f.color]));
+  return shot.characterIds.flatMap((id) => {
+    const name = docs.characters[id]?.name;
+    const color = colourOf.get(id);
+    return name && color ? [{ name, colour: figureColourName(color) }] : [];
+  });
+}
+
+/**
  * What a shot's prompts are compiled from. With prompt version 2 that includes its scene and the end state of the shot
  * before it (docs/design/continuity.md#prompts-version-2); `clip` saves looking the shot's clip up.
  */
 export function shotContextOf(shot: Shot, docs: BoardDocs, clip?: Clip): ShotContext {
+  const owner = clip ?? Object.values(docs.clips ?? {}).find((c) => c.shots.some((s) => s.id === shot.id));
+  const colours = previzColoursOf(shot, docs, owner);
   const ctx: ShotContext = {
     shot,
     characters: orderedShotCharacters(shot, docs.characters),
     elements: orderedShotElements(shot, docs.elements),
     screenplay: docs.screenplay,
     settings: docs.project.settings,
+    ...(colours.length ? { previzColours: colours } : {}),
   };
   if (promptVersionOf(docs.project.settings) < 2) return ctx;
-  const owner = clip ?? Object.values(docs.clips ?? {}).find((c) => c.shots.some((s) => s.id === shot.id));
   const scene = owner?.sceneId ? docs.screenplay?.scenes.find((x) => x.id === owner.sceneId) : undefined;
   const previous = owner?.shots.find((s) => s.index === shot.index - 1);
   // The clip's cast who are not in this shot: the scene reference frame shows them all

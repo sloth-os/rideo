@@ -7,6 +7,8 @@ import { storyboardClips, storyboardScenes } from '../storyboard';
 import { fnv1a32 } from '../util/hash';
 import { plural } from '../util/text';
 
+export { figureColourName } from './colours';
+
 /*
  * The Director's desk stage (docs/design/previz.md): every storyboarded scene staged in 3D on the 3D-Editor and
  * rendered as a clay previz per shot, before the storyboard draws each frame on it.
@@ -306,37 +308,101 @@ export function blockingProblems(
   return out;
 }
 
-/** The 3D-Editor's cast palette, in order, named for the reviewer (its figures are clay mannequins of one colour each). */
-const FIGURE_COLOURS: [string, [number, number, number]][] = [
-  ['orange', [0xff, 0x8a, 0x3d]],
-  ['blue', [0x3d, 0x8b, 0xff]],
-  ['green', [0x3d, 0xbe, 0x6b]],
-  ['purple', [0xa3, 0x5b, 0xff]],
-  ['yellow', [0xf2, 0xc2, 0x30]],
-  ['pink', [0xff, 0x5f, 0xa2]],
-  ['teal', [0x2e, 0xc4, 0xc4]],
-  ['red', [0xe5, 0x48, 0x4d]],
-  ['white', [0xf0, 0xf0, 0xf0]],
-  ['grey', [0x8a, 0x8f, 0x98]],
-  ['black', [0x20, 0x20, 0x20]],
-  ['brown', [0x8b, 0x5a, 0x2b]],
-];
+/** A stored mark as the desk takes it again: a pose it does not know stands. */
+function heldMark(m: Omit<PrevizMark, 'castId'>): DeskBlockingMark {
+  const asPose = (p: string | undefined): PrevizPose | undefined =>
+    p && (PREVIZ_POSES as readonly string[]).includes(p) ? (p as PrevizPose) : undefined;
+  return {
+    ...m,
+    pose: asPose(m.pose) ?? 'stand',
+    ...(m.beats
+      ? {
+          beats: m.beats.map(({ pose, ...b }) => {
+            const known = asPose(pose);
+            return known ? { ...b, pose: known } : b;
+          }),
+        }
+      : {}),
+  };
+}
 
-/** The nearest colour name of a figure's `#rrggbb` colour. */
-export function figureColourName(hex: string): string {
-  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex.trim());
-  if (!m) return 'grey';
-  const rgb = [m[1], m[2], m[3]].map((h) => Number.parseInt(h!, 16));
-  let best = 'grey';
-  let dist = Number.POSITIVE_INFINITY;
-  for (const [name, c] of FIGURE_COLOURS) {
-    const d = c.reduce((sum, v, i) => sum + (v - rgb[i]!) ** 2, 0);
-    if (d < dist) {
-      dist = d;
-      best = name;
-    }
+/**
+ * What of a shot's plan its blocking answers, hashed (docs/design/previz.md#shot-scoped-re-blocking): a shot blocked on
+ * another plan is blocked again.
+ */
+export function previzShotPlan(shot: DeskBrief['shots'][number]): string {
+  return fnv1a32(
+    JSON.stringify([
+      shot.durationSec,
+      shot.continuity,
+      shot.framing ?? null,
+      shot.movement ?? null,
+      shot.description,
+      shot.action,
+      shot.castIds,
+      shot.layout.map((l) => [l.castId, l.side, l.facing]),
+    ]),
+  )
+    .toString(16)
+    .padStart(8, '0');
+}
+
+/**
+ * The shots of a scene that restaging notes name (`C1·S3`, `S3`, `S2–S4`, `shot 3`), or null when a note names none of
+ * them: a note about the whole scene (docs/design/previz.md#shot-scoped-re-blocking).
+ */
+export function previzNotedShots(
+  notes: readonly string[],
+  brief: DeskBrief,
+  clipIndex: number,
+): Set<string> | null {
+  if (!notes.length) return null;
+  const named = new Set<string>();
+  for (const note of notes) {
+    const found = new Set<number>();
+    const range = (a: number, b: number) => {
+      for (let n = Math.min(a, b); n <= Math.max(a, b) && n - Math.min(a, b) < 60; n++) found.add(n);
+    };
+    // this scene's labels (C1·S3, C1·S2–S4); another scene's say nothing of this one
+    const rest = note
+      .replace(/\bC(\d+)\s*[·.]\s*S(\d+)(?:\s*[–-]\s*(?:C\d+\s*[·.]\s*)?S?(\d+)\b)?/gi, (_, c, a, b) => {
+        if (Number(c) === clipIndex + 1) range(Number(a), Number(b ?? a));
+        return ' ';
+      })
+      .replace(/\bS(\d+)\s*[–-]\s*S?(\d+)\b/g, (_, a, b) => {
+        range(Number(a), Number(b));
+        return ' ';
+      });
+    for (const m of rest.matchAll(/\b(?:S|shot\s*#?\s*)(\d+)\b/gi)) found.add(Number(m[1]));
+    const ids = [...found].map((n) => brief.shots[n - 1]?.id).filter((id): id is string => !!id);
+    if (!ids.length) return null;
+    for (const id of ids) named.add(id);
   }
-  return best;
+  return named;
+}
+
+/**
+ * The shots a restaging keeps as they were blocked (docs/design/previz.md#shot-scoped-re-blocking): when every note
+ * names shots of the scene, each other shot blocked before on the plan it has now (its `plan`; a staging that kept
+ * none, `samePlan`: the scene's plan unchanged since). None when that would keep every shot.
+ */
+export function previzKeptShots(
+  brief: DeskBrief,
+  clipIndex: number,
+  notes: readonly string[],
+  previous: { shots: readonly { shotId: string; marks: PrevizMark[]; plan?: string }[] } | null | undefined,
+  samePlan: boolean,
+): Map<string, PrevizMark[]> {
+  const kept = new Map<string, PrevizMark[]>();
+  const named = previzNotedShots(notes, brief, clipIndex);
+  if (!named || !previous) return kept;
+  const before = new Map(previous.shots.map((s) => [s.shotId, s]));
+  for (const s of brief.shots) {
+    const b = before.get(s.id);
+    if (named.has(s.id) || !b) continue;
+    if (b.plan !== undefined ? b.plan === previzShotPlan(s) : samePlan) kept.set(s.id, b.marks);
+  }
+  return kept.size >= brief.shots.length ? new Map() : kept;
 }
 
 /** A moment of a shot: a new pose, a turn or a look, `atSec` after the shot starts. */
@@ -514,6 +580,15 @@ export function blockingFromAnswer(
       heldBy: string | null;
     }[];
   },
+  /**
+   * A shot-scoped restaging (docs/design/previz.md#shot-scoped-re-blocking): the shots kept as they were blocked (their
+   * marks, whatever the answer says of them) and the set pieces they were blocked with, which stay; the answer may
+   * add pieces.
+   */
+  keep?: {
+    shots: ReadonlyMap<string, readonly PrevizMark[]>;
+    pieces: readonly (Omit<DeskBlockingPiece, 'model'> & { model?: string })[];
+  },
 ): {
   blocking: DeskBriefBlocking;
   marks: { shotId: string; marks: PrevizMark[] }[];
@@ -538,12 +613,22 @@ export function blockingFromAnswer(
   const within = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
   // the set pieces first: beats may face or look at them
-  const pieces: DeskBlockingPiece[] = [];
-  const pieceByLabel = new Map<string, string>();
-  for (const p of (answer.pieces ?? []).slice(0, PREVIZ_LIMITS.pieces)) {
+  // a stored piece's model the desk no longer has is a box
+  const pieces: DeskBlockingPiece[] = (keep?.pieces ?? []).map(({ model, ...p }) =>
+    model && (PREVIZ_MODELS as readonly string[]).includes(model) ? { ...p, model: model as PrevizModel } : p,
+  );
+  const pieceByLabel = new Map(pieces.map((p) => [p.label.toLowerCase(), p.id]));
+  const pieceIds = new Set(pieces.map((p) => p.id));
+  for (const p of answer.pieces ?? []) {
+    if (pieces.length >= PREVIZ_LIMITS.pieces) break;
     const label = p.label.trim().replace(/\s+/g, ' ').slice(0, 80);
     if (!label || ![p.x, p.z, p.width, p.depth, p.height].every(Number.isFinite)) continue;
-    const id = `piece-${pieces.length + 1}`;
+    // a kept piece stays where it was (the kept shots were blocked round it)
+    if (keep && pieceByLabel.has(label.toLowerCase())) continue;
+    let n = pieces.length + 1;
+    while (pieceIds.has(`piece-${n}`)) n++;
+    const id = `piece-${n}`;
+    pieceIds.add(id);
     const wanted = (p.model ?? '')
       .trim()
       .toLowerCase()
@@ -725,6 +810,22 @@ export function blockingFromAnswer(
     const inShot = [...new Set([...shot.castIds, ...shot.layout.map((l) => l.castId)])];
     const marks: Record<string, DeskBlockingMark> = {};
     const out: PrevizMark[] = [];
+    const held = keep?.shots.get(shot.id);
+    if (held) {
+      // kept as it was blocked: its marks as they were staged, corrections and all
+      for (const { castId, ...stored } of held) {
+        if (!inShot.includes(castId)) continue;
+        const mark = heldMark(stored);
+        marks[castId] = mark;
+        out.push({ castId, ...mark });
+        last.set(castId, mark);
+        if (!blocking.actors[castId])
+          blocking.actors[castId] = { x: mark.x, z: mark.z, facingDeg: mark.facingDeg, pose: mark.pose };
+      }
+      blocking.shots[shot.id] = marks;
+      kept.push({ shotId: shot.id, marks: out });
+      return;
+    }
     /** What each mark faces by name, resolved once every mark of the shot is placed. */
     const facing = new Map<string, string>();
     for (const [castId] of given.get(shot.id) ?? new Map())

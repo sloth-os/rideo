@@ -30,6 +30,8 @@ import {
   DialogueLevelSchema,
   DialogueModeSchema,
   DisclosurePositionSchema,
+  PrevizLookSchema,
+  PrevizModelIdSchema,
   ProjectKindSchema,
   PromptVersionSchema,
 } from './project';
@@ -88,7 +90,14 @@ export const ProjectSettingsPatchSchema = z
       .object({ mode: DialogueModeSchema, lipSync: z.boolean(), level: DialogueLevelSchema })
       .partial(),
     /** The Director's desk stage (docs/design/previz.md#the-stage). */
-    previz: z.object({ enabled: z.boolean(), blocking: z.boolean() }).partial(),
+    previz: z
+      .object({
+        enabled: z.boolean(),
+        blocking: z.boolean(),
+        model: PrevizModelIdSchema,
+        look: PrevizLookSchema,
+      })
+      .partial(),
     /** The storyboard stage (docs/design/storyboard.md). */
     storyboard: z
       .object({

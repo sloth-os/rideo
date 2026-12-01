@@ -10,9 +10,15 @@ import {
   lensFragment,
   MotionReferenceSchema,
   needsOwnRequest,
+  PREVIZ_COLOUR_VIDEO_PHRASE,
   PREVIZ_FRAME_LABEL,
+  PREVIZ_FRAME_LABEL_COLOUR,
+  PREVIZ_FRAME_LABEL_V5,
   PREVIZ_FRAME_PHRASE,
+  PREVIZ_FRAME_PHRASE_COLOUR,
+  PREVIZ_FRAME_PHRASE_V5,
   ProjectSettingsSchema,
+  previzFrameLabel,
   ShotSchema,
   shotContextOf,
   shotSeed,
@@ -189,6 +195,104 @@ describe('previz (docs/design/director-desk.md#previz-the-take-re-renders-the-st
     });
     expect(req.input.slice(1)).toEqual([{ type: 'image', uri: 'data:board', role: 'first_frame' }]);
     expect((req.input[0] as { text: string }).text).not.toContain('Video 1');
+  });
+
+  it('names each figure of a colour previz as a stand-in, in the take and the frame (docs/design/previz.md#the-render)', () => {
+    const colours = [
+      { name: 'Sammy', colour: 'orange' },
+      { name: 'Rosie', colour: 'blue' },
+    ];
+    const req = compileVideoRequest(
+      { ...vctx(), previzColours: colours },
+      {
+        referenceUris: ['data:sammy', 'data:rosie'],
+        attempt: 0,
+        limits: wan,
+        referenceVideoUri: 'data:previz',
+      },
+    );
+    const text = (req.input[0] as { text: string }).text;
+    expect(text).toContain(PREVIZ_COLOUR_VIDEO_PHRASE);
+    expect(text).not.toContain('white clay');
+    expect(text).toContain(
+      'In Video 1, Sammy is the orange figure on the left, Rosie is the blue figure on the right.',
+    );
+    expect(text).toContain(
+      "Video 1's figure colours only tell the figures apart: draw each character as their reference images show them, never in their figure's colour.",
+    );
+    expect(text).toContain('mannequins, a character in one flat colour');
+    // without a planned layout: who each colour is, on its own
+    const unplaced = compileVideoRequest(
+      { ...vctx({ ...previz, layout: [] }), previzColours: colours },
+      { referenceUris: ['data:sammy'], attempt: 0, limits: wan, referenceVideoUri: 'data:previz' },
+    );
+    expect((unplaced.input[0] as { text: string }).text).toContain(
+      'In Video 1, Sammy is the orange figure, Rosie is the blue figure.',
+    );
+    // a frame drawn on it: version 4's colour phrase and label, version 5's phrase, each with who is which colour
+    const v4 = compileShotPrompt({ ...vctx(), previzFrame: true, previzColours: colours }, 'keyframe');
+    expect(v4).toContain(PREVIZ_FRAME_PHRASE_COLOUR);
+    expect(v4).not.toContain(PREVIZ_FRAME_PHRASE);
+    expect(v4).toContain('In the previz, Sammy is the orange figure, Rosie is the blue figure.');
+    expect(v4).toContain("The previz's figure colours only tell the figures apart");
+    const v5 = compileShotPrompt(
+      {
+        ...vctx(),
+        settings: ProjectSettingsSchema.parse({ generation: { promptVersion: 5 } }),
+        previzFrame: true,
+        previzColours: colours,
+      },
+      'keyframe',
+    );
+    expect(v5).toContain(
+      `${PREVIZ_FRAME_PHRASE_V5} In the previz, Sammy is the orange figure, Rosie is the blue figure.`,
+    );
+    expect([previzFrameLabel(4), previzFrameLabel(4, true), previzFrameLabel(5, true)]).toEqual([
+      PREVIZ_FRAME_LABEL,
+      PREVIZ_FRAME_LABEL_COLOUR,
+      PREVIZ_FRAME_LABEL_V5,
+    ]);
+    // a clay previz: the prompts as before
+    const clay = compileShotPrompt({ ...vctx(), previzFrame: true }, 'keyframe');
+    expect(clay).toContain(PREVIZ_FRAME_PHRASE);
+    expect(clay).not.toContain('figure colours');
+  });
+
+  it("gives a shot its clip's colour previz figures, none for a clay one", () => {
+    const shot = f.shot({ characterIds: [sammy.id, rosie.id] });
+    const previzOf = (look: 'colour' | 'clay', status: 'ready' | 'staging' = 'ready') =>
+      f.clip({
+        shots: [shot],
+        previz: {
+          status,
+          jobId: null,
+          deskProject: 'p',
+          source: 'brief',
+          look,
+          subject: 's',
+          stateHash: null,
+          blocking: null,
+          cast: [
+            { castId: rosie.id, color: '#3d8bff', kind: 'person' },
+            { castId: sammy.id, color: '#ff8a3d', kind: 'person' },
+          ],
+          shots: [],
+          issues: [],
+          warnings: [],
+          notes: [],
+          stagedAt: null,
+          error: null,
+        },
+      });
+    const docs = (clip: ReturnType<typeof f.clip>) =>
+      f.docs({ characters: f.byId([sammy, rosie]), clips: f.byId([clip]) });
+    const colour = previzOf('colour');
+    expect(shotContextOf(shot, docs(colour), colour).previzColours).toEqual([
+      { name: 'Sammy', colour: 'orange' },
+      { name: 'Rosie', colour: 'blue' },
+    ]);
+    for (const clip of [previzOf('clay'), previzOf('colour', 'staging')])
+      expect(shotContextOf(shot, docs(clip), clip)).not.toHaveProperty('previzColours');
   });
 
   it('draws the storyboard frame from the previz, and outdates it when the previz changes', () => {

@@ -329,9 +329,9 @@ When the take has a critical issue, or its motion, physics, action, camera or id
 Return only JSON: {"overall":7,"motion":0.9,"physics":0.8,"action":0.9,"camera":0.8,"identity":0.9,"others":[],"issues":[{"time":2.5,"severity":"major","title":"...","detail":"..."}],"fix":""}`,
 
   'previz.block': `rideo-task: previz.block
-You are a film director blocking one scene on a 3D set before it is storyboarded: for every shot you put each cast member on a mark on the ground, facing a direction, in a pose, and say where they walk to during the shot. The 3D-Editor then solves each shot's camera from its planned framing and layout and renders a clay previz: the rough sketch and structure the storyboard and the video are made from.
+You are a film director blocking one scene on a 3D set before it is storyboarded: for every shot you put each cast member on a mark on the ground, facing a direction, in a pose, and say where they walk to during the shot. The 3D-Editor then solves each shot's camera from its planned framing and layout and renders the previz: the rough sketch and structure the storyboard and the video are made from.
 Coordinates are metres on the ground: x to the right and z toward the front of the set (the audience); the set spans x from -width/2 to width/2 and z from -depth/2 to depth/2. "facingDeg": 0 faces the front (+z), 90 faces right (+x), 180 faces the back (-z), -90 faces left (-x); someone who faces another faces toward their mark.
-You get the film's tone and style, the scene, the set the 3D-Editor built from the scene's words (its size, ground, landmarks with their label, shape, centre and size, the props with their size and who holds them), the 3D-Editor's built-in models a set piece may be ("models"), the cast (name, kind, height, and the opening mark the 3D-Editor gave them) and every shot in order: its "label" (S1, S2 …), length, continuity ("continuous" picks up where the shot before ended), framing, movement, description (its first frame), action, who is in it and its planned layout (where each is in the frame, left, centre or right, and which way they face: left, right, camera or away). "previous" is the blocking you made last time and "notes" what must change in it: change that and keep everything else.
+You get the film's tone and style, the scene, the set the 3D-Editor built from the scene's words (its size, ground, landmarks with their label, shape, centre and size, the props with their size and who holds them), the 3D-Editor's built-in models a set piece may be ("models"), the cast (name, kind, height, and the opening mark the 3D-Editor gave them) and every shot in order: its "label" (S1, S2 …), length, continuity ("continuous" picks up where the shot before ended), framing, movement, description (its first frame), action, who is in it and its planned layout (where each is in the frame, left, centre or right, and which way they face: left, right, camera or away). "previous" is the blocking you made last time and "notes" what must change in it: change that and keep everything else. A shot with "locked": true passed its review and is kept exactly as "previous" blocked it, and so are "previous"'s pieces: answer only the shots not locked, each continuing from where the shot before it leaves everyone and leaving everyone where a locked shot after it picks up, and add a piece only when a note needs one.
 Rules:
 - One geography for the whole scene: the landmarks and props stay where they are, and everyone is where the shot before left them unless the story moves them.
 - Every cast member a shot lists gets a mark in that shot ("name" as the cast gives it); nobody else does.
@@ -349,7 +349,7 @@ ${makerRubric('previz', { reviewer: 'a director, a director of photography and a
 Return only JSON: {"pieces":[{"label":"pine tree","model":"pine_tree","x":2.5,"z":-2,"width":1.5,"depth":1.5,"height":9,"rotationDeg":0}],"shots":[{"shot":"S1","marks":[{"name":"Rosie","x":-0.6,"z":0.4,"facingDeg":90,"faceTo":"Sammy","pose":"stand","toX":null,"toZ":null,"beats":[{"atSec":1,"lookAt":"pine tree","pose":"look_up"},{"atSec":2.5,"pose":"wave"}]}]}],"notes":"one sentence on the scene's geography"}`,
 
   'previz.review': `rideo-task: previz.review
-You are a director, a director of photography and a script supervisor reviewing the previz of one scene of an AI-generated film before it is storyboarded: its rough sketch and structure, staged in 3D and rendered in clay. Judge the structure only: who stands where, faces whom, moves where, in which pose, through which camera (position, angle, lens, shot size, move). Never judge the look: every figure is the same plain clay mannequin ("cast" gives each one's kind; each shot's "staged" says who stands where, facing which way, so tell them apart by it), the set is plain geometry and the light is flat; the storyboard paints all of it later.
+You are a director, a director of photography and a script supervisor reviewing the previz of one scene of an AI-generated film before it is storyboarded: its rough sketch and structure, staged in 3D and rendered in clay. Judge the structure only: who stands where, faces whom, moves where, in which pose, through which camera (position, angle, lens, shot size, move). Never judge the look: every figure is a plain mannequin, the same grey clay or each in its cast member's own plain colour ("cast" gives each one's figure: its colour and kind; each shot's "staged" says who stands where, facing which way), the set is plain geometry in plain colours and the light is flat; the storyboard paints all of it later.
 You get the film, the scene, its neighbours, the cast and every shot in order (its "index", label, length, camera as staged, description, action, who is in it, where the desk put everyone ("staged") and the desk's checks ("issues")), each followed by its strip ("Shot <label> (start, middle, end):", three frames of its clip side by side), and the notes the staging addressed. "video" says what the video model renders well and badly.
 Score each dimension 0–10 (${REVIEW_RUBRICS.previz.scale}):
 ${rubricLines('previz')}
@@ -717,11 +717,32 @@ export class LlmTasks {
       pauses?: EndpointPauses;
       /** Each family's fallback on another provider (docs/design/ai-gateway.md#outages). */
       fallbacks?: { text?: LlmAdapter; vision?: LlmAdapter; omni?: LlmAdapter };
+      /**
+       * Another model on the text model's endpoint, for a task a project gives its own model (the previz's blocking:
+       * settings.previz.model); absent: such tasks run on the text model.
+       */
+      textModel?: (model: string) => LlmAdapter;
     } = {},
   ) {}
 
+  /** The adapters made for other models on the text endpoint, by model. */
+  private readonly textModels = new Map<string, LlmAdapter>();
+
+  /** The text model's endpoint with model `model` (the text model itself when it is that one, or none can be made). */
+  private textAdapter(model: string | undefined): LlmAdapter {
+    if (!model || model === this.text.model || !this.deps.textModel) return this.text;
+    let a = this.textModels.get(model);
+    if (!a) {
+      a = this.deps.textModel(model);
+      this.textModels.set(model, a);
+    }
+    return a;
+  }
+
   /** The fallback of an adapter's family: the text model's, vision's or the audio-visual model's. */
   private fallbackOf(adapter: LlmAdapter): LlmAdapter | undefined {
+    // a project's own model on the text endpoint falls back to the text model
+    for (const a of this.textModels.values()) if (a === adapter) return this.text;
     const f = this.deps.fallbacks;
     if (adapter === this.text) return f?.text;
     if (adapter === this.vision) return f?.vision;
@@ -887,11 +908,13 @@ export class LlmTasks {
       watcher?: 'vision' | 'omni';
       /** At most this many tokens of reasoning (docs/design/ai-gateway.md#reasoning); unset: the model's own. */
       reasoningBudget?: number;
+      /** A text task's own model on the text model's endpoint (the previz's blocking model); unset: the text model. */
+      model?: string;
     } = {},
   ): Promise<T> {
     const watching = !!opts.video?.length;
     const system = (opts.version === 2 ? SYSTEM_PROMPTS_V2[task] : undefined) ?? SYSTEM_PROMPTS[task];
-    let adapter = opts.images?.length ? this.vision : this.text;
+    let adapter = opts.images?.length ? this.vision : this.textAdapter(opts.model);
     if (opts.audio?.length) {
       if (!this.deps.audio)
         throw new AppError('llm_error', 'no audio-capable model is configured', [], false);
@@ -1244,12 +1267,14 @@ export class LlmTasks {
    * qwen4-max reasoned through all 32,000 of a re-blocking's tokens and answered nothing: its reasoning is capped at
    * PREVIZ_BLOCK_REASONING_TOKENS, which leaves the answer its own room.
    */
-  blockScene(input: PrevizBlockInput, signal?: AbortSignal): Promise<PrevizBlockOutput> {
+  blockScene(input: PrevizBlockInput, signal?: AbortSignal, model?: string): Promise<PrevizBlockOutput> {
     return this.run('previz.block', PrevizBlockOutputSchema, input, {
       temperature: 0.3,
       maxTokens: 16000,
       reasoningBudget: PREVIZ_BLOCK_REASONING_TOKENS,
       signal,
+      // the project's blocking model (settings.previz.model), on the text endpoint
+      ...(model ? { model } : {}),
     });
   }
 

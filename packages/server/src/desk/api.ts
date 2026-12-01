@@ -269,7 +269,7 @@ export class DeskSession {
    */
   async render(
     project: string,
-    opts: { width: number; height: number; quality?: 'draft' | 'standard' },
+    opts: { width: number; height: number; quality?: 'draft' | 'standard'; look?: 'colour' | 'clay' },
     onProgress?: (done: number, total: number) => void,
   ): Promise<ExportedFile[]> {
     const job = await this.call<{ export: string }>('export_video', {
@@ -278,7 +278,7 @@ export class DeskSession {
       width: opts.width,
       height: opts.height,
       quality: opts.quality ?? 'draft',
-      look: 'clay',
+      look: opts.look ?? 'clay',
       passes: ['beauty'],
       outputs: { clips: true, posters: true, contact_sheet: false, sequence: false },
     });

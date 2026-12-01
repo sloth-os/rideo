@@ -84,6 +84,48 @@ test('stages every storyboarded scene, reviews the previz and approves it for th
     expect(shot.motionReference).toMatchObject({ mode: 'previz' });
 });
 
+test("sets the previz's blocking model and look in the project settings, and stages with them", async ({
+  page,
+  request,
+}, testInfo) => {
+  test.setTimeout(300_000);
+  const mobile = testInfo.project.name === 'mobile';
+  const api = new Api(request);
+  const pid = await atTheDesk(api, `Previz settings (${testInfo.project.name})`);
+  const previz = async () =>
+    (await api.call<any>('GET', `/projects/${pid}/state`)).docs.project.settings.previz;
+  await page.goto(`/p/${pid}/overview`);
+  await page.getByTestId('open-settings').click();
+  const model = page.getByTestId('previz-model');
+  const look = page.getByTestId('previz-look');
+  // the defaults: the text model, in colour
+  await expect(model).toHaveValue('auto');
+  await expect(look).toHaveValue('colour');
+  await model.scrollIntoViewIfNeeded();
+  await noSidewaysScroll(page);
+  await model.fill('kimi-k3.1-pro');
+  await look.selectOption('clay');
+  await page.getByTestId('settings-save').click();
+  await expect.poll(previz).toMatchObject({ model: 'kimi-k3.1-pro', look: 'clay' });
+  // the model needs the blocking on; an emptied model is the text model's
+  await page.getByTestId('open-settings').click();
+  await expect(model).toHaveValue('kimi-k3.1-pro');
+  await page.locator('input[name="previzBlocking"]').uncheck();
+  await expect(model).toBeDisabled();
+  await page.locator('input[name="previzBlocking"]').check();
+  await model.fill('');
+  await look.selectOption('colour');
+  await page.getByTestId('settings-save').click();
+  await expect.poll(previz).toMatchObject({ blocking: true, model: 'auto', look: 'colour' });
+  // a staging renders in the look the settings give
+  await deskFromOverview(page, pid, mobile);
+  await page.getByTestId('generate-previz').click();
+  const scene = page.getByTestId('desk-scene').first();
+  await expect(scene).toHaveAttribute('data-state', 'ready', { timeout: 180_000 });
+  const clips = (await api.call<any>('GET', `/projects/${pid}/state`)).docs.clips;
+  expect(Object.values<any>(clips)[0].previz).toMatchObject({ status: 'ready', look: 'colour' });
+});
+
 test('the desk opens on the staging that rendered the previz, and renders a change made on it', async ({
   page,
   request,

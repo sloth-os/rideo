@@ -5,6 +5,7 @@ import {
   formatDuration,
   isTerminalJob,
   LATEST_PROMPT_VERSION,
+  type PrevizLook,
   type ProjectSettings,
   withSettingsDefaults,
   workflowFor,
@@ -77,7 +78,8 @@ function SettingsDialog({
           disclosure: s.disclosure,
           dialogue: s.dialogue,
           storyboard: s.storyboard,
-          previz: s.previz,
+          // an empty blocking model is the text model's
+          previz: { ...s.previz, model: s.previz.model.trim() || 'auto' },
           feedback: s.feedback,
           review: s.review,
           brief: s.brief,
@@ -401,14 +403,39 @@ function SettingsDialog({
               'previzEnabled',
             )}
             {toggle(
-              'Block each scene with the text model: marks, poses and walks per shot',
+              'Block each scene with a model: marks, poses and walks per shot',
               s.previz.blocking,
               (v) => setS({ ...s, previz: { ...s.previz, blocking: v } }),
               'previzBlocking',
             )}
+            <Field label="Blocking model (auto: the text model)">
+              <Input
+                value={s.previz.model}
+                placeholder="auto"
+                maxLength={120}
+                spellCheck={false}
+                autoCapitalize="off"
+                autoCorrect="off"
+                disabled={!s.previz.blocking}
+                onChange={(e) => setS({ ...s, previz: { ...s.previz, model: e.target.value } })}
+                data-testid="previz-model"
+              />
+            </Field>
+            <Field label="Previz look">
+              <Select
+                value={s.previz.look}
+                onChange={(e) => setS({ ...s, previz: { ...s.previz, look: e.target.value as PrevizLook } })}
+                data-testid="previz-look"
+              >
+                <option value="colour">Colour: each cast member and thing in its own plain colour</option>
+                <option value="clay">Clay: every figure and thing grey</option>
+              </Select>
+            </Field>
           </div>
           <p className="mt-2 text-[12px] text-muted">
             Off: the project goes from Resources to the Storyboard, which draws its frames without a previz.
+            The blocking model is any model the text model’s endpoint serves; a new model or look applies from
+            the next staging.
           </p>
         </div>
         <div className="rounded-[var(--radius-control)] border border-border p-3">

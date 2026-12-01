@@ -44,10 +44,13 @@ one job: the look.
   it, recording its gate as approved by the system with `skipped: true` (no tag). The desk stage is skipped while
   `settings.previz.enabled` is off, so a project without previz goes Resources → Storyboard as before. Reopening the
   stage stays possible: turn the previz on, then reopen the Director's desk.
-- **The setting.** `settings.previz` is `{ enabled, blocking }` (Overview → Settings → Director's desk):
+- **The setting.** `settings.previz` is `{ enabled, blocking, model, look }` (Overview → Settings → Director's desk):
   `enabled` is off in the schema (stored projects keep their workflow) and on for new projects when the server has a
-  3D-Editor ([configuration](#configuration)); `blocking` (on) lets the text model [block](#the-blocking) each scene,
-  else the 3D-Editor's brief staging alone places the cast (no one moves).
+  3D-Editor ([configuration](#configuration)); `blocking` (on) lets a model [block](#the-blocking) each scene, else the
+  3D-Editor's brief staging alone places the cast (no one moves); `model` is the model that blocks (`auto`, the
+  default: the text model; any other id is a model the text model's endpoint serves, such as `kimi-k3.1-pro`: the
+  blocking's own model, not the text model's); `look` is how the clips are [rendered](#the-render) (`colour`, the
+  default, or `clay`). A new model or look applies from the next staging.
 
 ## The section
 
@@ -102,9 +105,10 @@ previz yet), waits, then queues the [previz review](#the-review) once every scen
 3. **The results**: `desk_shot_results` gives each shot's camera (lens, move), where everyone stands and walks and the
    desk's checks (`line_crossed`, `subject_out_of_frame`, `walks_on_water`, `plan_mismatch` …), kept as the scene's
    issues.
-4. **The render**: `export_video {preset: 'reference', look: 'clay', passes: ['beauty'], quality: 'draft', outputs:
-   {clips, posters}}` at the project's [desk format](director-desk.md#the-brief), polled with `export_status`. Each
-   clip carries its host shot id; rideo downloads every clip and its poster with the 3D-Editor's token.
+4. **The render**: `export_video {preset: 'reference', look: settings.previz.look, passes: ['beauty'], quality:
+   'draft', outputs: {clips, posters}}` at the project's [desk format](director-desk.md#the-brief), polled with
+   `export_status` ([the render](#the-render)). Each clip carries its host shot id; rideo downloads every clip and its
+   poster with the 3D-Editor's token.
 5. **Attached**: each clip becomes a video resource (role `previz`, its poster with it) that its shot follows
    (`motionReference: {resourceId, mode: 'previz'}`), and the shot's camera takes the staged lens and move, as the
    desk's Send does ([the result](director-desk.md#the-result)). Earlier previz clips stay among the project's
@@ -132,7 +136,8 @@ them back together.
 
 ## The blocking
 
-`previz.block` (text model) blocks one scene in the 3D-Editor's coordinates: metres, x to the right and z toward the
+`previz.block` (`settings.previz.model` on the text model's endpoint; `auto`: the text model) blocks one scene in the
+3D-Editor's coordinates: metres, x to the right and z toward the
 front of the set (the audience), `facingDeg` 0 toward the front, 90 to the right, 180 away, −90 to the left. It gets
 the film's tone and style, the scene (heading, time of day, continuity, summary), the set (its size, ground, interior,
 landmarks with their labels, shapes, positions and sizes, the props and who holds them), the cast (name, kind, height,
@@ -183,17 +188,69 @@ within 0.9 m of the mark sits on the ground (`seatNear`); a hugging mark's gestu
 wave, point, reach …) are left out; a `stumble` lands 0.4 s before the shot's middle (the strip's middle frame shows
 it), a `sit_ground` follows a second later when no fall does, and a walk with a trip arrives where the stumble is.
 
+The blocking model is asked as the text model is (streamed, with a reasoning budget), and its calls are its own
+endpoint for [pauses](ai-gateway.md#outages): one that keeps failing for load falls back to the text model; one the
+endpoint does not serve fails the staging with the endpoint's answer. The stored blocking names the model it asked.
+
+### Shot-scoped re-blocking
+
+A restaging whose notes all name shots of the scene (`C1·S3`, `S3`, `S2–S4`, `shot 3`: a review's `restage_scene`
+fix about one shot is prefixed with its label, and a `revise_shot` fix's note names the shot it revised) blocks only
+those shots again (`previzKeptShots`). Every other shot keeps its marks as they were staged, and the scene keeps the set
+pieces they were blocked with, so what a review passed is not lost to a new answer, and fixes add up from round to
+round:
+
+- **Kept**: a shot the notes do not name that was blocked before on the plan it has now: each stored shot carries
+  `plan` (`previzShotPlan`, a hash of its length, continuity, framing, movement, description, action, cast and
+  layout); a shot revised since is blocked again. A staging stored before shots carried a `plan` keeps its shots only
+  while the scene's plan is unchanged (its `subject`). A note that names no shot, a new shot plan, or every shot kept
+  blocks the whole scene again.
+- **The model** gets every shot as before, the kept ones `"locked": true`, and the blocking it staged last time: it
+  answers the other shots, continuing from where the shot before leaves everyone and leaving everyone where a locked
+  shot after picks up. Whatever it says of a locked shot is not used: `blockingFromAnswer` takes the kept marks as
+  they were (corrections and all), and the kept pieces with their ids (beats name them); a piece it adds gets the next
+  free id.
+- **The desk's checks** of the kept shots stay as they were: only the problems of the shots blocked again go back to
+  the model, and they alone decide the best pass.
+- **Stored**: each kept shot is `kept: true` in the scene's blocking; the log says how many shots were kept.
+
 The 3D-Editor stages the marks as a SceneBlocking import does: a CONSTANT key at each shot's first frame, a walk to
 `toX`/`toZ` over the shot, a jump between two shots in a pre-roll gap no clip shows; the beats are keyed at their
 moments (a pose blended in, a turn toward its target, the head tracking a look); the cameras are solved for the marks,
 fitted to the planned layouts and turned (15°, 30° or 45° round their target, on their side of the line) to see past
 a set piece that blocks them.
 
+## The render
+
+`settings.previz.look` picks how the clips are drawn; each clip's previz records the look it was rendered in
+(`previz.look`, `clay` for clips rendered before it):
+
+- **`colour`** (the default): the 3D-Editor's colour look, the clay's matte surfaces and plain light, each in its own
+  colour: every cast member's figure in its colour from the desk's cast palette (orange, blue, green, purple …, in cast
+  order), each set piece in its model's colour (a pine green, the stream blue, a rock grey; a textured model its
+  texture's mean colour). Who is who reads at a glance, for a person, the reviewer and the models.
+- **`clay`**: every surface the same grey, the figures told apart by the desk's line of each shot alone.
+
+Guidance for previs made for AI video colours each character distinctly and names the colours in the prompts, so that
+the models tell the figures apart (Morphic's previs guide; "The Previs Has to Be Ugly"); nothing measured whether a
+video model carries a figure's colour into its result, so every prompt that sends a colour previz says the colours are
+stand-ins. With a colour previz:
+
+- the [review](#the-review) is told each figure's colour ("the orange mannequin (person)"), and still never judges
+  the look;
+- a storyboard frame drawn on it names them after the previz phrase ("In the previz, Sammy is the orange figure, Rosie
+  is the blue figure." and "The previz's figure colours only tell the figures apart: draw each character as their
+  reference images show them, never in their figure's colour.");
+- a video that follows it names them the same way, in its layout line when it has one ("In Video 1, Sammy is the
+  orange figure on the left …") and "Video 1's figure colours only tell the figures apart …".
+
+A project whose clips were rendered in clay keeps its prompts byte for byte.
+
 ## The review
 
 `previz.review` reviews the previz of every storyboarded scene, one vision call per scene (`judgeSamples` answers,
 averaged), as a director, a director of photography and a script supervisor would review a previz: the structure,
-never the look (the figures are clay mannequins, one colour each).
+never the look (the figures are mannequins, each in its cast member's colour or all grey clay: [the render](#the-render)).
 
 | Dimension | What 10 means |
 |---|---|
@@ -205,8 +262,9 @@ never the look (the figures are clay mannequins, one colour each).
 | `pacing` | Shot lengths and the moves' timing fit the beats: walks finish within their shot, nothing rushed or idle |
 | `feasibility` | The video model can render each shot as staged: one clear action, few people, simple paths |
 
-- **What it sees**: the film, the scene and its neighbours, the cast with their figures' kinds (the figures are
-  uniform clay mannequins: the desk's line of each shot says who stands where), every shot (label, length, camera as
+- **What it sees**: the film, the scene and its neighbours, the cast with their figures (a colour previz: each one's
+  colour and kind, "the orange mannequin (person)"; a clay one: "a clay mannequin", the desk's line of each shot
+  saying who stands where), every shot (label, length, camera as
   staged, description, action, who is in it, where the desk put everyone, the desk's issues for it) followed by its
   strip: the clip's first, middle and last frames side by side
   ("Shot C1·S3 (start, middle, end):"), and the notes the staging addressed.
@@ -230,8 +288,9 @@ finished keyframe: the previz poster is the first image ("the approved previz of
 and the request says to keep its composition, camera, lens and framing and every figure's and object's position,
 size, pose and facing exactly, and to finish it: clean line art, full colour, richer lighting, rendering and
 post-processing in the film's look, every figure and place as its references show it, no clay, grey or untextured
-surface left. The scene's opening frame is not given (the previz holds the layout, version 4's rule). Version 4
-projects keep their phrase byte for byte.
+surface left; a colour previz's figures are named by colour, as stand-ins ([the render](#the-render)). The scene's
+opening frame is not given (the previz holds the layout, version 4's rule). Version 4 projects keep their phrase byte
+for byte.
 
 The storyboard review is unchanged: it reviews the frames as frames.
 
@@ -269,12 +328,16 @@ One 3D-Editor container serves the desk page to browsers (`RIDEO_DESK_URL`) and 
 
 - Unit: the stage table, skipping and the requirements (`packages/shared/test/workflow.test.ts`,
   `previz.test.ts`), the review's subject and fixes (`ai-review.test.ts`), the blocking schema and its conversion
-  (`previz.test.ts`), the blocking's input (`packages/server/test/unit/previz-input.test.ts`), a waiting job's
-  params (`queue.test.ts`).
+  (`previz.test.ts`), shot-scoped re-blocking (the notes' shots, the plans, the kept marks and pieces:
+  `previz.test.ts`), the colour legend of the frame and video prompts (`prompt.test.ts`), the settings and their patch
+  (`settings.test.ts`), the blocking's input and model (`packages/server/test/unit/previz-input.test.ts`,
+  `llm-tasks.test.ts`), a waiting job's params (`queue.test.ts`).
 - Integration (`packages/server/test/integration/previz.test.ts`, the fake 3D-Editor of
   `packages/mock-gateway/src/desk.ts`, which renders with ffmpeg): staging every scene, attaching clips and the desk
   state, the checked blocking, set pieces and beats, a scene's staging requests merged, a failed staging, a review
-  round that restages, rendering a person's desk state, the gate and autopilot, and the stage skipped with the previz
-  off; the 3D-Editor client against the fake MCP server (`desk-api.test.ts`).
+  round that restages, a restaging that keeps the shots its notes do not name, the blocking model and the look a
+  project sets, rendering a person's desk state, the gate and autopilot, and the stage skipped with the previz off;
+  the 3D-Editor client against the fake MCP server (`desk-api.test.ts`).
 - E2E (`e2e/previz.spec.ts`, desktop and mobile; the fake 3D-Editor served beside the mock desk page): the section,
-  staging, the clips, the review, the gate; the desk opened from the section (`e2e/director-desk.spec.ts`).
+  staging, the clips, the review, the gate, the blocking model and look set in the settings dialog; the desk opened
+  from the section (`e2e/director-desk.spec.ts`).

@@ -190,9 +190,14 @@ export async function shotBoard(deps: HandlerDeps, ctx: JobContext) {
       shotRefs,
       withScene ? await deps.media.pngDataUri(ctx.job.projectId, sceneFrame, 1024) : null,
     );
-    // A previz shot is drawn from its clay render's first frame (docs/design/director-desk.md#previz-the-take-re-renders-the-staged-shot)
+    // A previz shot is drawn from its render's first frame (docs/design/director-desk.md#previz-the-take-re-renders-the-staged-shot)
     const previzFrame = await previzFrameUri(deps, ctx, shot, docs, dir);
-    const refs = withPrevizFrame(view.refs, previzFrame, previzFrameLabel(promptVersionOf(settings)));
+    const refs = withPrevizFrame(
+      view.refs,
+      previzFrame,
+      // a colour previz is labelled as one (docs/design/previz.md#the-render)
+      previzFrameLabel(promptVersionOf(settings), !!baseCtx.previzColours?.length),
+    );
     const shotCtx: ShotContext = {
       ...baseCtx,
       sceneReference: view.sceneReference,

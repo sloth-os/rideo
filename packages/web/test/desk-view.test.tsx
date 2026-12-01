@@ -90,6 +90,7 @@ function show(opts: { previz?: boolean; stage?: string; failed?: boolean } = {})
       jobId: null,
       deskProject: `rideo-${base.project.id}-${staged.id}`,
       source: 'brief',
+      look: 'colour',
       subject: previzSubject(docs, staged.id)!,
       stateHash: null,
       blocking: null,

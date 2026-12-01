@@ -225,6 +225,9 @@ export function createStudio(
         { metrics, log: log.child({ component: 'llm' }) },
       ),
       ...(config.voiceJudge ? { audio: createAdapter(proxy, config.voiceJudge) } : {}),
+      // A project's own model on the text endpoint (the previz's blocking: docs/design/previz.md#the-setting)
+      textModel: (model: string) =>
+        createAdapter(proxy, { ...config.llm, model }, config.llmTimeoutMs, config.llmMaxOutputTokens),
       // The audio-visual model (docs/design/continuity.md#quality-checks-in-the-gate)
       ...(config.omni
         ? { omni: createAdapter(proxy, config.omni, config.llmTimeoutMs, config.llmMaxOutputTokens) }

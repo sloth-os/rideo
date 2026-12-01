@@ -22,9 +22,11 @@ import {
   type ProjectDocs,
   plural,
   previzEnabled,
+  previzKeptShots,
   previzNeedsStaging,
   previzProjectName,
   previzRequirement,
+  previzShotPlan,
   previzState,
   previzSubject,
   storyboardClips,
@@ -150,6 +152,8 @@ export function previzBlockInput(
   notes: string[],
   /** The blocking to change (the last pass's); default: the clip's previz when there are notes. */
   previous?: PreviousBlocking | null,
+  /** Shots kept as `previous` blocked them (docs/design/previz.md#shot-scoped-re-blocking). */
+  locked?: ReadonlySet<string>,
 ): PrevizBlockInput {
   const before: PreviousBlocking | null =
     previous !== undefined
@@ -222,6 +226,7 @@ export function previzBlockInput(
         side: l.side,
         facing: l.facing,
       })),
+      ...(locked?.has(s.id) ? { locked: true } : {}),
     })),
     models: [...PREVIZ_MODELS],
     previous: before
@@ -362,6 +367,32 @@ export async function previzStage(deps: HandlerDeps, ctx: JobContext) {
             ctx.progress(0.15, 1, 'blocking the scene');
             const set = await desk.stagedBlocking(deskProject);
             const labels = new Map(brief.shots.map((s, i) => [s.id, `S${i + 1}`]));
+            // notes that all name shots block only those (and the shots whose plan changed): the others keep their
+            // marks and the set pieces they were blocked with (docs/design/previz.md#shot-scoped-re-blocking)
+            const stored = clip.previz?.blocking ?? null;
+            const keepShots = previzKeptShots(
+              brief,
+              clip.index,
+              notes,
+              stored,
+              clip.previz?.subject === subject,
+            );
+            const keep = keepShots.size ? { shots: keepShots, pieces: stored?.pieces ?? [] } : undefined;
+            const locked = new Set(keepShots.keys());
+            const lockedLabels = new Set([...locked].map((id) => labels.get(id)));
+            const unlocked = (problem: string) => !lockedLabels.has(problem.slice(0, problem.indexOf(':')));
+            if (keep) {
+              ctx.log.info(
+                { ...log, kept: keepShots.size, shots: brief.shots.length },
+                'previz blocking kept for the shots the notes do not name',
+              );
+              ctx.progress(
+                0.15,
+                1,
+                `blocking ${plural(brief.shots.length - keepShots.size, 'shot')} again, ${keepShots.size} kept`,
+              );
+            }
+            const blockingModel = settings.model && settings.model !== 'auto' ? settings.model : undefined;
             try {
               // Blocked, staged and checked; what the desk's checks say the blocking can fix goes back to the text
               // model, up to PREVIZ_BLOCKING_CHECKS times (docs/design/previz.md#staging-a-scene)
@@ -382,14 +413,17 @@ export async function previzStage(deps: HandlerDeps, ctx: JobContext) {
                 let problems: string[];
                 try {
                   const answer = await deps.llm.blockScene(
-                    previzBlockInput(docs, clip, brief, set, kinds, passNotes, previous),
+                    previzBlockInput(docs, clip, brief, set, kinds, passNotes, previous, locked),
                     ctx.signal,
+                    // the project's blocking model (settings.previz.model), else the text model
+                    blockingModel,
                   );
-                  made = blockingFromAnswer(answer, brief, { ...set.set, props: set.props });
+                  made = blockingFromAnswer(answer, brief, { ...set.set, props: set.props }, keep);
                   await desk.deleteProject(deskProject);
                   await desk.createProject(deskProject);
                   report = await desk.stageBrief(deskProject, brief, made.blocking as DeskBriefBlocking);
-                  problems = blockingProblems(await desk.shotResults(deskProject), labels);
+                  // the kept shots' checks stay as they were: only the shots blocked again are blocked again for them
+                  problems = blockingProblems(await desk.shotResults(deskProject), labels).filter(unlocked);
                 } catch (err) {
                   // the first blocking failing stages the brief alone (below); a later one keeps the best so far
                   if (!pass || ctx.signal.aborted) throw err;
@@ -429,7 +463,17 @@ export async function previzStage(deps: HandlerDeps, ctx: JobContext) {
                     .join('; ')
                     .slice(0, 400)})`,
                 );
-              blocking = { model: deps.llm.text.model, shots: best!.made.marks, pieces: best!.made.pieces };
+              const planOf = new Map(brief.shots.map((s) => [s.id, previzShotPlan(s)]));
+              blocking = {
+                model: blockingModel ?? deps.llm.text.model,
+                // each shot with the plan it was blocked on, and whether it was kept as it was
+                shots: best!.made.marks.map((s) => ({
+                  ...s,
+                  ...(planOf.has(s.shotId) ? { plan: planOf.get(s.shotId)! } : {}),
+                  ...(keepShots.has(s.shotId) ? { kept: true } : {}),
+                })),
+                pieces: best!.made.pieces,
+              };
             } catch (err) {
               if (ctx.signal.aborted) throw err;
               const e = toAppError(err);
@@ -455,7 +499,8 @@ export async function previzStage(deps: HandlerDeps, ctx: JobContext) {
         ctx.progress(0.3, 1, `rendering ${plural(brief.shots.length, 'shot')}`);
         const files = await desk.render(
           deskProject,
-          { width: brief.width, height: brief.height },
+          // each cast member and thing in its own plain colour, or grey clay (settings.previz.look)
+          { width: brief.width, height: brief.height, look: settings.look ?? 'colour' },
           (done, total) =>
             ctx.progress(0.3 + 0.5 * (total ? done / total : 0), 1, `rendering: ${done} of ${total} frames`),
         );
@@ -561,6 +606,7 @@ export async function previzStage(deps: HandlerDeps, ctx: JobContext) {
         jobId: ctx.job.id,
         deskProject,
         source,
+        look: settings.look ?? 'colour',
         subject,
         stateHash: deskState.media.hash,
         blocking: staged.blocking,

@@ -109,6 +109,7 @@ describe('the blocking input', () => {
         jobId: null,
         deskProject: 'rideo-p-c',
         source: 'brief' as const,
+        look: 'clay' as const,
         subject: 'x',
         stateHash: null,
         blocking: { model: 'm', shots: marks, pieces: [] },
@@ -125,5 +126,13 @@ describe('the blocking input', () => {
     expect(
       previzBlockInput(docs, withPreviz, brief, staged, new Map(), ['Keep them apart.']).previous,
     ).toEqual(pass.previous);
+  });
+
+  it('marks the shots a shot-scoped restaging keeps as locked (docs/design/previz.md#shot-scoped-re-blocking)', () => {
+    const { docs, clip, staged, brief, s1 } = setup();
+    const locked = previzBlockInput(docs, clip, brief, staged, new Map(), ['S2: x'], null, new Set([s1.id]));
+    expect(locked.shots[0]).toMatchObject({ label: 'S1', locked: true });
+    const open = previzBlockInput(docs, clip, brief, staged, new Map(), ['S1: x'], null, new Set());
+    expect(open.shots[0]).not.toHaveProperty('locked');
   });
 });

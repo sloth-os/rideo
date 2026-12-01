@@ -261,6 +261,88 @@ describe('the previz of the Director’s desk', () => {
     );
   }, 300_000);
 
+  it('blocks with the model and renders in the look the project sets (docs/design/previz.md#the-setting)', async () => {
+    const pid = await atTheDesk({ storyboard: { scenes: 1 } });
+    const before = desk.calls.length;
+    // the defaults: the text model, in colour
+    await staged(pid);
+    const [first] = await clipsOf(pid);
+    expect(stack.gw.counters.lastModels['previz.block']).toBe(first!.previz!.blocking!.model);
+    expect(first!.previz!.look).toBe('colour');
+    const looks = () =>
+      desk.calls
+        .slice(before)
+        .filter((c) => c.tool === 'export_video')
+        .map((c) => c.args.look);
+    expect(looks()).toEqual(['colour']);
+    // another model on the text endpoint, and clay
+    await stack.api('PATCH', `/projects/${pid}`, {
+      settings: { previz: { model: 'kimi-k3.1-pro', look: 'clay' } },
+    });
+    const project = (await state(pid)).docs.project;
+    expect(project.settings.previz).toMatchObject({
+      enabled: true,
+      blocking: true,
+      model: 'kimi-k3.1-pro',
+      look: 'clay',
+    });
+    const job = await stack.api<Job>('POST', `/projects/${pid}/clips/${first!.id}/previz`, {});
+    expectSucceeded(await stack.waitJob(pid, job.id, 180_000));
+    const [second] = await clipsOf(pid);
+    expect(stack.gw.counters.lastModels['previz.block']).toBe('kimi-k3.1-pro');
+    expect(second!.previz).toMatchObject({ look: 'clay', blocking: { model: 'kimi-k3.1-pro' } });
+    expect(looks()).toEqual(['colour', 'clay']);
+    // MCP sets them as REST does
+    await client.callTool({
+      name: 'project_update',
+      arguments: { projectId: pid, settings: { previz: { model: 'auto', look: 'colour' } } },
+    });
+    expect((await state(pid)).docs.project.settings.previz).toMatchObject({ model: 'auto', look: 'colour' });
+  }, 300_000);
+
+  it('blocks again only the shots its notes name, the others kept as they were (docs/design/previz.md#shot-scoped-re-blocking)', async () => {
+    const pid = await atTheDesk({ storyboard: { scenes: 1 } });
+    await staged(pid);
+    const [clip] = await clipsOf(pid);
+    const shots = [...clip!.shots].sort((a, b) => a.index - b.index);
+    expect(shots.length).toBeGreaterThan(1);
+    const before = clip!.previz!.blocking!;
+    // each shot carries the plan it was blocked on
+    for (const b of before.shots) expect(b.plan).toMatch(/^[0-9a-f]{8}$/);
+    const label = (i: number) => `C${clip!.index + 1}·S${i + 1}`;
+    const job = await stack.api<Job>('POST', `/projects/${pid}/clips/${clip!.id}/previz`, {
+      notes: [`${label(0)}: stage the first shot further right`],
+    });
+    expectSucceeded(await stack.waitJob(pid, job.id, 180_000));
+    const input = stack.gw.counters.lastInputs['previz.block'] as {
+      shots: { label: string; locked?: boolean }[];
+    };
+    expect(input.shots.map((s) => !!s.locked)).toEqual(shots.map((_, i) => i !== 0));
+    const [after] = await clipsOf(pid);
+    const blocking = after!.previz!.blocking!;
+    for (const [i, shot] of shots.entries()) {
+      const was = before.shots.find((b) => b.shotId === shot.id)!;
+      const now = blocking.shots.find((b) => b.shotId === shot.id)!;
+      if (i === 0) {
+        // the named shot blocked again (the mock stages a named shot 0.5 m further right)
+        expect(now.kept).toBeUndefined();
+        if (now.marks.length) expect(now.marks[0]!.x).toBeCloseTo(was.marks[0]!.x + 0.5, 5);
+      } else {
+        expect(now.kept).toBe(true);
+        expect(now.marks).toEqual(was.marks);
+      }
+    }
+    // a note about the whole scene blocks every shot again
+    const all = await stack.api<Job>('POST', `/projects/${pid}/clips/${clip!.id}/previz`, {
+      notes: ['Keep one screen direction through the scene'],
+    });
+    expectSucceeded(await stack.waitJob(pid, all.id, 180_000));
+    const whole = stack.gw.counters.lastInputs['previz.block'] as { shots: { locked?: boolean }[] };
+    expect(whole.shots.some((s) => s.locked)).toBe(false);
+    const [last] = await clipsOf(pid);
+    expect(last!.previz!.blocking!.shots.some((b) => b.kept)).toBe(false);
+  }, 300_000);
+
   it('keeps the best blocking when blocking again after the checks fails', async () => {
     const pid = await atTheDesk({ storyboard: { scenes: 1 } });
     const sceneId = (await state(pid)).docs.screenplay.scenes[0].id;

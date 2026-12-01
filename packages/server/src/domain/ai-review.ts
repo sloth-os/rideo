@@ -14,6 +14,7 @@ import {
   type StageRecommendation,
   type StageReview,
   StageReviewSchema,
+  shotLabel,
 } from '@rideo/shared';
 import { AppError, invalid, notFound } from '../errors';
 import { Service } from './base';
@@ -273,9 +274,12 @@ export class AiReviewService extends Service {
         ...(cast.length ? { characterIds: cast } : {}),
         ...(action.durationSec ? { durationSec: action.durationSec } : {}),
       });
+      // the note names the shot it revised, so the restaging blocks that shot again
+      // (docs/design/previz.md#shot-scoped-re-blocking)
+      const shot = clip.shots.find((s) => s.id === action.shotId)!;
       job = await this.services.previz.stage(actor, projectId, action.clipId, {
         source: 'brief',
-        notes: [rec.title],
+        notes: [`${shotLabel(clip.index, shot.index)}: ${rec.title}`],
       });
     }
     this.deps.metrics.aiReviewRecommendations.inc({ stage, action: action.kind, outcome: 'applied' });

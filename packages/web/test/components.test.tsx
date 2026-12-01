@@ -144,7 +144,7 @@ describe('WorkflowStepper', () => {
   it('shows the Director’s desk as a stage when the previz is on', () => {
     const docs = f.docs();
     docs.project.workflow.stage = 'desk';
-    docs.project.settings.previz = { enabled: true, blocking: true };
+    docs.project.settings.previz = { enabled: true, blocking: true, model: 'auto', look: 'colour' };
     render(<WorkflowStepper workflow={evaluateWorkflow(docs)} />);
     const desk = screen.getByText('Director’s desk').closest('li');
     expect(desk?.getAttribute('aria-current')).toBe('step');

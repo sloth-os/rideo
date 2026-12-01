@@ -4,6 +4,7 @@ import {
   autoApplicable,
   type Clip,
   castIdsOf,
+  figureColourName,
   mergeSceneReviews,
   type PrevizSceneReviewInput,
   type ProjectDocs,
@@ -15,6 +16,7 @@ import {
   type Scene,
   type StageAction,
   type StageReviewOutput,
+  shotLabel,
   storyboardClips,
   storyboardScenes,
   type VideoModelFacts,
@@ -76,8 +78,15 @@ export function previzSceneInput(
     nextScene: neighbour(ordered[at + 1]),
     cast: (previz?.cast ?? [])
       .filter((f) => !!docs.characters[f.castId])
-      // the clay look renders every figure alike: the shot's staged line says who stands where
-      .map((f) => ({ name: name(f.castId), figure: `a clay mannequin (${f.kind})` })),
+      // the colour look gives each figure its cast member's colour; the clay look renders them alike (the shot's
+      // staged line says who stands where)
+      .map((f) => ({
+        name: name(f.castId),
+        figure:
+          previz?.look === 'colour'
+            ? `the ${figureColourName(f.color)} mannequin (${f.kind})`
+            : `a clay mannequin (${f.kind})`,
+      })),
     shots: [...clip.shots].sort(byIndex).map((s, i) => {
       const st = staged.get(s.id);
       return {
@@ -194,7 +203,9 @@ export async function applyPrevizFixes(
         ...(cast.length ? { characterIds: cast } : {}),
         ...(a.durationSec ? { durationSec: a.durationSec } : {}),
       });
-      add(a.clipId, title);
+      // the shot it revised names it, so that the restaging blocks it again (docs/design/previz.md#shot-scoped-re-blocking)
+      const shot = clip.shots.find((x) => x.id === a.shotId)!;
+      add(a.clipId, `${shotLabel(clip.index, shot.index)}: ${title}`);
     } else if (a.kind === 'replan_scene') {
       const sceneId = docs.clips[a.clipId]?.sceneId;
       if (!sceneId) continue;

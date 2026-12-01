@@ -1235,6 +1235,8 @@ export interface PrevizBlockInput {
     action: string;
     characters: string[];
     layout: { name: string; side: string; facing: string }[];
+    /** Kept as "previous" blocked it (docs/design/previz.md#shot-scoped-re-blocking): not blocked again. */
+    locked?: boolean;
   }[];
   /** The 3D-Editor's built-in models a set piece may be. */
   models: string[];

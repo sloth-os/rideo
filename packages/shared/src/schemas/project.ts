@@ -92,11 +92,29 @@ export const StoryboardSettingsSchema = z.object({
 export type StoryboardSettings = z.infer<typeof StoryboardSettingsSchema>;
 
 /** The Director's desk stage (docs/design/previz.md#the-stage). */
+/** A model id on the text endpoint (`auto`: the text model). */
+export const PrevizModelIdSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(120)
+  .regex(/^[A-Za-z0-9._:/-]+$/, 'a model id: letters, digits and . _ : / -');
+/** The look of the previz clips (docs/design/previz.md#the-render). */
+export const PrevizLookSchema = z.enum(['colour', 'clay']);
+export type PrevizLook = z.infer<typeof PrevizLookSchema>;
+
 export const PrevizSettingsSchema = z.object({
   /** Stage every storyboarded scene in 3D and review its previz before the storyboard: off in the schema, on for new projects with a 3D-Editor. */
   enabled: z.boolean().default(false),
   /** The text model blocks each scene (marks, poses, walks per shot); off: the 3D-Editor's brief staging alone. */
   blocking: z.boolean().default(true),
+  /**
+   * The model that blocks the scenes, on the text model's endpoint (docs/design/previz.md#the-setting): `auto`, the
+   * text model itself.
+   */
+  model: PrevizModelIdSchema.default('auto'),
+  /** How the previz clips are rendered: `colour`, each cast member and thing in its own plain colour; `clay`, grey. */
+  look: PrevizLookSchema.default('colour'),
 });
 export type PrevizSettings = z.infer<typeof PrevizSettingsSchema>;
 
@@ -168,7 +186,7 @@ export const ProjectSettingsSchema = z.object({
     sheet: false,
     sheetPixels: 4_600_000,
   }),
-  previz: PrevizSettingsSchema.default({ enabled: false, blocking: true }),
+  previz: PrevizSettingsSchema.default({ enabled: false, blocking: true, model: 'auto', look: 'colour' }),
   generation: z
     .object({
       includeAudio: z.boolean().default(false),

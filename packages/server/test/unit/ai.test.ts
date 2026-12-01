@@ -335,6 +335,53 @@ describe('LLM adapters speak each upstream through the gateway proxy', () => {
     ]);
   });
 
+  it("blocks a scene with the project's model on the text endpoint, the text model when it is busy (docs/design/previz.md#the-blocking)", async () => {
+    const answer = '{"pieces":[],"shots":[{"shot":"S1","marks":[]}],"notes":""}';
+    const asked: string[] = [];
+    const text = {
+      provider: 'fake',
+      model: 'qwen-text',
+      complete: async () => {
+        asked.push('qwen-text');
+        return { text: answer };
+      },
+    };
+    let busy = false;
+    const made: string[] = [];
+    const textModel = (model: string) => {
+      made.push(model);
+      return {
+        provider: 'fake',
+        model,
+        complete: async () => {
+          asked.push(model);
+          if (busy) throw new LlmError('the upstream is overloaded', 503, true);
+          return { text: answer };
+        },
+      };
+    };
+    const tasks = new LlmTasks(text, text, { textModel, retry: { retries: 0, baseMs: 1, maxMs: 1 } });
+    const input = { shots: [] } as never;
+    await tasks.blockScene(input, undefined, 'kimi-k3.1-pro');
+    await tasks.blockScene(input, undefined, 'kimi-k3.1-pro');
+    // the text model's own id, or none: the text model
+    await tasks.blockScene(input, undefined, 'qwen-text');
+    await tasks.blockScene(input);
+    expect(asked).toEqual(['kimi-k3.1-pro', 'kimi-k3.1-pro', 'qwen-text', 'qwen-text']);
+    // one adapter per model
+    expect(made).toEqual(['kimi-k3.1-pro']);
+    // the blocking model turned away for load: the text model answers
+    busy = true;
+    asked.length = 0;
+    await tasks.blockScene(input, undefined, 'kimi-k3.1-pro');
+    expect(asked).toEqual(['kimi-k3.1-pro', 'qwen-text']);
+    // without a way to make other models (a server without the text endpoint's config): the text model
+    const plain = new LlmTasks(text, text);
+    asked.length = 0;
+    await plain.blockScene(input, undefined, 'kimi-k3.1-pro');
+    expect(asked).toEqual(['qwen-text']);
+  });
+
   it('asks once more at temperature 0 when the provider refuses an answer, then fails as refused', async () => {
     const metrics = new Metrics();
     const refusal = () =>

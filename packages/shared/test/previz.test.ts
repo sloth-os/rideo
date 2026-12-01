@@ -14,11 +14,15 @@ import {
   PREVIZ_BLOCKING_CHECKS,
   PREVIZ_CONTACT,
   type ProjectDocs,
+  ProjectSettingsPatchSchema,
   ProjectSettingsSchema,
   previzEnabled,
   previzFramePhrase,
+  previzKeptShots,
+  previzNotedShots,
   previzProgress,
   previzReviewSubject,
+  previzShotPlan,
   previzState,
   previzSubject,
   type Resource,
@@ -120,6 +124,7 @@ function setup(opts: { previz?: boolean } = {}) {
         jobId: null,
         deskProject: `rideo-p-${c.id}`,
         source: 'brief',
+        look: 'clay',
         subject: previzSubject(d, c.id)!,
         stateHash: state.hash,
         blocking: null,
@@ -905,6 +910,163 @@ describe('set pieces and beats from the text model', () => {
     expect(warnings).toEqual(
       expect.arrayContaining(['S2: Sammy hugs: the gestures that would let go are left out']),
     );
+  });
+});
+
+describe('shot-scoped re-blocking (docs/design/previz.md#shot-scoped-re-blocking)', () => {
+  const setupBrief = () => {
+    const { docs, clip, rosie, sammy, s1, s2 } = setup();
+    return { brief: deskBrief(docs, clip.id)!, clip, rosie, sammy, s1, s2 };
+  };
+  const set = { width: 12, depth: 10 };
+
+  it("reads the shots a restaging's notes name, or none when a note is about the whole scene", () => {
+    const { brief, clip, s1, s2 } = setupBrief();
+    const named = (notes: string[]) => previzNotedShots(notes, brief, clip.index);
+    expect(named(['C1·S2: Sammy faces the bridge before he walks'])).toEqual(new Set([s2.id]));
+    expect(named(['S1: Rosie points with her right arm', 'In shot 2 Sammy walks slower'])).toEqual(
+      new Set([s1.id, s2.id]),
+    );
+    expect(named(['C1·S1–S2: keep the bridge on the right'])).toEqual(new Set([s1.id, s2.id]));
+    expect(named(['S1-S2: keep the bridge on the right'])).toEqual(new Set([s1.id, s2.id]));
+    // a note about the whole scene, another scene's shot, a shot the scene does not have
+    expect(named(['C1·S1: Rosie points', 'Keep one screen direction'])).toBeNull();
+    expect(named(['C2·S1: Rosie points'])).toBeNull();
+    expect(named(['S9: Rosie points'])).toBeNull();
+    expect(named([])).toBeNull();
+  });
+
+  it('hashes what of a shot its blocking answers', () => {
+    const { brief } = setupBrief();
+    const shot = brief.shots[0]!;
+    expect(previzShotPlan(shot)).toMatch(/^[0-9a-f]{8}$/);
+    expect(previzShotPlan(structuredClone(shot))).toBe(previzShotPlan(shot));
+    expect(previzShotPlan({ ...shot, description: 'Rosie and Sammy at the bridge.' })).not.toBe(
+      previzShotPlan(shot),
+    );
+    expect(previzShotPlan({ ...shot, durationSec: shot.durationSec + 1 })).not.toBe(previzShotPlan(shot));
+    expect(previzShotPlan({ ...shot, layout: [...shot.layout].reverse() })).not.toBe(previzShotPlan(shot));
+  });
+
+  it('keeps the shots the notes do not name, when they were blocked on the plan they have now', () => {
+    const { brief, clip, rosie, s1, s2 } = setupBrief();
+    const mark = { castId: rosie.id, x: -1, z: 0.5, facingDeg: 90, pose: 'point', toX: null, toZ: null };
+    const previous = {
+      shots: [
+        { shotId: s1.id, marks: [mark], plan: previzShotPlan(brief.shots[0]!) },
+        { shotId: s2.id, marks: [], plan: previzShotPlan(brief.shots[1]!) },
+      ],
+    };
+    const kept = previzKeptShots(brief, clip.index, ['C1·S2: Sammy walks slower'], previous, false);
+    expect([...kept.keys()]).toEqual([s1.id]);
+    expect(kept.get(s1.id)).toEqual([mark]);
+    // S1 revised since it was blocked: blocked again too (so nothing is kept)
+    const revised = structuredClone(brief);
+    revised.shots[0]!.description = 'Rosie and Sammy at the bridge.';
+    expect(previzKeptShots(revised, clip.index, ['C1·S2: Sammy walks slower'], previous, true).size).toBe(0);
+    // a staging from before shots kept a plan: kept only while the scene's plan is unchanged
+    const unplanned = { shots: previous.shots.map(({ plan: _plan, ...rest }) => rest) };
+    expect([...previzKeptShots(brief, clip.index, ['S2: slower'], unplanned, true).keys()]).toEqual([s1.id]);
+    expect(previzKeptShots(brief, clip.index, ['S2: slower'], unplanned, false).size).toBe(0);
+    // a note about the whole scene, no notes, nothing blocked before, every shot kept: the whole scene again
+    expect(previzKeptShots(brief, clip.index, ['Keep one screen direction'], previous, true).size).toBe(0);
+    expect(previzKeptShots(brief, clip.index, [], previous, true).size).toBe(0);
+    expect(previzKeptShots(brief, clip.index, ['S2: slower'], null, true).size).toBe(0);
+    expect(previzKeptShots(brief, clip.index, ['C2·S2: slower', 'S9: x'], previous, true).size).toBe(0);
+  });
+
+  it("takes a kept shot's marks and the pieces they were blocked with, whatever the answer says of them", () => {
+    const { brief, rosie, sammy, s1, s2 } = setupBrief();
+    const first = blockingFromAnswer(
+      {
+        pieces: [{ label: 'pine', model: 'pine_tree', x: 3, z: -2, width: 1.5, depth: 1.5, height: 6 }],
+        shots: [
+          {
+            shot: 'S1',
+            marks: [
+              {
+                name: 'Rosie',
+                x: -0.6,
+                z: 0.4,
+                facingDeg: 90,
+                pose: 'point',
+                beats: [{ atSec: 1, lookAt: 'pine' }],
+              },
+              { name: 'Sammy', x: 0.6, z: 0.4, facingDeg: -90, pose: 'stand' },
+            ],
+          },
+          {
+            shot: 'S2',
+            marks: [{ name: 'Sammy', x: 0.6, z: 0.4, facingDeg: 180, pose: 'walk', toX: 0.6, toZ: -2 }],
+          },
+        ],
+      },
+      brief,
+      set,
+    );
+    const held = first.marks.find((m) => m.shotId === s1.id)!.marks;
+    const again = blockingFromAnswer(
+      {
+        // the answer moves the kept shot, the kept pine, and adds a log
+        pieces: [
+          { label: 'Pine', model: 'pine_tree', x: -3, z: 1, width: 1.5, depth: 1.5, height: 6 },
+          { label: 'log', model: 'log', x: 1, z: -3, width: 2, depth: 0.4, height: 0.4 },
+        ],
+        shots: [
+          { shot: 'S1', marks: [{ name: 'Rosie', x: 3, z: 3, facingDeg: 0, pose: 'wave' }] },
+          {
+            shot: 'S2',
+            marks: [{ name: 'Sammy', x: 0.6, z: 0.4, facingDeg: 180, pose: 'walk', toX: 1, toZ: -2.5 }],
+          },
+        ],
+      },
+      brief,
+      set,
+      { shots: new Map([[s1.id, held]]), pieces: first.pieces },
+    );
+    expect(again.marks.find((m) => m.shotId === s1.id)!.marks).toEqual(held);
+    expect(again.blocking.shots[s1.id]).toEqual(first.blocking.shots[s1.id]);
+    expect(again.blocking.actors[rosie.id]).toEqual(first.blocking.actors[rosie.id]);
+    // the kept pine where it was, with its id (the kept beat looks at it); the log the next free id
+    expect(again.pieces).toEqual([
+      first.pieces[0],
+      {
+        id: 'piece-2',
+        label: 'log',
+        model: 'log',
+        x: 1,
+        z: -3,
+        width: 2,
+        depth: 0.4,
+        height: 0.4,
+        rotationDeg: 0,
+      },
+    ]);
+    expect(again.blocking.shots[s1.id]![rosie.id]!.beats).toEqual([{ atSec: 1, lookAt: 'piece-1' }]);
+    // the shot blocked again follows the answer
+    expect(again.blocking.shots[s2.id]![sammy.id]).toMatchObject({ toX: 1, toZ: -2.5 });
+  });
+});
+
+describe('the previz settings', () => {
+  it('block with the text model and render in colour by default; a patch names a model or a look alone', () => {
+    expect(ProjectSettingsSchema.parse({}).previz).toEqual({
+      enabled: false,
+      blocking: true,
+      model: 'auto',
+      look: 'colour',
+    });
+    expect(ProjectSettingsSchema.parse({ previz: { enabled: true } }).previz.look).toBe('colour');
+    expect(ProjectSettingsPatchSchema.parse({ previz: { model: 'kimi-k3.1-pro' } }).previz).toEqual({
+      model: 'kimi-k3.1-pro',
+    });
+    expect(ProjectSettingsPatchSchema.parse({ previz: { look: 'clay' } }).previz).toEqual({ look: 'clay' });
+    expect(ProjectSettingsPatchSchema.parse({ previz: { model: '  qwen4-max ' } }).previz).toEqual({
+      model: 'qwen4-max',
+    });
+    for (const model of ['', 'kimi k3', 'a'.repeat(121), 'x;rm'])
+      expect(() => ProjectSettingsPatchSchema.parse({ previz: { model } })).toThrow();
+    expect(() => ProjectSettingsPatchSchema.parse({ previz: { look: 'solid' } })).toThrow();
   });
 });
 

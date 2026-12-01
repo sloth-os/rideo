@@ -27,7 +27,7 @@ import { DeskUnitBadge } from './DeskUnitBadge';
 
 /*
  * The Director's desk section (docs/design/previz.md#the-section): the storyboarded scenes' previz, the rough sketch
- * and structure of every shot staged in 3D and rendered in clay; staging, the review, the gate, and the embedded desk
+ * and structure of every shot staged in 3D and rendered in plain colours or clay; staging, the review, the gate, and the embedded desk
  * on each scene's stored staging.
  */
 

@@ -526,6 +526,8 @@ export const ClipPrevizSchema = z.object({
   deskProject: z.string().max(200),
   /** Blocked and staged from the plan, or rendered from the desk state a person stored. */
   source: z.enum(['brief', 'desk']),
+  /** How its clips were rendered (settings.previz.look): `colour` figures say who is who by their colour. */
+  look: z.enum(['colour', 'clay']).default('clay'),
   /** `previzSubject` of the plan it was staged from: a plan changed since makes it outdated. */
   subject: z.string().max(40),
   /** The media hash of the desk state it stored (and rendered): another stored state means a person changed it. */
@@ -534,7 +536,18 @@ export const ClipPrevizSchema = z.object({
   blocking: z
     .object({
       model: z.string().max(200),
-      shots: z.array(z.object({ shotId: IdSchema, marks: z.array(PrevizMarkSchema).max(16) })).max(200),
+      shots: z
+        .array(
+          z.object({
+            shotId: IdSchema,
+            marks: z.array(PrevizMarkSchema).max(16),
+            /** previzShotPlan of the plan it was blocked on (docs/design/previz.md#shot-scoped-re-blocking). */
+            plan: z.string().max(40).optional(),
+            /** Kept from the blocking before it by a shot-scoped restaging. */
+            kept: z.boolean().optional(),
+          }),
+        )
+        .max(200),
       pieces: z.array(PrevizPieceSchema).max(24).default([]),
     })
     .nullable()
