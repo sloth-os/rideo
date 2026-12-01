@@ -141,8 +141,10 @@ the marks it staged before and the notes to address.
 
 It answers every cast member's mark in every shot that casts them: `x`, `z`, `facingDeg`, a `pose` (`stand`, `walk`,
 `run`, `sit`, `sit_ground`, `crouch`, `kneel`, `lie`, `idle`, `talk`, `reach`, `point`, `wave`, `look_up`,
-`arms_crossed`, `hands_on_hips`, `carry`, `throw`, `kick`, `jump`: the desk's poses for people) and, for someone who
-moves during the shot, where they walk to (`toX`, `toZ`). Two more parts stage what one pose per shot cannot:
+`arms_crossed`, `hands_on_hips`, `carry`, `throw`, `kick`, `jump`, `hug`, `offer_hand`: the desk's poses for people; a
+hug's mark a forearm's length from what it wraps, an offered hand's within arm's reach of whom it helps) and, for
+someone who moves during the shot, where they walk to (`toX`, `toZ`). Two more parts stage what one pose per shot
+cannot:
 
 - **Beats**: a mark's `beats`, up to six moments of the shot (`atSec` from its start), each a new `pose`, a turn
   (`facingDeg`, or `faceTo` a target) or a look (`lookAt` a target, `ahead` to look ahead again): Rosie glances up
