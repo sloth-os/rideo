@@ -9,11 +9,15 @@ browser engine.
 
 ## Stage and gate
 
-The story workflow gets a `storyboard` stage between `resources` and `pilot`:
+The story workflow gets a `storyboard` stage between the [Director's desk](previz.md) (or `resources`, when the
+previz is off) and `pilot`. After the desk, every shot of the storyboarded scenes follows an approved previz, and
+its frame is drawn on it as the finished keyframe: clean line art, colour, richer lighting, rendering and
+post-processing ([the storyboard after the desk](previz.md#the-storyboard-after-the-desk)); the desk stage plans the
+scenes, so the storyboard only draws:
 
 | Stage | What happens | Gate | Auto on enter |
 |---|---|---|---|
-| `storyboard` | Plan the shots of the first `settings.storyboard.scenes` scenes (default 3) and generate a verified frame per shot; review the grid, reorder shots, regenerate frames, approve; play and export the animatic. | `storyboard_approved`: `storyboard.approved` | `storyboard.generate` |
+| `storyboard` | Plan the shots of the first `settings.storyboard.scenes` scenes (default 3) and generate a verified frame per shot; review the grid, reorder shots, regenerate frames, approve; play and export the animatic. | `storyboard_approved`: `storyboard.approved`, `storyboard.reviewPassed` | `storyboard.generate` |
 
 | Requirement | Satisfied when |
 |---|---|

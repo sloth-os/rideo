@@ -42,16 +42,17 @@ configured certificate, the development C2PA signer.
 
 ### The director's desk
 
-Both compose files run the 3D-Editor beside the studio and point the studio at its desk page
-([director's desk](design/director-desk.md)). They stay two programs: rideo's server never calls the 3D-Editor,
-browsers load the desk from it (and keep it working offline through its service worker), and each image is updated
-on its own.
+Both compose files run one 3D-Editor beside the studio for two uses: browsers load its desk page inside the studio's
+**Director's desk** section ([director's desk](design/director-desk.md)), and rideo's server calls its MCP endpoint to
+stage every scene's previz and render its clay clips ([the Director's desk stage](design/previz.md)). Each image is
+updated on its own.
 
 | | Studio | 3D-Editor (`3d-editor`) |
 |---|---|---|
-| Opened at | http://localhost:8787 | http://127.0.0.1:8788/desk.html, inside the studio's Storyboard view |
+| Opened at | http://localhost:8787 | http://127.0.0.1:8788/desk.html, inside the studio's Director's desk section |
 | Published on | port 8787 | port 8788 of 127.0.0.1 only |
-| Set by the compose file | `RIDEO_DESK_URL=http://127.0.0.1:8788/desk.html` | `DESK_EMBED_ORIGINS=http://localhost:8787` |
+| Set by the compose file | `RIDEO_DESK_URL=http://127.0.0.1:8788/desk.html`, `RIDEO_DESK_API_URL=http://3d-editor:8080`, `RIDEO_DESK_API_TOKEN=${DESK_AUTH_TOKEN}` | `DESK_EMBED_ORIGINS=http://localhost:8787`, `MCP_ENABLED=true`, `AUTH_TOKEN=${DESK_AUTH_TOKEN}` |
+| Networks | the default one and `desk` | `desk` |
 
 - **Two host names.** The desk is on `127.0.0.1` and the studio on `localhost`. Browsers keep cookies per host name,
   not per port, so the studio's session cookie and storage never reach the desk, and both addresses are secure
@@ -69,11 +70,13 @@ on its own.
   host. A browser elsewhere (the studio opened by the host's LAN address, or through an SSH tunnel of port 8787 only)
   needs a desk page it can reach: publish the 3D-Editor for it and set `RIDEO_DESK_URL` and `DESK_EMBED_ORIGINS` as
   on a server.
-- **The 3D-Editor's other services stay closed.** The desk page calls no server, so the compose files turn the
-  3D-Editor's MCP endpoint off (`DESK_MCP_ENABLED=true` turns it on) and pass `DESK_AUTH_TOKEN` as its `AUTH_TOKEN`:
-  set one on a server, and its API, live sync and WebDAV answer only with that token, while the desk page and its
-  files stay public. The `3d-editor` service runs on a network of its own (`desk`): it reaches neither the studio nor
-  mm-gateway, which it never needs.
+- **The studio's server calls the 3D-Editor.** `RIDEO_DESK_API_URL` is the 3D-Editor's server as the studio's
+  container reaches it (`http://3d-editor:8080` on the `desk` network the two share; the 3D-Editor answers without its
+  `BASE_PATH` too), and `RIDEO_DESK_API_TOKEN` its `AUTH_TOKEN`: set `DESK_AUTH_TOKEN` in `.env` on any server, so the
+  3D-Editor's MCP endpoint, API, live sync and WebDAV answer only with that token, while the desk page and its files
+  stay public. Each scene's previz is a 3D-Editor project named `rideo-<project>-<clip>` on the `3d-editor-data`
+  volume. `RIDEO_DESK_API_URL=` (empty) turns the previz off: new projects skip the Director's desk stage. The
+  3D-Editor reaches neither mm-gateway nor anything else: rideo's server calls it, never the reverse.
 - **Versions.** The image is `ghcr.io/sloth-os/3d-editor:latest`; `DESK_IMAGE` in `.env` pins another one (a tag of
   the 3D-Editor's CI such as `:sha-cd51694`, the first seven characters of a commit on its `main`, or an image you
   built). Compose keeps an image it already has: `docker compose pull 3d-editor && docker compose up -d 3d-editor`
@@ -84,8 +87,9 @@ on its own.
 - **Without the desk**, set `RIDEO_DESK_URL=` (empty) in `.env` with no desk page in Settings, and start only the
   studio and its gateway: `docker compose up -d rideo mm-gateway` (`docker compose -f docker-compose.demo.yml up
   rideo mock-gateway` for the demo). `docker compose stop 3d-editor` stops a 3D-Editor an earlier `up` started.
-- **The 3D Editor itself** is at http://127.0.0.1:8788/ as well. It keeps its own projects on the `3d-editor-data`
-  volume; the desk needs none of them (rideo keeps each clip's [desk state](design/director-desk.md#the-desk-state)).
+- **The 3D Editor itself** is at http://127.0.0.1:8788/ as well. It keeps its projects on the `3d-editor-data`
+  volume, the previz projects too; the desk page needs none of them (rideo keeps each clip's
+  [desk state](design/director-desk.md#the-desk-state), the one of the staging that rendered its previz).
 
 ## Behind a reverse proxy, under a subpath
 
@@ -148,7 +152,9 @@ that is set in the environment wins and shows locked there; one that is not can 
 | `RIDEO_PUBLIC_URL` | `http://localhost:8787` + the base path | external base URL, with the subpath (links in MCP results, share links, the OIDC redirect URI); a path that cannot be a base path (over 256 characters, other characters, or a first segment that is one of the studio's own) is not used as the base path, and the studio says why in a warning at start: one whose first segment is one of the studio's own is served under that path only behind a stripping proxy that sends it in `X-Forwarded-Prefix`, any other by nothing (*environment only*) |
 | `RIDEO_BASE_PATH` | the path of `RIDEO_PUBLIC_URL` | serve under a subpath, e.g. `/rideo`, at most 256 characters, whose first segment is none of the studio's own (`api`, `mcp`, `metrics`, `dav`, the app's files; otherwise the server does not start) ([subpath](design/subpath.md#the-base-path)): removed from the front of request paths that come without `X-Forwarded-Prefix` (a proxy that keeps the prefix); a stripping proxy's `X-Forwarded-Prefix` overrides it in pages and links (*environment only*) |
 | `RIDEO_CORS_ORIGINS` | – | comma-separated origins (or `*`) whose pages may use this server through the studio library ([embedding](design/embedding.md#talking-to-a-server-on-another-origin)) |
-| `RIDEO_DESK_URL` | – | the 3D-Editor's desk page the Storyboard view embeds (`https://…/desk.html`, or `http://` on `localhost` or `127.0.0.1`; on its own host, never another port of rideo's host, since browsers send rideo's session cookie to every port of it: with `RIDEO_OIDC_ISSUER` set, a desk whose host name is the one of `RIDEO_PUBLIC_URL` is refused; served with `Cross-Origin-Embedder-Policy: require-corp`, `Cross-Origin-Resource-Policy: cross-origin` and a `Content-Security-Policy: frame-ancestors` naming rideo's origins); empty: no desk ([director's desk](design/director-desk.md#topology-and-headers)). The compose files set it to the 3D-Editor they run ([the director's desk](#the-directors-desk)) |
+| `RIDEO_DESK_URL` | – | the 3D-Editor's desk page the Director's desk section embeds (`https://…/desk.html`, or `http://` on `localhost` or `127.0.0.1`; on its own host, never another port of rideo's host, since browsers send rideo's session cookie to every port of it: with `RIDEO_OIDC_ISSUER` set, a desk whose host name is the one of `RIDEO_PUBLIC_URL` is refused; served with `Cross-Origin-Embedder-Policy: require-corp`, `Cross-Origin-Resource-Policy: cross-origin` and a `Content-Security-Policy: frame-ancestors` naming rideo's origins); empty: no desk ([director's desk](design/director-desk.md#topology-and-headers)). The compose files set it to the 3D-Editor they run ([the director's desk](#the-directors-desk)) |
+| `RIDEO_DESK_API_URL` | – | the 3D-Editor's server as rideo's server reaches it (`http://3d-editor:8080` in the compose files), for the [previz](design/previz.md#configuration); empty: no previz staging (`features.previz` false) |
+| `RIDEO_DESK_API_TOKEN` | – | the 3D-Editor's `AUTH_TOKEN` (the compose files pass `DESK_AUTH_TOKEN`) |
 | `RIDEO_THEME` | – | the studio theme as JSON: default mode, colors, fonts, radii, brand ([themes](design/embedding.md#themes)) |
 | `RIDEO_API_TOKEN` | – | bearer token for `/api`, `/api/live`, `/mcp` (unset = open, for local use); with accounts it stays a studio token acting as the configured user with admin rights (*environment only*) |
 | `RIDEO_OIDC_ISSUER` | – | accounts ([accounts](design/accounts.md)): the OpenID Connect issuer; people sign in through it and the redirect URI is `RIDEO_PUBLIC_URL/api/auth/callback` |

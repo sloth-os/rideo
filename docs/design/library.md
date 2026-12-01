@@ -705,7 +705,13 @@ The second request was: "rideo backend can directly request to 3D-Editor backend
 | Moving a pin inside stored states (`update-units`) | one desk open and one **Update shots** per scene | about 0.3 s per stored state of 60 shots and 0.9 s at 200, in a process of its own; a blob cache, an auth scope and a second cross-repo contract | P1 (below) |
 | Getting unit bytes server to server | nothing: rideo's server sends a unit to the browser, which hands it to the desk in the same tab, one network hop | – | not needed |
 
-There is **no backend-to-backend call in P0**:
+**Superseded for the previz (December 1, 2026).** The [Director's desk stage](previz.md) makes rideo's server stage
+every storyboarded scene and render its clay previz on the 3D-Editor's server, through its MCP surface, because the
+previz must be made and reviewed without a person opening a desk: one 3D-Editor serves the desk page and the previz,
+one export at a time (lane `desk`). The decision below still holds for library units: unit bytes take one hop through
+the browser, and `update-units` stays P1.
+
+Before it, there was **no backend-to-backend call in P0**:
 
 - **Rendering stays in the browser** (heavy CPU, GPU and memory work prefers the frontend, so that one 3D-Editor server
   serves many people). A state the server updated yields no new reference clip until someone opens the desk and

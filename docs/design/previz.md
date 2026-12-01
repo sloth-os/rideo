@@ -1,0 +1,225 @@
+# The Director's desk stage: previz before the storyboard
+
+Every story project stages its storyboarded scenes in 3D before any frame is drawn. The **Director's desk** is a
+stage of its own and a studio section of its own, between Resources and Storyboard:
+
+Brief → Screenplay → Cast & elements → Resources → **Director's desk** → Storyboard → Pilot clip → Production → Edit →
+Export
+
+The two stages split the work a storyboard artist does in steps:
+
+| Stage | What it settles | What it makes |
+|---|---|---|
+| Director's desk | The **rough sketch and structure**: who stands where, faces whom, moves where, in which pose, through which camera (position, angle, lens, shot size, move) | A clay previz clip and poster per shot, rendered by the 3D-Editor, reviewed by the vision model |
+| Storyboard | The **finished keyframe**: clean line art, colour, richer lighting, rendering and post-processing, the cast and places as their references show them | A frame per shot drawn on its approved previz |
+
+The previz is rideo's own work: rideo's server stages each scene and renders it through the
+[3D-Editor](director-desk.md)'s MCP surface, on the same 3D-Editor whose desk page the section embeds. Nothing runs
+outside rideo, and one 3D-Editor serves both.
+
+## Why
+
+The storyboard's reviews (fp87, [first-pass](first-pass.md#storyboards-drawn-from-a-previz-the-hiking-film-november-30-2026))
+kept failing on continuity and staging (5.3–7.0): an image model draws layout and look at once, and a frame redrawn
+for its look moves people, flips screen direction or loses a landmark. Frames drawn on a clay previz kept one
+geography across a scene, but the previz was staged by scripts outside rideo, nobody reviewed it, and the desk in the
+studio showed another staging. Settling the structure first, in 3D, reviewed on its own terms, leaves the image model
+one job: the look.
+
+## The stage
+
+| | |
+|---|---|
+| Stage | `desk` ("Director's desk"), after `resources`, before `storyboard` |
+| Gate | `previz_approved` ("Approve the previz", tag `previz`): `previz.ready`, `previz.reviewPassed` |
+| Auto on enter | `previz.stage` (autopilot): the [previz of every storyboarded scene](#staging-a-scene), then its review |
+| Skipped | when `settings.previz.enabled` is off |
+
+- **`previz.ready`**: every storyboarded scene (`settings.storyboard.scenes`, the scenes the storyboard draws) is
+  planned, its previz is `ready` and current (its [subject](#outdated) matches the plan), and every shot of it follows a
+  ready previz clip (`motionReference.mode: 'previz'`). Its message names what is left ("2 scenes to stage", "Scene 3's
+  plan changed since its previz: stage it again", "C1·S4 follows a motion reference, not its previz").
+- **`previz.reviewPassed`**: the [previz review](#the-review) passed (or is off, or a person continued without it).
+- **Skipping.** A stage whose skip condition holds is passed over: approving the gate before it moves the project past
+  it, recording its gate as approved by the system with `skipped: true` (no tag). The desk stage is skipped while
+  `settings.previz.enabled` is off, so a project without previz goes Resources → Storyboard as before. Reopening the
+  stage stays possible: turn the previz on, then reopen the Director's desk.
+- **The setting.** `settings.previz` is `{ enabled, blocking }` (Overview → Settings → Director's desk):
+  `enabled` is off in the schema (stored projects keep their workflow) and on for new projects when the server has a
+  3D-Editor ([configuration](#configuration)); `blocking` (on) lets the text model [block](#the-blocking) each scene,
+  else the 3D-Editor's brief staging alone places the cast (no one moves).
+
+## The section
+
+The **Director's desk** (`/p/:id/desk`, nav item between Resources and Storyboard, in the mobile More menu) lists the
+storyboarded scenes, then every other planned scene:
+
+- **The header**: *Stage previz* (every storyboarded scene not staged or outdated: `previz.generate`), and while the
+  project is at the stage, *Approve previz* (the gate; then the Storyboard).
+- **The review panel** of the previz review ([below](#the-review)).
+- **A scene row**: its heading, its previz state (`not planned`, `not staged`, `staging`, `ready`, `outdated`,
+  `failed` with the error, `desk changed`), the desk's check issues, and its shots: each a tile with the poster that
+  plays the clip on click, its label, length, framing, lens and move. Its actions: *Stage* / *Stage again* (from the
+  plan, after a confirmation when a person staged it on the desk), *Director's desk* (the embedded desk on the scene's
+  stored state), and *Render the desk's staging* while the stored desk state is not the one the previz was rendered
+  from.
+- **The embedded desk** is [the director's desk](director-desk.md#the-desk) as before (its button moved here from the
+  Storyboard), opened on the state the previz stored: the desk shows exactly the staging that rendered the clips. When
+  a person closes it after changing the staging, the section renders the scene's previz from the stored state at once
+  (`source: 'desk'`). The desk's own Send still attaches motion, pose or camera references to shots, which then follow
+  them instead of their previz (`previz.ready` names them).
+
+## Staging a scene
+
+`previz.stage` (lane `desk`, one at a time by default, as the 3D-Editor renders one export at a time) stages one
+scene, `{clipId, source: 'brief' | 'desk', notes?: string[]}`. `previz.generate` (lane `control`) plans every
+storyboarded scene without a clip (`clip.plan`), stages each one whose previz is missing, failed or outdated, waits,
+then queues the [previz review](#the-review).
+
+1. **The brief** is the scene's [SceneBrief](director-desk.md#the-brief) (`deskBrief`), the one the desk gets.
+2. **The 3D-Editor project** is `rideo-<projectId>-<clipId>`, one per scene.
+   - `source: 'brief'`: the project is deleted if it is there, made empty (`create_project`) and the brief staged in
+     it (`desk_stage_brief`): the set, its sun and landmarks, the cast on the opening marks of their planned layouts,
+     the props, a shot per shot. With `settings.previz.blocking` on and a gateway, rideo then [blocks](#the-blocking)
+     the scene: it reads the staging back (`desk.export_rideo_blocking`: the set, landmarks and props in metres), asks
+     the text model for each cast member's mark per shot, and stages the brief again in a fresh project with that
+     blocking (`desk_stage_brief {brief, blocking}`), every camera solved and fitted to the shot's planned layout.
+   - `source: 'desk'`: the scene's stored [desk state](director-desk.md#the-desk-state) is loaded into the project
+     (`desk_state_import`, replacing it): what a person staged on the desk is rendered as it is.
+3. **The results**: `desk_shot_results` gives each shot's camera (lens, move), where everyone stands and walks and the
+   desk's checks (`line_crossed`, `subject_out_of_frame`, `walks_on_water`, `plan_mismatch` …), kept as the scene's
+   issues.
+4. **The render**: `export_video {preset: 'reference', look: 'clay', passes: ['beauty'], quality: 'draft', outputs:
+   {clips, posters}}` at the project's [desk format](director-desk.md#the-brief), polled with `export_status`. Each
+   clip carries its host shot id; rideo downloads every clip and its poster with the 3D-Editor's token.
+5. **Attached**: each clip becomes a video resource (role `previz`, its poster with it) that its shot follows
+   (`motionReference: {resourceId, mode: 'previz'}`), and the shot's camera takes the staged lens and move, as the
+   desk's Send does ([the result](director-desk.md#the-result)). The scene's earlier previz resources that no shot
+   follows any more are deleted.
+6. **The desk state**: `desk_state_export` gives the project as a desk state, stored as the clip's
+   [desk state](director-desk.md#the-desk-state) (`DeskService.saveState`, the system as the actor). The desk opens it
+   from then on: the staging that rendered the clips.
+7. **The clip's previz** (`clip.previz`) records it: `status` (`staging`, `ready`, `failed`), `jobId`, `deskProject`,
+   `source`, `subject`, `stateHash` (the stored state's media hash), `blocking` (the marks staged, with the model),
+   `cast` (each member's figure colour and kind, as the reviewer is told), `issues`, `warnings`, `notes` (what the
+   staging was asked to address), `stagedAt` and `error` (a `code` and a `message`).
+
+A failed step marks the previz `failed` with its error and keeps the shots on the previz they followed. The job is
+retried by the queue like any other (two attempts); a 3D-Editor that is not configured or does not answer fails it
+with `desk_unavailable`.
+
+### Outdated
+
+The previz's **subject** is the hash of the scene's brief without the lens and move of its shots (the staging writes
+those): a shot planned again, re-timed, reworded, recast or re-laid out, a character's description or the scene's
+place changed, makes the previz `outdated`. A stored desk state other than the one the previz rendered
+(`deskState.media.hash !== previz.stateHash`: a person changed the staging) shows *desk changed*; rendering it brings
+them back together.
+
+## The blocking
+
+`previz.block` (text model) blocks one scene in the 3D-Editor's coordinates: metres, x to the right and z toward the
+front of the set (the audience), `facingDeg` 0 toward the front, 90 to the right, 180 away, −90 to the left. It gets
+the film's tone and style, the scene (heading, time of day, continuity, summary), the set (its size, ground, interior,
+landmarks with their labels, shapes, positions and sizes, the props and who holds them), the cast (name, kind, height,
+opening mark) and every shot in order (label, length, continuity, framing, movement, description, action, who is in
+it and its planned layout: where each is in frame and which way they face). Restaging after a review, it also gets
+the marks it staged before and the notes to address.
+
+It answers every cast member's mark in every shot that casts them: `x`, `z`, `facingDeg`, a `pose` (`stand`, `walk`,
+`run`, `sit`, `crouch`, `kneel`, `lie`, `reach`, `point`, `wave`) and, for someone who moves during the shot, where
+they walk to (`toX`, `toZ`). Its rules: one geography for the scene, people at least 0.6 m apart and clear of water
+and props unless the action puts them there, a walk short enough for the shot at 1.3 m/s (a run 3.5 m/s), a
+continuous shot starting where the shot before ended, marks that let a camera frame the planned layout (who is left,
+centre and right, facing whom). The marks are validated (`PrevizBlockingSchema`: inside the set, members of the shot,
+the shot's own ids); an answer that fails is repaired once, then the scene is staged without blocking, with a warning.
+
+The 3D-Editor stages the marks as a SceneBlocking import does: a CONSTANT key at each shot's first frame, a walk to
+`toX`/`toZ` over the shot, a jump between two shots in a pre-roll gap no clip shows; the cameras are solved for the
+marks and fitted to the planned layouts.
+
+## The review
+
+`previz.review` reviews the previz of every storyboarded scene, one vision call per scene (`judgeSamples` answers,
+averaged), as a director, a director of photography and a script supervisor would review a previz: the structure,
+never the look (the figures are clay mannequins, one colour each).
+
+| Dimension | What 10 means |
+|---|---|
+| `staging` | Each shot stages its plan: the right people, where the plan puts them, facing and moving as its action says, in readable poses; nobody floating, inside a prop or walking on water |
+| `composition` | The framing as planned (shot size, angle, who is left and right), subjects inside the frame with room, readable silhouettes |
+| `continuity` | One geography across the scene: positions, screen direction and eyelines carry across cuts; the line is kept or crossed on purpose; someone who walked somewhere is there in the next shot |
+| `coverage` | The shots together cover the scene's beats with varied, motivated sizes and angles; nothing that matters happens off-screen |
+| `storytelling` | Each shot's beat reads from its staging alone, and the scene reads in order |
+| `pacing` | Shot lengths and the moves' timing fit the beats: walks finish within their shot, nothing rushed or idle |
+| `feasibility` | The video model can render each shot as staged: one clear action, few people, simple paths |
+
+- **What it sees**: the film, the scene and its neighbours, the cast with their figure colours and kinds, every shot
+  (label, length, camera as staged, description, action, who is in it, where the desk put everyone, the desk's
+  issues for it) followed by its strip: the clip's first, middle and last frames side by side
+  ("Shot C1·S3 (start, middle, end):"), and the notes the staging addressed.
+- **Its fixes**: `restage_scene` (an instruction for the blocking, naming shots and people: the scene is blocked
+  again with it), `revise_shot` (the shot's plan changes: description, action, framing, movement, who is in it,
+  length; then the scene is staged again), `replan_scene` (the scene's shots planned again, then staged), `note`.
+- **Rounds**: as the other reviews ([how a review runs](ai-review.md#how-a-review-runs)): fixes with priority 1–2 are
+  applied, the scenes they touch staged again (`previz.stage`, `source: 'brief'`, with the notes), and the previz
+  reviewed again, up to `settings.review.maxRounds`. A scene a person staged on the desk (`source: 'desk'`) is never
+  restaged by a round: its fixes stay open for the person.
+- **The gate**: like every review, the score (the mean of its dimensions) must reach `settings.review.threshold` and
+  every dimension `settings.review.minDimension`, with no critical issue. A pass on autopilot approves
+  `previz_approved`, and the storyboard starts.
+- **Subject**: the storyboarded scenes' previz (subjects, state hashes, the clips each shot follows) and their shots'
+  plans. `settings.review.previz` turns it off.
+
+## The storyboard after the desk
+
+From [prompt version 5](continuity.md#prompt-version) a frame whose shot follows its previz is drawn on it as the
+finished keyframe: the previz poster is the first image ("the approved previz of this frame (its structure only)"),
+and the request says to keep its composition, camera, lens and framing and every figure's and object's position,
+size, pose and facing exactly, and to finish it: clean line art, full colour, richer lighting, rendering and
+post-processing in the film's look, every figure and place as its references show it, no clay, grey or untextured
+surface left. The scene's opening frame is not given (the previz holds the layout, version 4's rule). Version 4
+projects keep their phrase byte for byte.
+
+The storyboard review is unchanged: it reviews the frames as frames.
+
+## Configuration
+
+| Variable | |
+|---|---|
+| `RIDEO_DESK_API_URL` | The 3D-Editor's server as rideo's server reaches it (`http://3d-editor:8080` in Compose); unset: no previz staging (`features.previz` false) |
+| `RIDEO_DESK_API_TOKEN` | The 3D-Editor's `AUTH_TOKEN` (Compose passes `DESK_AUTH_TOKEN`) |
+| `RIDEO_LANES` | `desk=1` by default |
+
+One 3D-Editor container serves the desk page to browsers (`RIDEO_DESK_URL`) and its MCP endpoint to rideo's server
+(`MCP_ENABLED`, its `AUTH_TOKEN` closing `/mcp` and `/api`): Compose puts the studio on the 3D-Editor's network
+([deployment](../deployment.md#the-directors-desk)).
+
+## Surfaces
+
+| | |
+|---|---|
+| REST | `POST /api/projects/:id/previz` (`previz.generate`), `POST /api/projects/:id/clips/:clipId/previz {source?, notes?}` (`previz.stage`); the clip's `previz` in its document |
+| MCP | `previz_generate`, `previz_stage` (the same `PrevizService`); `ai_review_run {stage: 'previz'}` |
+| Web | the Director's desk section, its review panel, Overview → Settings → Director's desk |
+
+## Observability
+
+- Metrics: `rideo_previz_stagings_total{source,outcome}`, `rideo_previz_stage_seconds{source}`,
+  `rideo_desk_api_calls_total{tool,outcome}`, `rideo_desk_api_call_seconds{tool}`; the review's as every stage's
+  (`rideo_ai_reviews_total{stage="previz"}` …).
+- Logs: every step with `projectId`, `clipId`, `jobId` and `deskProject`; the blocking's model and warnings; the
+  3D-Editor's errors with the tool that failed.
+- Errors: `desk_unavailable` (503: no 3D-Editor configured, or it does not answer), `desk_failed` (502: a 3D-Editor tool
+  failed; the message names the tool), `invalid_input` ("plan the scene's shots first").
+
+## Tests
+
+- Unit: the stage table, skipping and the requirements (`packages/shared/test/workflow.test.ts`,
+  `previz.test.ts`), the review's subject and fixes (`ai-review.test.ts`), the blocking schema and its conversion
+  (`previz.test.ts`), the 3D-Editor client against a fake MCP server (`packages/server/test/unit/desk-api.test.ts`).
+- Integration (`packages/server/test/integration/previz.test.ts`, a fake 3D-Editor in `test/helpers/fake-desk.ts`):
+  staging every scene, attaching clips and the desk state, a failed staging, a review round that restages, rendering a
+  person's desk state, the gate and autopilot, and the stage skipped with the previz off.
+- E2E (`e2e/previz.spec.ts`, desktop and mobile; the fake 3D-Editor served beside the mock desk page): the section,
+  staging, the clips, the review, the gate; the desk opened from the section (`e2e/director-desk.spec.ts`).

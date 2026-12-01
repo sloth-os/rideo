@@ -48,7 +48,8 @@ person's tool in the browser; agents work from the same brief with the 3D-Editor
 ## The setting
 
 `RIDEO_DESK_URL` (Settings → **Limits and embedding**, group `jobs`, a URL field): the desk page, for example
-`https://desk.example.com/desk.html`. Empty (the default): no desk, and the **Director's desk** buttons are not shown.
+`https://desk.example.com/desk.html`. Empty (the default): no desk, and the **Director's desk** buttons are not shown. The desk opens from the
+**Director's desk** section of a story project ([the stage](previz.md#the-section)), a scene at a time.
 The URL must be `https:`, or `http:` on `localhost` or `127.0.0.1` for development (both pages must be
 [secure contexts](#topology-and-headers)); its path is the page itself, not a folder. Like every setting, the
 environment wins and locks the field ([settings](settings.md)). rideo's Docker Compose files run the 3D-Editor beside
@@ -58,7 +59,8 @@ the studio and set it to `http://127.0.0.1:8788/desk.html` for a studio opened o
 Every browser reads it from `GET /api/config` as `features.desk: {url}` (`null` when unset): it is not a secret, and
 the studio needs it before a person opens a project. The bridge takes the desk's origin from it once
 (`new URL(url).origin`), posts only to that origin and accepts messages only from it. The desk needs no
-`RIDEO_CORS_ORIGINS` entry, because it never calls rideo's API. The tab that saves the setting reloads its
+`RIDEO_CORS_ORIGINS` entry, because it never calls rideo's API. Rideo's server calls the same 3D-Editor's
+MCP endpoint to stage and render the previz (`RIDEO_DESK_API_URL`, [the previz stage](previz.md#configuration)). The tab that saves the setting reloads its
 configuration at once; other tabs see a changed URL when they load again.
 
 ## Topology and headers
@@ -374,15 +376,11 @@ poster as the `poster` file, as the bridge uploads a result) and attached with
 move}}` (MCP `shot_update`). In the studio, the Direct panel's **Follow** offers it as "its previz, re-rendered". The
 browser desk's Follow menu sends motion, pose or camera references, as before.
 
-**A previz staged outside the clip's desk.** Rideo keeps a previz as its rendered clips and posters, never the desk
-project that rendered them. The hiking film's previz (November 30, 2026) was staged by an agent on a second, headless
-3D-Editor through its MCP surface (each scene's marks, moves and cameras written as a spec, rendered with
-`export_video`), then uploaded and attached as above: the clips are the shots' previz, but no desk state was written,
-so the **Director's desk** in the Storyboard opened what it had for each clip, and showed another staging than the
-clips: for scene 1 a state stored that morning, before the scene was staged again, and for scenes 2 and 3 its own
-staging of the brief. A previz staged that way is edited in the desk only once it is staged there again; what would
-link them is a desk state the desk can hand over for an agent's project (an export through MCP, not built), stored
-with the clips.
+**A previz staged outside the clip's desk** (the hiking film, November 30, 2026: scripts on a second, headless
+3D-Editor, no desk state written, so the desk showed another staging than the clips) is what the
+[Director's desk stage](previz.md) replaced on December 1, 2026: rideo stages and renders every previz itself, on the
+3D-Editor whose desk page it embeds, and stores the desk state of the staging that rendered the clips, so the desk
+opens exactly that staging.
 
 ## The desk state
 
@@ -709,7 +707,9 @@ entities and move those pins with the library's tools (`library_apply`, `library
 | `POST /api/projects/:id/library/apply` (mode `pin`): the link after a publish, the 3D row | `library_apply` |
 | `POST /api/projects/:id/library/detach` (`deskUnit`): unpin | `library_detach` |
 
-REST and MCP call the same `DeskService` (`packages/server/src/domain/desk.ts`); the library's routes and tools call
+The previz's routes and tools (`POST /api/projects/:id/previz`, `POST …/clips/:clipId/previz`, `previz_generate`,
+`previz_stage`) call `PrevizService` ([the previz stage](previz.md#surfaces)). REST and MCP call the same `DeskService`
+(`packages/server/src/domain/desk.ts`); the library's routes and tools call
 `LibraryService` ([the library](library.md#surfaces)). The desk's URL reaches browsers in `GET /api/config`
 (`features.desk`).
 

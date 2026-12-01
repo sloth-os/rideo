@@ -24,6 +24,7 @@ continue anyway.
 | Screenplay | `screenplay.review` (text model), revisions and rounds | `screenplay_approved` |
 | Cast & elements | `cast.review` (vision model: every character's and element's references), new references and rounds | the references it passed, the characters and elements locked, `cast_locked` (speaking characters' voices are still picked by a person when dialogue uses TTS) |
 | Resources | nothing is generated | `resources_ready` at once |
+| Director's desk | `previz.review` (vision model: each shot's clay previz, start, middle and end), restagings and rounds ([previz](previz.md#the-review)) | `previz_approved` (at once when the previz is off) |
 | Storyboard | `storyboard.review` (vision model, every frame), redraws and rounds | the frames, `storyboard_approved` |
 | Pilot | every take watched whole and heard (the gate), then the scene watched and heard (`clip.review`) | the pilot clip when its [clip gate](#the-clip-gate) holds, then `pilot_approved` |
 | Production, per scene | the extension's new scenes by `screenplay.review` (`sceneIds`); the scene's storyboard by `clip.storyboard`; its takes and the scene as for the pilot | its frames, then the clip when its clip gate holds |
@@ -37,11 +38,12 @@ continue anyway.
 |---|---|---|
 | `screenplay_approved` | `screenplay.reviewPassed` | `settings.review.screenplay` is off, or the screenplay's review is **current** (made of the screenplay as it is now) and **passed**, or a person chose to continue anyway for the current screenplay |
 | `cast_locked` | `cast.reviewPassed` | `settings.review.cast` is off, or the cast's review is current (made of the references, identities and wardrobes as they are now) and passed, or a person continued anyway for the current cast |
+| `previz_approved` | `previz.reviewPassed` | `settings.review.previz` is off (or the previz is), or the previz review is current (made of every storyboarded scene's previz as it is now) and passed, or a person continued anyway for the current previz |
 | `storyboard_approved` | `storyboard.reviewPassed` | `settings.review.storyboard` is off (or the storyboard is), or the storyboard's review is current and passed, or a person chose to continue anyway for the current frames |
 | `cut_approved` (story) | `cut.reviewPassed` | `settings.review.cut` is off, or the cut's review is current (made of the takes in the cut and their scenes' reviews) and passed, or a person continued anyway for the current cut |
 
 A review is current while its `subject`, a hash of what it looked at, equals the subject of the documents now
-(`screenplayReviewSubject`, `castReviewSubject`, `storyboardReviewSubject`, `cutReviewSubject`, shared): editing a
+(`screenplayReviewSubject`, `castReviewSubject`, `previzReviewSubject`, `storyboardReviewSubject`, `cutReviewSubject`, shared): editing a
 scene, a beat, a reference, a shot, a frame or a take in the cut after the review makes it outdated and the gate waits
 for another review. With autopilot, a passing review approves its gate
 as the system (`rideo`), so the project goes on to the next stage by itself.
@@ -50,6 +52,7 @@ as the system (`rideo`), so the project goes on to the next stage by itself.
 settings.review = {
   screenplay: boolean;    // default true
   cast: boolean;          // off in the schema, on for new projects: review the cast before it is locked
+  previz: boolean;        // default true: review the previz of the Director's desk (previz.md#the-review)
   storyboard: boolean;    // default true
   cut: boolean;           // off in the schema, on for new projects: review the cut before it is exported
   threshold: number;      // 5–9.5, default 7 (8 for new projects): the lowest overall score that passes
@@ -160,6 +163,16 @@ and started again six times.
 | `storytelling` | Do the frames tell the scene's beats in order? |
 | `feasibility` | Can each frame be animated: clear poses, a simple action, nothing the model will break (hands on small objects, mechanisms)? |
 | `pacing` | Do the shots' lengths fit their action and their lines? |
+
+| Previz | What the reviewer asks ([the previz review](previz.md#the-review): the structure, never the look) |
+|---|---|
+| `staging` | Does each shot stage its plan: the right people where the plan puts them, facing and moving as its action says, in readable poses? |
+| `composition` | The framing as planned (shot size, angle, who is left and right), subjects inside the frame, readable silhouettes |
+| `continuity` | One geography: positions, screen direction and eyelines carry across cuts; the line kept or crossed on purpose |
+| `coverage` | Do the shots cover the scene's beats with varied, motivated sizes and angles? |
+| `storytelling` | Does each shot's beat read from its staging alone, and the scene in order? |
+| `pacing` | Do shot lengths and the moves' timing fit the beats? |
+| `feasibility` | Can the video model render each shot as staged: one clear action, few people, simple paths? |
 
 Stored storyboard reviews may name a `blocking` dimension (scored while rideo had its own desk, until November 14,
 2026, [removed](director-desk.md#what-happened-to-the-blocking)): their issues and recommendations still read and are
