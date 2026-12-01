@@ -340,15 +340,33 @@ export async function previzStage(deps: HandlerDeps, ctx: JobContext) {
                     1,
                     `blocking the scene again: ${plural(last!.problems.length, 'check')}`,
                   );
-                const answer = await deps.llm.blockScene(
-                  previzBlockInput(docs, clip, brief, set, kinds, passNotes, previous),
-                  ctx.signal,
-                );
-                const made = blockingFromAnswer(answer, brief, set.set);
-                await desk.deleteProject(deskProject);
-                await desk.createProject(deskProject);
-                report = await desk.stageBrief(deskProject, brief, made.blocking as DeskBriefBlocking);
-                const problems = blockingProblems(await desk.shotResults(deskProject), labels);
+                let made: Pass['made'];
+                let problems: string[];
+                try {
+                  const answer = await deps.llm.blockScene(
+                    previzBlockInput(docs, clip, brief, set, kinds, passNotes, previous),
+                    ctx.signal,
+                  );
+                  made = blockingFromAnswer(answer, brief, set.set);
+                  await desk.deleteProject(deskProject);
+                  await desk.createProject(deskProject);
+                  report = await desk.stageBrief(deskProject, brief, made.blocking as DeskBriefBlocking);
+                  problems = blockingProblems(await desk.shotResults(deskProject), labels);
+                } catch (err) {
+                  // the first blocking failing stages the brief alone (below); a later one keeps the best so far
+                  if (!pass || ctx.signal.aborted) throw err;
+                  const e = toAppError(err);
+                  ctx.log.warn(
+                    { ...log, pass, code: e.code, err: e.message.slice(0, 300) },
+                    'previz re-blocking failed: the best blocking is kept',
+                  );
+                  warnings.push(
+                    `blocking again after the desk's checks failed (${e.message.slice(0, 200)}): the best blocking so far is kept`,
+                  );
+                  // the project may hold nothing staged now: the best pass is staged again below
+                  last = null;
+                  break;
+                }
                 last = { made, problems };
                 if (!best || problems.length < best.problems.length) best = last;
                 ctx.log.info({ ...log, pass, problems: problems.length }, 'previz blocking checked');

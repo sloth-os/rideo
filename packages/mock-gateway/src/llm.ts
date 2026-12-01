@@ -302,6 +302,9 @@ export function answer(req: ChatRequest, opts: ChatOptions = {}): string {
       out = storyboardReview(input, imagesOf(req.parts).length);
       break;
     case 'previz.block':
+      // a re-blocking whose notes say "unanswerable" gets prose, never JSON: its repair too (docs/design/previz.md)
+      if ((input.notes as string[] | undefined)?.some((n) => /unanswerable/i.test(n)))
+        return 'I would rather describe the blocking in words.';
       out = previzBlock(input);
       break;
     case 'previz.review':

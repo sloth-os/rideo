@@ -336,6 +336,7 @@ Rules:
 - A move during the shot is "toX", "toZ": one straight walk (pose "walk", or "run"), no longer than the shot allows at 1.3 m/s walking or 3.5 m/s running; someone who stays put has "toX" and "toZ" null.
 - "pose": one of stand, walk, run, sit, crouch, kneel, lie, reach, point, wave: the one that shows the shot's beat at its first frame.
 - The layout is how the shot's camera will see them: place people so that one camera position shows them as planned (left of frame is left in the camera's view) and facing as planned ("camera": toward where that camera will stand; "away": away from it); keep the camera's side of the action from one shot to the next unless the plan crosses the line.
+- The desk solves every camera from the shot's framing and layout; you move only the people. When "notes" give the desk's checks of your last blocking, change the shots they name: "stands inside" a prop or landmark: the camera needs room where that thing is, so move the shot's people away from it, at least 2.5 m clear on the side the camera films them from; "crossed the line": two people swap sides from one shot to the next, so keep each one on their side; "disagrees with its plan": no camera sees the marks and facings as the layout says, so put the people in the layout's left-to-right order as seen from one side, facing as it says; "out of frame": bring them closer together.
 ${makerRubric('previz', { reviewer: 'a director, a director of photography and a script supervisor reviewing the clay previz' })}
 Return only JSON: {"shots":[{"shot":"S1","marks":[{"name":"Rosie","x":-0.6,"z":0.4,"facingDeg":90,"pose":"walk","toX":1.4,"toZ":0.4}]}],"notes":"one sentence on the scene's geography"}`,
 
@@ -1229,11 +1230,14 @@ export class LlmTasks {
     });
   }
 
-  /** One scene blocked for its previz (docs/design/previz.md#the-blocking). */
+  /**
+   * One scene blocked for its previz (docs/design/previz.md#the-blocking). Its answer is small, but a model that
+   * reasons spends most of its tokens placing everyone (qwen3.8-max cut a re-blocking with its checks at 8000).
+   */
   blockScene(input: PrevizBlockInput, signal?: AbortSignal): Promise<PrevizBlockOutput> {
     return this.run('previz.block', PrevizBlockOutputSchema, input, {
       temperature: 0.3,
-      maxTokens: 8000,
+      maxTokens: 16000,
       signal,
     });
   }

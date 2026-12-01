@@ -261,6 +261,37 @@ describe('the previz of the Director’s desk', () => {
     );
   }, 300_000);
 
+  it('keeps the best blocking when blocking again after the checks fails', async () => {
+    const pid = await atTheDesk({ storyboard: { scenes: 1 } });
+    const sceneId = (await state(pid)).docs.screenplay.scenes[0].id;
+    const plan = await stack.api<Job>('POST', `/projects/${pid}/clips/plan`, { sceneId });
+    expectSucceeded(await stack.waitJob(pid, plan.id));
+    const [clip] = await clipsOf(pid);
+    const first = [...clip!.shots].sort((a, b) => a.index - b.index)[0]!;
+    // a check the text model cannot answer (the mock answers its re-blocking in prose, its repair too)
+    desk.checks = (shotId, marks) =>
+      shotId === first.id && Object.keys(marks).length
+        ? [{ code: 'line_crossed', severity: 'error', message: 'An unanswerable crossing of the line' }]
+        : [];
+    const name = `rideo-${pid}-${clip!.id}`;
+    const before = desk.calls.length;
+    try {
+      await staged(pid);
+    } finally {
+      desk.checks = null;
+    }
+    const stagings = desk.calls
+      .slice(before)
+      .filter((c) => c.tool === 'desk_stage_brief' && c.args.project === name);
+    // the brief, its blocking, and that blocking staged again once the second answer failed
+    expect(stagings).toHaveLength(3);
+    expect(stagings[2]!.args.blocking).toEqual(stagings[1]!.args.blocking);
+    const [after] = await clipsOf(pid);
+    expect(after!.previz).toMatchObject({ status: 'ready' });
+    expect(after!.previz!.blocking).not.toBeNull();
+    expect(after!.previz!.warnings.join(' ')).toMatch(/the best blocking so far is kept/);
+  }, 300_000);
+
   it('records a failed staging with its error and keeps what the shots followed', async () => {
     const pid = await atTheDesk({ storyboard: { scenes: 1 } });
     await staged(pid);

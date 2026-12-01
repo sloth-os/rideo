@@ -89,7 +89,8 @@ previz yet), waits, then queues the [previz review](#the-review) once every scen
      `line_crossed`, `camera_inside`, `subject_out_of_frame`, `walks_on_water` …, and `plan_mismatch`) go back to the
      text model with its marks, as notes naming the shots ("S5: the camera crossed the line between Sammy and Rosie"),
      and the scene is blocked and staged again, up to twice (`PREVIZ_BLOCKING_CHECKS`); the staging with the fewest
-     of them is the one rendered, and the warnings say how many were left.
+     of them is the one rendered, and the warnings say how many were left. A later pass that fails (an answer cut at
+     its token limit) keeps the best blocking so far; only a first blocking that fails stages the brief alone.
    - `source: 'desk'`: the scene's stored [desk state](director-desk.md#the-desk-state) is loaded into the project
      (`desk_state_import`, replacing it) and brought up to the plan as it is now (`desk_stage_brief` on that project
      runs the 3D-Editor's update, which keeps what the person moved by hand): what a person staged is rendered.
