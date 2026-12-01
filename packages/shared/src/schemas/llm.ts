@@ -1292,6 +1292,8 @@ const blockMark = z.object({
   x: z.coerce.number().min(-500).max(500),
   z: z.coerce.number().min(-500).max(500),
   facingDeg: z.coerce.number().min(-3600).max(3600).catch(0),
+  /** Someone's name or a thing's label the mark faces: its heading is computed from where that is. */
+  faceTo: z.string().max(120).nullable().optional().catch(null),
   pose: z.string().max(30).catch('stand'),
   toX: z.coerce.number().min(-500).max(500).nullable().optional().catch(null),
   toZ: z.coerce.number().min(-500).max(500).nullable().optional().catch(null),

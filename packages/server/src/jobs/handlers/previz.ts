@@ -384,7 +384,7 @@ export async function previzStage(deps: HandlerDeps, ctx: JobContext) {
                     previzBlockInput(docs, clip, brief, set, kinds, passNotes, previous),
                     ctx.signal,
                   );
-                  made = blockingFromAnswer(answer, brief, set.set);
+                  made = blockingFromAnswer(answer, brief, { ...set.set, props: set.props });
                   await desk.deleteProject(deskProject);
                   await desk.createProject(deskProject);
                   report = await desk.stageBrief(deskProject, brief, made.blocking as DeskBriefBlocking);

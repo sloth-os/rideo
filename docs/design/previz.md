@@ -94,7 +94,8 @@ previz yet), waits, then queues the [previz review](#the-review) once every scen
      the line between Sammy and Rosie"), and the scene is blocked and staged again, up to twice
      (`PREVIZ_BLOCKING_CHECKS`); the staging with the fewest of them is the one rendered, and the warnings say how many
      were left. A later pass that fails (an answer cut at its token limit) keeps the best blocking so far; only a first
-     blocking that fails stages the brief alone.
+     blocking that fails stages the brief alone. The model's reasoning over a blocking is capped
+     (`PREVIZ_BLOCK_REASONING_TOKENS`, 16,000) so that its answer keeps its own room.
    - `source: 'desk'`: the scene's stored [desk state](director-desk.md#the-desk-state) is loaded into the project
      (`desk_state_import`, replacing it) and brought up to the plan as it is now (`desk_stage_brief` on that project
      runs the 3D-Editor's update, which keeps what the person moved by hand): what a person staged is rendered.
@@ -139,12 +140,14 @@ opening mark) and every shot in order (label, length, continuity, framing, movem
 it and its planned layout: where each is in frame and which way they face). Restaging after a review, it also gets
 the marks it staged before and the notes to address.
 
-It answers every cast member's mark in every shot that casts them: `x`, `z`, `facingDeg`, a `pose` (`stand`, `walk`,
-`run`, `sit`, `sit_ground`, `crouch`, `kneel`, `lie`, `idle`, `talk`, `reach`, `point`, `wave`, `look_up`,
-`arms_crossed`, `hands_on_hips`, `carry`, `throw`, `kick`, `jump`, `hug`, `offer_hand`, `stumble`: the desk's poses for
-people; a hug's mark a forearm's length from what it wraps, an offered hand's within arm's reach of whom it helps) and,
-for someone who moves during the shot, where they walk to (`toX`, `toZ`). Two more parts stage what one pose per shot
-cannot:
+It answers every cast member's mark in every shot that casts them: `x`, `z`, `facingDeg` or `faceTo` (whom or what they
+face, by name or label: rideo turns the mark exactly toward where that is in the shot, `headingTo`; a `hug` mark facing
+what it hugs is moved 0.35 m from it, 0.45 m from a person, and an `offer_hand` 0.55 m from whom it helps,
+`PREVIZ_CONTACT`), a `pose` (`stand`, `walk`, `run`, `sit`, `sit_ground`, `crouch`, `kneel`, `lie`, `idle`, `talk`,
+`reach`, `point`, `wave`, `look_up`, `arms_crossed`, `hands_on_hips`, `carry`, `throw`, `kick`, `jump`, `hug`,
+`offer_hand`, `stumble`: the desk's poses for people; a hug's mark a forearm's length from what it wraps, an offered
+hand's within arm's reach of whom it helps) and, for someone who moves during the shot, where they walk to (`toX`,
+`toZ`). Two more parts stage what one pose per shot cannot:
 
 - **Beats**: a mark's `beats`, up to six moments of the shot (`atSec` from its start), each a new `pose`, a turn
   (`facingDeg`, or `faceTo` a target) or a look (`lookAt` a target, `ahead` to look ahead again): Rosie glances up

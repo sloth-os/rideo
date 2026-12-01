@@ -9,7 +9,9 @@ import {
   deskBrief,
   evaluateWorkflow,
   figureColourName,
+  headingTo,
   PREVIZ_BLOCKING_CHECKS,
+  PREVIZ_CONTACT,
   type ProjectDocs,
   ProjectSettingsSchema,
   previzEnabled,
@@ -670,6 +672,77 @@ describe('set pieces and beats from the text model', () => {
       expect.arrayContaining([
         'S1: Rosie looks at someone or something not in the scene (Meadow)',
         'S1: Rosie looks at someone or something not in the scene (old pine)',
+      ]),
+    );
+  });
+  it('turns a mark that faces someone or something exactly toward it, and leaves a walk its path', () => {
+    expect([
+      headingTo(0, 0, 1, 0),
+      headingTo(0, 0, 0, 1),
+      headingTo(0, 0, 0, -1),
+      headingTo(0, 0, -1, 0),
+    ]).toEqual([90, 0, 180, -90]);
+    const { brief: b, ids } = brief();
+    const { blocking, warnings } = blockingFromAnswer(
+      {
+        pieces: [{ label: 'pine tree', model: 'pine_tree', x: 2, z: -3, width: 1.5, depth: 1.5, height: 9 }],
+        shots: [
+          {
+            shot: 'S1',
+            marks: [
+              { name: 'Rosie', x: -1, z: 0, facingDeg: 0, faceTo: 'Sammy', pose: 'talk' },
+              { name: 'Sammy', x: 1, z: 1, facingDeg: 45, faceTo: 'Pine Tree', pose: 'stand' },
+            ],
+          },
+          {
+            shot: 'S2',
+            marks: [
+              { name: 'Sammy', x: 1, z: 1, facingDeg: 30, faceTo: 'the moon', pose: 'walk', toX: 2, toZ: 1 },
+            ],
+          },
+        ],
+      },
+      b,
+      set,
+    );
+    // Rosie toward Sammy at (1, 1); Sammy toward the pine at (2, −3)
+    expect(blocking.shots[ids.s1]![ids.rosie]!.facingDeg).toBe(headingTo(-1, 0, 1, 1));
+    expect(blocking.shots[ids.s1]![ids.sammy]!.facingDeg).toBe(headingTo(1, 1, 2, -3));
+    // a walk faces its path: its mark keeps the answer's heading
+    expect(blocking.shots[ids.s2]![ids.sammy]!.facingDeg).toBe(30);
+    expect(warnings).toEqual(
+      expect.arrayContaining(['S2: Sammy faces someone or something not in the scene (the moon)']),
+    );
+  });
+
+  it('moves a hug to what it hugs and a helping hand into reach of whom it helps', () => {
+    const { brief: b, ids } = brief();
+    const { blocking, warnings } = blockingFromAnswer(
+      {
+        pieces: [{ label: 'pine tree', model: 'pine_tree', x: 2, z: -3, width: 1.5, depth: 1.5, height: 9 }],
+        shots: [
+          {
+            shot: 'S1',
+            marks: [
+              { name: 'Sammy', x: 2, z: -1.8, facingDeg: 180, faceTo: 'pine tree', pose: 'hug' },
+              { name: 'Rosie', x: -1, z: 0, facingDeg: 90, faceTo: 'Sammy', pose: 'offer_hand' },
+            ],
+          },
+        ],
+      },
+      b,
+      set,
+    );
+    const sammy = blocking.shots[ids.s1]![ids.sammy]!;
+    expect(Math.hypot(sammy.x - 2, sammy.z - -3)).toBeCloseTo(PREVIZ_CONTACT.hug, 1);
+    expect(sammy.facingDeg).toBe(180);
+    const rosie = blocking.shots[ids.s1]![ids.rosie]!;
+    expect(Math.hypot(rosie.x - sammy.x, rosie.z - sammy.z)).toBeCloseTo(PREVIZ_CONTACT.offer, 1);
+    expect(rosie.facingDeg).toBe(headingTo(rosie.x, rosie.z, sammy.x, sammy.z));
+    expect(warnings).toEqual(
+      expect.arrayContaining([
+        "S1: Sammy's mark moved to reach pine tree",
+        "S1: Rosie's mark moved to reach Sammy",
       ]),
     );
   });

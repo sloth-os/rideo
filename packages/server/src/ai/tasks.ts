@@ -107,6 +107,9 @@ import { sleep } from '../util/abort';
 import { type LlmAdapter, LlmError, type LlmPart, type LlmRequest, type LlmResponse } from './llm';
 import type { EndpointPauses } from './pauses';
 
+/** The most a model reasons over a scene's blocking (docs/design/previz.md#the-blocking): the rest of its tokens answer. */
+export const PREVIZ_BLOCK_REASONING_TOKENS = 16_000;
+
 const IDENTITY_TEMPLATE =
   '{"age":"early 30s","gender":"woman","ethnicity":"...","build":"...","height":"...","face":"...","hair":"...","eyes":"...","skin":"...","distinguishingMarks":"..."}';
 
@@ -334,6 +337,7 @@ Rules:
 - Every cast member a shot lists gets a mark in that shot ("name" as the cast gives it); nobody else does.
 - Keep people at least 0.6 m apart (side by side 0.8–1.2 m, talking 1.2–2 m), inside the set and at least 1.5 m from its edges, clear of water and of landmarks unless the action puts them there.
 - Where people stand: the desk stands a mark, and a walk step by step, on the flat top under it (a footbridge's deck, a pier, a flat rock or block up to 1.4 m high), so someone may stand on a footbridge and crosses one by walking along its span over its middle line. A mark inside anything else (a tree's trunk, a rock taller than them, a wall, a prop's "size" around its x, z) buries the figure in it: keep those marks clear. A footbridge, a pier or a flat rock among the props may be stood on too; a prop someone holds never. Props stand unturned: a footbridge prop's span runs along x ("size" is its length; it is about 1.5 m wide), so crossing it is a walk along x through its x, z, and standing on it is a mark within 0.5 m of its z. Someone who sits sits on a seat (see "sit") or on the ground.
+- Facing: whenever a person faces someone or something, give "faceTo" (the name, or the label of a piece, a prop or a landmark): the desk turns them exactly toward where it is in that shot. Give only "facingDeg" for facing nothing in particular (the open front of the set, the horizon). A "hug" with "faceTo" what it hugs, and an "offer_hand" with "faceTo" whom it helps, are moved into reach of it.
 - A move during the shot is "toX", "toZ": one straight walk (pose "walk", or "run"), no longer than the shot allows at 1.3 m/s walking or 3.5 m/s running; someone who stays put has "toX" and "toZ" null.
 - "pose": one of stand, walk, run, sit, sit_ground, crouch, kneel, lie, idle, talk, reach, point, wave, look_up, arms_crossed, hands_on_hips, carry, throw, kick, jump, hug, offer_hand, stumble: the one that shows the shot's beat at its first frame. "sit" needs a seat: a piece of seat height (a bench, a rock about 0.45 m high) with the mark at its front edge; anywhere else use "sit_ground". "hug" wraps both arms round what is in front of the chest: put the mark a forearm's length from it (a trunk: 0.3 m from its side), facing it. "offer_hand" holds the right hand out low in front: to help someone up, stand within arm's reach of them (0.5 m), facing them. "stumble" pitches someone forward mid-trip: give it as a beat where the trip happens (after their walk), then "sit_ground" or "kneel" where they land.
 - "beats": what changes during the shot, up to six, each "atSec" after the shot starts: a new "pose", a turn ("facingDeg", or "faceTo" a target) or a look ("lookAt" a target, "ahead" to look ahead again); a target is someone's name, a piece's label, or the label of a prop or a landmark in "set" (the trail sign, the stream): Rosie glances up at the pine at 1 s ("lookAt":"pine tree"), then raises a paw at 2.5 s ("pose":"wave"). Give every action the shot's text describes its beat; someone who walks in a shot takes no turn in it (the walk faces its path).
@@ -342,7 +346,7 @@ Rules:
 - The layout is how the shot's camera will see them: place people so that one camera position shows them as planned (left of frame is left in the camera's view) and facing as planned ("camera": toward where that camera will stand; "away": away from it); keep the camera's side of the action from one shot to the next unless the plan crosses the line.
 - The desk solves every camera from the shot's framing and layout; you move only the people. When "notes" give the desk's checks of your last blocking, change the shots they name: "the camera … stands inside" a prop or landmark: the camera needs room where that thing is, so move the shot's people away from it, at least 2.5 m clear on the side the camera films them from; "<name> stands inside" something: that person's mark is in it, so move it out, or onto its flat top when it has one; "is hidden behind" something: the camera cannot see that person past it, so move them (or the piece) until nothing stands between them and the side the camera films them from; "crossed the line": two people swap sides from one shot to the next, so keep each one on their side; "disagrees with its plan": no camera sees the marks and facings as the layout says, so put the people in the layout's left-to-right order as seen from one side, facing as it says; "out of frame": bring them closer together.
 ${makerRubric('previz', { reviewer: 'a director, a director of photography and a script supervisor reviewing the clay previz' })}
-Return only JSON: {"pieces":[{"label":"pine tree","model":"pine_tree","x":2.5,"z":-2,"width":1.5,"depth":1.5,"height":9,"rotationDeg":0}],"shots":[{"shot":"S1","marks":[{"name":"Rosie","x":-0.6,"z":0.4,"facingDeg":90,"pose":"stand","toX":null,"toZ":null,"beats":[{"atSec":1,"lookAt":"pine tree","pose":"look_up"},{"atSec":2.5,"pose":"wave"}]}]}],"notes":"one sentence on the scene's geography"}`,
+Return only JSON: {"pieces":[{"label":"pine tree","model":"pine_tree","x":2.5,"z":-2,"width":1.5,"depth":1.5,"height":9,"rotationDeg":0}],"shots":[{"shot":"S1","marks":[{"name":"Rosie","x":-0.6,"z":0.4,"facingDeg":90,"faceTo":"Sammy","pose":"stand","toX":null,"toZ":null,"beats":[{"atSec":1,"lookAt":"pine tree","pose":"look_up"},{"atSec":2.5,"pose":"wave"}]}]}],"notes":"one sentence on the scene's geography"}`,
 
   'previz.review': `rideo-task: previz.review
 You are a director, a director of photography and a script supervisor reviewing the previz of one scene of an AI-generated film before it is storyboarded: its rough sketch and structure, staged in 3D and rendered in clay. Judge the structure only: who stands where, faces whom, moves where, in which pose, through which camera (position, angle, lens, shot size, move). Never judge the look: every figure is the same plain clay mannequin ("cast" gives each one's kind; each shot's "staged" says who stands where, facing which way, so tell them apart by it), the set is plain geometry and the light is flat; the storyboard paints all of it later.
@@ -1236,12 +1240,15 @@ export class LlmTasks {
 
   /**
    * One scene blocked for its previz (docs/design/previz.md#the-blocking). Its answer is small, but a model that
-   * reasons spends most of its tokens placing everyone (qwen3.8-max cut a re-blocking with its checks at 8000).
+   * reasons spends most of its tokens placing everyone (qwen3.8-max cut a re-blocking with its checks at 8000), and
+   * qwen4-max reasoned through all 32,000 of a re-blocking's tokens and answered nothing: its reasoning is capped at
+   * PREVIZ_BLOCK_REASONING_TOKENS, which leaves the answer its own room.
    */
   blockScene(input: PrevizBlockInput, signal?: AbortSignal): Promise<PrevizBlockOutput> {
     return this.run('previz.block', PrevizBlockOutputSchema, input, {
       temperature: 0.3,
       maxTokens: 16000,
+      reasoningBudget: PREVIZ_BLOCK_REASONING_TOKENS,
       signal,
     });
   }

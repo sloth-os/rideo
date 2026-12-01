@@ -408,12 +408,21 @@ export interface PrevizBlockAnswer {
       x: number;
       z: number;
       facingDeg: number;
+      faceTo?: string | null;
       pose: string;
       toX?: number | null;
       toZ?: number | null;
       beats?: AnswerBeat[];
     }[];
   }[];
+}
+
+/** How far from what they hug, or from whom they help up, a mark is moved (m): a trunk's side, arm's reach. */
+export const PREVIZ_CONTACT = { hug: 0.35, hugPerson: 0.45, offer: 0.55 } as const;
+
+/** rideo's heading (degrees: 0 toward the audience, +z; 90 to the right, +x) from (x, z) toward (tx, tz). */
+export function headingTo(x: number, z: number, tx: number, tz: number): number {
+  return Math.round(((Math.atan2(tx - x, tz - z) * 180) / Math.PI) * 100) / 100;
 }
 
 const round2 = (v: number) => Math.round(v * 100) / 100;
@@ -434,7 +443,18 @@ const shotKey = (label: string) =>
 export function blockingFromAnswer(
   answer: PrevizBlockAnswer,
   brief: DeskBrief,
-  set: { width: number; depth: number; landmarks?: readonly { id: string; label: string }[] },
+  set: {
+    width: number;
+    depth: number;
+    landmarks?: readonly { id: string; label: string; x?: number; z?: number }[];
+    props?: readonly {
+      label: string;
+      elementId: string | null;
+      x: number;
+      z: number;
+      heldBy: string | null;
+    }[];
+  },
 ): {
   blocking: DeskBriefBlocking;
   marks: { shotId: string; marks: PrevizMark[] }[];
@@ -494,9 +514,7 @@ export function blockingFromAnswer(
     brief.elements.filter((e) => e.kind !== 'location').map((e) => [e.name.trim().toLowerCase(), e.id]),
   );
   const landmarkByLabel = new Map(
-    (set.landmarks ?? [])
-      .filter((l) => /^l\d+$/.test(l.id))
-      .map((l) => [l.label.trim().toLowerCase(), l.id]),
+    (set.landmarks ?? []).filter((l) => /^l\d+$/.test(l.id)).map((l) => [l.label.trim().toLowerCase(), l.id]),
   );
   /** A beat's target: a cast member by name, a set piece, an element or a landmark of the set by its label. */
   const targetOf = (name: string): string | undefined => {
@@ -582,11 +600,37 @@ export function blockingFromAnswer(
   const nameOf = new Map(brief.cast.map((c) => [c.id, c.name]));
   /** Where each member stands at the end of the shots so far. */
   const last = new Map<string, DeskBlockingMark>();
+  /** Where a target named by a mark stands in a shot: someone's mark there (else last seen), a piece, a prop, a landmark. */
+  const placeOf = (
+    name: string,
+    marks: Record<string, DeskBlockingMark>,
+  ): { x: number; z: number; person: boolean } | null => {
+    const k = name.trim().toLowerCase();
+    const castId = castByName.get(k);
+    if (castId) {
+      const m = marks[castId] ?? last.get(castId);
+      return m ? { x: m.x, z: m.z, person: true } : null;
+    }
+    const piece = pieces.find((p) => p.label.toLowerCase() === k);
+    if (piece) return { x: piece.x, z: piece.z, person: false };
+    const element = elementByName.get(k);
+    const prop = (set.props ?? []).find(
+      (p) => p.label.trim().toLowerCase() === k || (element && p.elementId === element),
+    );
+    if (prop && !prop.heldBy) return { x: prop.x, z: prop.z, person: false };
+    const landmark = (set.landmarks ?? []).find(
+      (l) => l.label.trim().toLowerCase() === k && typeof l.x === 'number' && typeof l.z === 'number',
+    );
+    return landmark ? { x: landmark.x!, z: landmark.z!, person: false } : null;
+  };
+
   brief.shots.forEach((shot, i) => {
     const label = `S${i + 1}`;
     const inShot = [...new Set([...shot.castIds, ...shot.layout.map((l) => l.castId)])];
     const marks: Record<string, DeskBlockingMark> = {};
     const out: PrevizMark[] = [];
+    /** What each mark faces by name, resolved once every mark of the shot is placed. */
+    const facing = new Map<string, string>();
     for (const [castId] of given.get(shot.id) ?? new Map())
       if (!inShot.includes(castId))
         warnings.push(`${label}: ${nameOf.get(castId)} is not in the shot: their mark is left out`);
@@ -636,6 +680,7 @@ export function blockingFromAnswer(
         }
         const beats = beatsOf(m.beats, shot, label, who, castId, mark.toX !== null);
         if (beats.length) mark.beats = beats;
+        if (m.faceTo?.trim()) facing.set(castId, m.faceTo.trim());
       }
       if (shot.continuity === 'continuous' && before) {
         const ex = before.toX ?? before.x;
@@ -650,6 +695,56 @@ export function blockingFromAnswer(
         }
       }
       marks[castId] = mark;
+    }
+    // facing someone or something by name: the heading toward where it is in this shot; a hug or a helping
+    // hand moves the mark to it (docs/design/previz.md#the-blocking). Contacts with things first, then with
+    // people (who may have moved to a thing), then the facings, so every target stands where it ends up.
+    const contactPose = (mark: DeskBlockingMark) =>
+      [mark.pose, ...(mark.beats ?? []).map((b) => b.pose)].find((p) => p === 'hug' || p === 'offer_hand');
+    const order = [...facing].map(([castId, name]) => {
+      const mark = marks[castId]!;
+      const person = placeOf(name, marks)?.person ?? false;
+      const rank = mark.toX !== null || !contactPose(mark) ? 2 : person ? 1 : 0;
+      return { castId, name, rank };
+    });
+    order.sort((a, b) => a.rank - b.rank);
+    for (const { castId, name } of order) {
+      const mark = marks[castId]!;
+      const who = nameOf.get(castId) ?? castId;
+      const target = placeOf(name, marks);
+      if (!target || (target.x === mark.x && target.z === mark.z)) {
+        if (!target)
+          warnings.push(
+            `${label}: ${who} faces someone or something not in the scene (${name.slice(0, 40)})`,
+          );
+        continue;
+      }
+      if (mark.toX !== null) continue;
+      const pose = contactPose(mark);
+      const contact =
+        pose === 'hug'
+          ? target.person
+            ? PREVIZ_CONTACT.hugPerson
+            : PREVIZ_CONTACT.hug
+          : pose === 'offer_hand' && target.person
+            ? PREVIZ_CONTACT.offer
+            : null;
+      const d = Math.hypot(mark.x - target.x, mark.z - target.z);
+      if (contact !== null && d > contact + 0.05) {
+        const k = contact / d;
+        marks[castId] = {
+          ...mark,
+          x: round2(target.x + (mark.x - target.x) * k),
+          z: round2(target.z + (mark.z - target.z) * k),
+        };
+        warnings.push(`${label}: ${who}'s mark moved to reach ${name.slice(0, 40)}`);
+      }
+      const m = marks[castId]!;
+      marks[castId] = { ...m, facingDeg: headingTo(m.x, m.z, target.x, target.z) };
+    }
+    for (const castId of inShot) {
+      const mark = marks[castId];
+      if (!mark) continue;
       out.push({ castId, ...mark });
       last.set(castId, mark);
       if (!blocking.actors[castId])
