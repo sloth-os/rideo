@@ -22,6 +22,7 @@ import {
   previzNotedShots,
   previzProgress,
   previzReviewSubject,
+  previzSetHash,
   previzShotPlan,
   previzState,
   previzSubject,
@@ -961,23 +962,59 @@ describe('shot-scoped re-blocking (docs/design/previz.md#shot-scoped-re-blocking
         { shotId: s1.id, marks: [mark], plan: previzShotPlan(brief.shots[0]!) },
         { shotId: s2.id, marks: [], plan: previzShotPlan(brief.shots[1]!) },
       ],
+      set: 'set-a',
     };
-    const kept = previzKeptShots(brief, clip.index, ['C1·S2: Sammy walks slower'], previous, false);
+    const kept = previzKeptShots(brief, clip.index, ['C1·S2: Sammy walks slower'], previous, false, 'set-a');
     expect([...kept.keys()]).toEqual([s1.id]);
     expect(kept.get(s1.id)).toEqual([mark]);
     // S1 revised since it was blocked: blocked again too (so nothing is kept)
     const revised = structuredClone(brief);
     revised.shots[0]!.description = 'Rosie and Sammy at the bridge.';
-    expect(previzKeptShots(revised, clip.index, ['C1·S2: Sammy walks slower'], previous, true).size).toBe(0);
+    expect(
+      previzKeptShots(revised, clip.index, ['C1·S2: Sammy walks slower'], previous, true, 'set-a').size,
+    ).toBe(0);
     // a staging from before shots kept a plan: kept only while the scene's plan is unchanged
-    const unplanned = { shots: previous.shots.map(({ plan: _plan, ...rest }) => rest) };
-    expect([...previzKeptShots(brief, clip.index, ['S2: slower'], unplanned, true).keys()]).toEqual([s1.id]);
-    expect(previzKeptShots(brief, clip.index, ['S2: slower'], unplanned, false).size).toBe(0);
+    const unplanned = { shots: previous.shots.map(({ plan: _plan, ...rest }) => rest), set: 'set-a' };
+    expect([...previzKeptShots(brief, clip.index, ['S2: slower'], unplanned, true, 'set-a').keys()]).toEqual([
+      s1.id,
+    ]);
+    expect(previzKeptShots(brief, clip.index, ['S2: slower'], unplanned, false, 'set-a').size).toBe(0);
     // a note about the whole scene, no notes, nothing blocked before, every shot kept: the whole scene again
-    expect(previzKeptShots(brief, clip.index, ['Keep one screen direction'], previous, true).size).toBe(0);
-    expect(previzKeptShots(brief, clip.index, [], previous, true).size).toBe(0);
-    expect(previzKeptShots(brief, clip.index, ['S2: slower'], null, true).size).toBe(0);
-    expect(previzKeptShots(brief, clip.index, ['C2·S2: slower', 'S9: x'], previous, true).size).toBe(0);
+    expect(
+      previzKeptShots(brief, clip.index, ['Keep one screen direction'], previous, true, 'set-a').size,
+    ).toBe(0);
+    expect(previzKeptShots(brief, clip.index, [], previous, true, 'set-a').size).toBe(0);
+    expect(previzKeptShots(brief, clip.index, ['S2: slower'], null, true, 'set-a').size).toBe(0);
+    expect(previzKeptShots(brief, clip.index, ['C2·S2: slower', 'S9: x'], previous, true, 'set-a').size).toBe(
+      0,
+    );
+    // blocked in another set (a stream laid elsewhere, a prop moved), or in one no staging recorded: nothing kept
+    expect(previzKeptShots(brief, clip.index, ['S2: slower'], previous, true, 'set-b').size).toBe(0);
+    const { set: _set, ...unknownSet } = previous;
+    expect(previzKeptShots(brief, clip.index, ['S2: slower'], unknownSet, true, 'set-a').size).toBe(0);
+  });
+
+  it('hashes the set a scene is blocked in: its size, landmarks and standing props, to the centimetre', () => {
+    const set = {
+      width: 22,
+      depth: 10,
+      landmarks: [{ id: 'l1', shape: 'water', x: -0.97, z: -2.25, width: 16, depth: 1.5, height: 0.5 }],
+      props: [
+        { label: 'Wooden Footbridge', x: -4.7, z: 1.4, size: 6.12, heldBy: null },
+        { label: 'Map', x: 0, z: 0, size: 0.3, heldBy: 'chr_x' },
+      ],
+    };
+    const hash = previzSetHash(set);
+    expect(hash).toMatch(/^[0-9a-f]{8}$/);
+    // the same set, a held prop moved with its holder, a millimetre: the same
+    expect(previzSetHash(structuredClone(set))).toBe(hash);
+    expect(previzSetHash({ ...set, props: [set.props[0]!, { ...set.props[1]!, x: 3 }] })).toBe(hash);
+    expect(previzSetHash({ ...set, landmarks: [{ ...set.landmarks[0]!, x: -0.971 }] })).toBe(hash);
+    // the stream run under the bridge, the bridge moved: another set
+    expect(previzSetHash({ ...set, landmarks: [{ ...set.landmarks[0]!, width: 1.5, depth: 16 }] })).not.toBe(
+      hash,
+    );
+    expect(previzSetHash({ ...set, props: [{ ...set.props[0]!, x: -3 }, set.props[1]!] })).not.toBe(hash);
   });
 
   it("takes a kept shot's marks and the pieces they were blocked with, whatever the answer says of them", () => {

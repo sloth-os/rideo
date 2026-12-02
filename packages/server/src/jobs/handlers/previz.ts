@@ -26,6 +26,7 @@ import {
   previzNeedsStaging,
   previzProjectName,
   previzRequirement,
+  previzSetHash,
   previzShotPlan,
   previzState,
   previzSubject,
@@ -370,13 +371,21 @@ export async function previzStage(deps: HandlerDeps, ctx: JobContext) {
             // notes that all name shots block only those (and the shots whose plan changed): the others keep their
             // marks and the set pieces they were blocked with (docs/design/previz.md#shot-scoped-re-blocking)
             const stored = clip.previz?.blocking ?? null;
+            // the set the scene is blocked in: shots blocked in another one are blocked again
+            const setHash = previzSetHash({ ...set.set, props: set.props });
             const keepShots = previzKeptShots(
               brief,
               clip.index,
               notes,
               stored,
               clip.previz?.subject === subject,
+              setHash,
             );
+            if (stored && notes.length && stored.set !== setHash)
+              ctx.log.info(
+                { ...log },
+                'previz blocking: the set changed since the scene was blocked, every shot again',
+              );
             let keep = keepShots.size ? { shots: keepShots, pieces: stored?.pieces ?? [] } : undefined;
             let locked = new Set(keepShots.keys());
             if (keep) {
@@ -483,6 +492,7 @@ export async function previzStage(deps: HandlerDeps, ctx: JobContext) {
                   ...(best!.made.kept.includes(s.shotId) ? { kept: true } : {}),
                 })),
                 pieces: best!.made.pieces,
+                set: setHash,
               };
             } catch (err) {
               if (ctx.signal.aborted) throw err;

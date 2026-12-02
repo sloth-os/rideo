@@ -549,6 +549,8 @@ export const ClipPrevizSchema = z.object({
         )
         .max(200),
       pieces: z.array(PrevizPieceSchema).max(24).default([]),
+      /** previzSetHash of the set it was blocked in (docs/design/previz.md#shot-scoped-re-blocking). */
+      set: z.string().max(40).optional(),
     })
     .nullable()
     .default(null),

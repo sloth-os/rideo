@@ -366,6 +366,43 @@ function pieceMoved(a: DeskBlockingPiece, b: DeskBlockingPiece): boolean {
 }
 
 /**
+ * The set a scene is blocked in, hashed (docs/design/previz.md#shot-scoped-re-blocking): its size, its landmarks and the
+ * props nobody holds, to the centimetre. Marks blocked in another set (a stream laid elsewhere, a prop moved) are
+ * blocked again.
+ */
+export function previzSetHash(set: {
+  width: number;
+  depth: number;
+  landmarks: readonly {
+    id: string;
+    shape: string;
+    x: number;
+    z: number;
+    width: number;
+    depth: number;
+    height: number;
+  }[];
+  props?: readonly { label: string; x: number; z: number; size?: number; heldBy: string | null }[];
+}): string {
+  const cm = (v: number) => Math.round(v * 100);
+  return fnv1a32(
+    JSON.stringify([
+      cm(set.width),
+      cm(set.depth),
+      [...set.landmarks]
+        .sort((a, b) => a.id.localeCompare(b.id))
+        .map((l) => [l.id, l.shape, cm(l.x), cm(l.z), cm(l.width), cm(l.depth), cm(l.height)]),
+      (set.props ?? [])
+        .filter((p) => !p.heldBy)
+        .map((p) => [p.label, cm(p.x), cm(p.z), cm(p.size ?? 0)])
+        .sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
+    ]),
+  )
+    .toString(16)
+    .padStart(8, '0');
+}
+
+/**
  * The shots of a scene that restaging notes name (`C1·S3`, `S3`, `S2–S4`, `shot 3`), or null when a note names none of
  * them: a note about the whole scene (docs/design/previz.md#shot-scoped-re-blocking).
  */
@@ -410,12 +447,17 @@ export function previzKeptShots(
   brief: DeskBrief,
   clipIndex: number,
   notes: readonly string[],
-  previous: { shots: readonly { shotId: string; marks: PrevizMark[]; plan?: string }[] } | null | undefined,
+  previous:
+    | { shots: readonly { shotId: string; marks: PrevizMark[]; plan?: string }[]; set?: string }
+    | null
+    | undefined,
   samePlan: boolean,
+  /** previzSetHash of the set staged now: shots blocked in another set (or an unknown one) are not kept. */
+  set: string,
 ): Map<string, PrevizMark[]> {
   const kept = new Map<string, PrevizMark[]>();
   const named = previzNotedShots(notes, brief, clipIndex);
-  if (!named || !previous) return kept;
+  if (!named || !previous || previous.set !== set) return kept;
   const before = new Map(previous.shots.map((s) => [s.shotId, s]));
   for (const s of brief.shots) {
     const b = before.get(s.id);

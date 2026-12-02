@@ -206,7 +206,10 @@ round:
 - **Kept**: a shot the notes do not name that was blocked before on the plan it has now: each stored shot carries
   `plan` (`previzShotPlan`, a hash of its length, continuity, framing, movement, description, action, cast and
   layout); a shot revised since is blocked again. A staging stored before shots carried a `plan` keeps its shots only
-  while the scene's plan is unchanged (its `subject`). A note that names no shot, a note about the whole scene that
+  while the scene's plan is unchanged (its `subject`). Shots are kept only in the set they were blocked in: the stored
+  blocking carries its set's hash (`previzSetHash`: the set's size, its landmarks and the props nobody holds, to the
+  centimetre), and a set staged otherwise now (a stream the 3D-Editor lays under the bridge, a prop moved, or a staging
+  that recorded no set) blocks every shot again. A note that names no shot, a note about the whole scene that
   names shots as examples ("the whole scene", "every shot", "all seven shots"), a new shot plan, or every shot kept
   blocks the whole scene again.
 - **The model** gets every shot as before, the kept ones `"locked": true`, and the blocking it staged last time: it
