@@ -17,6 +17,7 @@ import {
   type LlmRequest,
   OpenAiAdapter,
   outputLimit,
+  PROJECT_MODEL_MAX_OUTPUT_TOKENS,
   retryAfterOf,
 } from '../../src/ai/llm';
 import { DEFAULT_PAUSES, EndpointPauses } from '../../src/ai/pauses';
@@ -241,6 +242,20 @@ describe('LLM adapters speak each upstream through the gateway proxy', () => {
       20_000,
     ).complete({ ...req, maxTokens: 8000 });
     expect(lower.calls[0]!.body.max_tokens).toBe(20_000);
+    // the previz's blocking (32,000 for its answer, a 16,000 budget its model may ignore): a project's own model has
+    // room for twice the budget on top (docs/design/previz.md#the-blocking); the text model keeps the studio's ceiling
+    const blocking = { ...req, maxTokens: 32_000, reasoningBudget: 16_000 };
+    expect(outputLimit(blocking)).toBe(32_000);
+    expect(outputLimit(blocking, PROJECT_MODEL_MAX_OUTPUT_TOKENS)).toBe(64_000);
+    const kimi = new FakeProxy(json);
+    await new OpenAiAdapter(
+      kimi as unknown as ProxyClient,
+      'api.openai.com',
+      'kimi-x',
+      undefined,
+      PROJECT_MODEL_MAX_OUTPUT_TOKENS,
+    ).complete(blocking);
+    expect(kimi.calls[0]!.body.max_tokens).toBe(64_000);
     const gemini = new FakeProxy({ candidates: [{ content: { parts: [{ text: '{}' }] } }] });
     const g = new GeminiAdapter(gemini as unknown as ProxyClient, 'x', 'g');
     await g.complete({ ...req, maxTokens: 8000 });

@@ -199,7 +199,10 @@ November 8 the same reviews had written about 11,000 tokens each under the same 
 room for its reasoning (`outputLimit`). That room is twice the budget when one caps the reasoning (the staging check's
 2,048 becomes 4,096, since a capped model overruns its budget a little), else 24,000 tokens. The total is at most
 `RIDEO_LLM_MAX_OUTPUT_TOKENS` (32,000) but never less than the answer's own limit, and a task that names no limit
-counts as 8,000. A call without reasoning asks for its answer's limit alone. OpenAI-compatible calls send the result
+counts as 8,000. A model a project picks for a task of its own (the [previz's blocking](previz.md#the-blocking)) may
+write up to 64,000 (`PROJECT_MODEL_MAX_OUTPUT_TOKENS`): kimi-k3.1-pro ignores a reasoning budget (`reasoning_effort`
+did not shorten it either; some of its routes refuse `thinking_budget` with a `temperature` other than 1, which is
+then dropped) and reasoned about 31,000 tokens on one scene, so a ceiling of 32,000 cut its answer. A call without reasoning asks for its answer's limit alone. OpenAI-compatible calls send the result
 as `max_tokens` and Gemini as `maxOutputTokens`. Anthropic's models do not reason unless asked, so they keep the
 answer's limit. An answer the limit ended (`finish_reason: length`, Gemini's `MAX_TOKENS`, Anthropic's `max_tokens`)
 is logged (`LLM answer cut at its token limit`, with the task, the limit and the usage) and counted in

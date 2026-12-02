@@ -1270,7 +1270,9 @@ export class LlmTasks {
   blockScene(input: PrevizBlockInput, signal?: AbortSignal, model?: string): Promise<PrevizBlockOutput> {
     return this.run('previz.block', PrevizBlockOutputSchema, input, {
       temperature: 0.3,
-      maxTokens: 16000,
+      // the answer may take 32,000: a project's own model then has 64,000 in all for its reasoning (the text model's
+      // calls stay at the studio's ceiling)
+      maxTokens: 32_000,
       reasoningBudget: PREVIZ_BLOCK_REASONING_TOKENS,
       signal,
       // the project's blocking model (settings.previz.model), on the text endpoint

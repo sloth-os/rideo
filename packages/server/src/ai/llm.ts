@@ -98,6 +98,12 @@ const OPTIONAL_FIELDS: Record<string, RegExp> = {
 
 /** The most a call may write, its reasoning included (`RIDEO_LLM_MAX_OUTPUT_TOKENS`). */
 export const DEFAULT_MAX_OUTPUT_TOKENS = 32_000;
+/**
+ * The most a model a project picks for a task of its own (the previz's blocking: docs/design/previz.md#the-blocking)
+ * may write, its reasoning included, when the studio's ceiling is lower: kimi-k3.1-pro reasoned about 31,000 tokens
+ * on one scene's blocking, and a ceiling of 32,000 cut its answer (2026-12-02); it ignores a reasoning budget.
+ */
+export const PROJECT_MODEL_MAX_OUTPUT_TOKENS = 64_000;
 /** What a call that reasons may spend on its reasoning when no budget caps it. */
 const REASONING_ROOM_TOKENS = 24_000;
 /** A task's answer when the task names no limit. */

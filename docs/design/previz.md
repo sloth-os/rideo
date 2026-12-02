@@ -188,8 +188,11 @@ within 0.9 m of the mark sits on the ground (`seatNear`); a hugging mark's gestu
 wave, point, reach …) are left out; a `stumble` lands 0.4 s before the shot's middle (the strip's middle frame shows
 it), a `sit_ground` follows a second later when no fall does, and a walk with a trip arrives where the stumble is.
 
-The blocking model is asked as the text model is (streamed, with a reasoning budget), and its calls are its own
-endpoint for [pauses](ai-gateway.md#outages): one that keeps failing for load falls back to the text model; one the
+The blocking model is asked as the text model is (streamed, with a reasoning budget), with room for a model that
+reasons past its budget: its calls may write up to 64,000 tokens (`PROJECT_MODEL_MAX_OUTPUT_TOKENS`, when
+`RIDEO_LLM_MAX_OUTPUT_TOKENS` is lower), and the blocking asks for all of it: 32,000 for its answer and twice its budget
+(kimi-k3.1-pro reasoned past 32,000 tokens on every pass of one scene and a ceiling of 32,000 cut its answers). The
+text model's calls keep the studio's ceiling. Its calls are their own endpoint for [pauses](ai-gateway.md#outages): one that keeps failing for load falls back to the text model; one the
 endpoint does not serve fails the staging with the endpoint's answer. The stored blocking names the model it asked.
 
 ### Shot-scoped re-blocking

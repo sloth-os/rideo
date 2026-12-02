@@ -13,7 +13,7 @@ import {
   voiceOf,
 } from '@rideo/shared';
 import { EmbeddingsClient } from '../ai/embeddings';
-import { createAdapter, SttClient } from '../ai/llm';
+import { createAdapter, PROJECT_MODEL_MAX_OUTPUT_TOKENS, SttClient } from '../ai/llm';
 import { DEFAULT_PAUSES, EndpointPauses } from '../ai/pauses';
 import { SfxClient } from '../ai/sfx';
 import { LlmTasks } from '../ai/tasks';
@@ -225,9 +225,15 @@ export function createStudio(
         { metrics, log: log.child({ component: 'llm' }) },
       ),
       ...(config.voiceJudge ? { audio: createAdapter(proxy, config.voiceJudge) } : {}),
-      // A project's own model on the text endpoint (the previz's blocking: docs/design/previz.md#the-setting)
+      // A project's own model on the text endpoint (the previz's blocking: docs/design/previz.md#the-setting), with
+      // room for a model that reasons long
       textModel: (model: string) =>
-        createAdapter(proxy, { ...config.llm, model }, config.llmTimeoutMs, config.llmMaxOutputTokens),
+        createAdapter(
+          proxy,
+          { ...config.llm, model },
+          config.llmTimeoutMs,
+          Math.max(config.llmMaxOutputTokens, PROJECT_MODEL_MAX_OUTPUT_TOKENS),
+        ),
       // The audio-visual model (docs/design/continuity.md#quality-checks-in-the-gate)
       ...(config.omni
         ? { omni: createAdapter(proxy, config.omni, config.llmTimeoutMs, config.llmMaxOutputTokens) }
