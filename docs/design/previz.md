@@ -244,6 +244,11 @@ the 3D-Editor keeps it there. In that set a stream, a creek or a river runs unde
 turn goes into the pin; a footbridge or a pier is never turned (a warning), and a prop the answer leaves alone keeps its
 turn.
 
+**The cameras' grammar.** The 3D-Editor films a host's walk across its path (from the front of the set when the scene's
+line allows), a hug from the side the audience sees, keeps posts and trunks from standing right behind heads and the
+near shoulder of an over-the-shoulder in frame ([director-desk.md](director-desk.md)); the blocking model is told so:
+the path a scene travels is laid along x, its walks the same way, so they cross the frame left to right.
+
 The 3D-Editor stages the marks as a SceneBlocking import does: a CONSTANT key at each shot's first frame, a walk to
 `toX`/`toZ` over the shot, a jump between two shots in a pre-roll gap no clip shows; the beats are keyed at their
 moments (a pose blended in, a turn toward its target, the head tracking a look); the cameras are solved for the marks,
