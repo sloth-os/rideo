@@ -514,7 +514,7 @@ export interface DeskBriefBlocking {
    * Where each prop nobody holds stands, by element id: where the staging the model blocked round put it, so the 3D-Editor
    * keeps it there (docs/design/previz.md#the-blocking).
    */
-  props: Record<string, { x: number; z: number }>;
+  props: Record<string, { x: number; z: number; rotationDeg?: number }>;
 }
 
 interface AnswerBeat {
@@ -527,6 +527,8 @@ interface AnswerBeat {
 
 /** The text model's answer to `previz.block`, as its schema reads it (`PrevizBlockOutputSchema`). */
 export interface PrevizBlockAnswer {
+  /** Props of the set turned about their foot, by label. */
+  props?: { label: string; rotationDeg: number }[];
   pieces?: {
     label: string;
     model?: string | null;
@@ -643,9 +645,12 @@ export function blockingFromAnswer(
       elementId: string | null;
       x: number;
       z: number;
-      /** Its largest size (m): a footbridge's length, along x (props stand unturned). */
+      /** Its largest size (m): a footbridge's length, along x (it is never turned). */
       size?: number;
       heldBy: string | null;
+      /** How far it is turned about its foot now (as a heading turns), and the built-in model it is. */
+      rotationDeg?: number;
+      model?: string | null;
     }[];
   },
   /**
@@ -880,9 +885,21 @@ export function blockingFromAnswer(
     return out.sort((a, b) => a.atSec - b.atSec);
   };
 
-  // the props stay where the model saw them: the marks it put on and round them hold (a footbridge's deck)
+  // the props stay where the model saw them: the marks it put on and round them hold (a footbridge's deck);
+  // the model may turn one (a trail sign to point the way), never a footbridge or a pier
+  const key = (label: string) => label.trim().replace(/\s+/g, ' ').toLowerCase();
+  const turns = new Map((answer.props ?? []).map((t) => [key(t.label), t.rotationDeg]));
   const props = Object.fromEntries(
-    (set.props ?? []).filter((p) => !p.heldBy && p.elementId).map((p) => [p.elementId!, { x: p.x, z: p.z }]),
+    (set.props ?? [])
+      .filter((p) => !p.heldBy && p.elementId)
+      .map((p) => {
+        const asked = turns.get(key(p.label));
+        const fixed = p.model === 'footbridge' || p.model === 'pier';
+        if (asked !== undefined && fixed)
+          warnings.push(`the ${p.label} keeps its span along x: it is not turned`);
+        const rotationDeg = asked !== undefined && !fixed ? round2(asked) : (p.rotationDeg ?? 0);
+        return [p.elementId!, { x: p.x, z: p.z, ...(rotationDeg ? { rotationDeg } : {}) }];
+      }),
   );
   const blocking: DeskBriefBlocking = { actors: {}, shots: {}, pieces, props };
   const kept: { shotId: string; marks: PrevizMark[] }[] = [];

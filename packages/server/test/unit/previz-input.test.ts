@@ -49,7 +49,27 @@ function setup() {
       { characterId: sammy.id, color: '#ff8a3d', heightM: 1.1, x: -1.2, z: 0, facingDeg: 90, pose: 'stand' },
       { characterId: rosie.id, color: '#3d8bff', heightM: 1.0, x: 1.2, z: 0, facingDeg: -90, pose: 'stand' },
     ],
-    props: [{ label: 'Wooden Footbridge', elementId: null, x: 0.5, z: -2.25, size: 6.123, heldBy: null }],
+    props: [
+      {
+        label: 'Wooden Footbridge',
+        elementId: null,
+        x: 0.5,
+        z: -2.25,
+        size: 6.123,
+        heldBy: null,
+        model: 'footbridge',
+      },
+      {
+        label: 'Wooden Trail Sign',
+        elementId: null,
+        x: -2,
+        z: -1,
+        size: 0.96,
+        heldBy: null,
+        model: 'trail_sign',
+        rotationDeg: 200,
+      },
+    ],
   };
   return { docs, clip, sammy, rosie, s1, staged, brief: deskBrief(docs, clip.id)! };
 }
@@ -61,7 +81,26 @@ describe('the blocking input', () => {
     expect(input.scene).toMatchObject({ number: 1, heading: scene.heading, timeOfDay: 'late morning' });
     // a prop's footprint, so the model keeps everyone off it (docs/design/previz.md#the-blocking)
     expect(input.set.props).toEqual([
-      { label: 'Wooden Footbridge', x: 0.5, z: -2.25, size: 6.12, heldBy: null },
+      {
+        label: 'Wooden Footbridge',
+        x: 0.5,
+        z: -2.25,
+        size: 6.12,
+        heldBy: null,
+        model: 'footbridge',
+        rotationDeg: 0,
+      },
+      // a trail sign: the heading its plank points along (90 + its turn, in (−180, 180])
+      {
+        label: 'Wooden Trail Sign',
+        x: -2,
+        z: -1,
+        size: 0.96,
+        heldBy: null,
+        model: 'trail_sign',
+        rotationDeg: 200,
+        points: -70,
+      },
     ]);
     expect(input.cast.map((c) => [c.name, c.kind, c.opening.x])).toEqual([
       ['Sammy', 'person', -1.2],

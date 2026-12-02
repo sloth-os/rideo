@@ -186,7 +186,7 @@ inside a prop, a landmark or a set piece and nobody on a prop someone holds (the
 step by step, on the flat top under it: a footbridge's deck, a pier, a flat rock up to 1.4 m, a set piece's or a prop's,
 so a footbridge is crossed along its span; a mark inside anything else buries the figure in it, and the desk's
 `stands_inside` check says so), an over-the-shoulder's two facing each other 1.2–1.8 m apart, a footbridge prop crossed
-along x (props stand unturned), and every object a shot's action touches built as a set piece. The marks are validated
+along x (a footbridge is never turned), and every object a shot's action touches built as a set piece. The marks are validated
 (`PrevizBlockOutputSchema`: inside the set, members of the shot, the shot's own ids; beats inside their shot, on known
 targets; pieces inside the set and of known models); an answer that fails is repaired once, then the scene is staged
 without blocking, with a warning. rideo corrects what the desk cannot show: a `sit` with no piece or prop of seat height
@@ -237,7 +237,11 @@ whose props stand where the 3D-Editor's plan puts them; staged with a blocking, 
 first cast member's new mark instead, and a footbridge would move out from under the people blocked onto its deck. So
 the blocking pins every prop nobody holds where that staging put it (`props`, by element id: `blockingFromAnswer`), and
 the 3D-Editor keeps it there. In that set a stream, a creek or a river runs under a footbridge, across its span (the
-3D-Editor's plan, [director-desk.md](director-desk.md)).
+3D-Editor's plan, [director-desk.md](director-desk.md)). The model may turn a prop about its foot (`props`:
+`[{label, rotationDeg}]`, as a heading turns): it sees each prop's built-in `model` and `rotationDeg`, and a trail sign's
+`points` (the heading its plank points along, 90 + `rotationDeg`), so it can point the sign the way the trail goes. The
+turn goes into the pin; a footbridge or a pier is never turned (a warning), and a prop the answer leaves alone keeps its
+turn.
 
 The 3D-Editor stages the marks as a SceneBlocking import does: a CONSTANT key at each shot's first frame, a walk to
 `toX`/`toZ` over the shot, a jump between two shots in a pre-roll gap no clip shows; the beats are keyed at their

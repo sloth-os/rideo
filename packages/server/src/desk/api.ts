@@ -61,6 +61,10 @@ export interface StagedBlocking {
     z: number;
     size: number;
     heldBy: string | null;
+    /** How far it is turned about its foot (as a heading turns; a 3D-Editor before 3805cb0 gives none). */
+    rotationDeg?: number;
+    /** The 3D-Editor's built-in model it is (null: a box). */
+    model?: string | null;
   }[];
 }
 

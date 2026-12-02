@@ -1217,7 +1217,19 @@ export interface PrevizBlockInput {
       height: number;
     }[];
     /** `size`: the prop's largest side (m), its footprint centred on x, z. */
-    props: { label: string; x: number; z: number; size: number; heldBy: string | null }[];
+    props: {
+      label: string;
+      x: number;
+      z: number;
+      size: number;
+      heldBy: string | null;
+      /** The 3D-Editor's built-in model it is (null: a box). */
+      model: string | null;
+      /** How far it is turned about its foot (as a heading turns). */
+      rotationDeg: number;
+      /** A trail sign: the heading its plank points along (90 + rotationDeg). */
+      points?: number;
+    }[];
   };
   cast: {
     name: string;
@@ -1310,6 +1322,14 @@ const blockMark = z.object({
 /** What `previz.block` answers: the set pieces, and every shot's marks by the shot's label and the cast's names. */
 export const PrevizBlockOutputSchema = z.object({
   pieces: lenientArray(blockPiece, 24),
+  /** Props of the set turned about their foot (docs/design/previz.md#the-blocking). */
+  props: lenientArray(
+    z.object({
+      label: z.string().min(1).max(120),
+      rotationDeg: z.coerce.number().min(-3600).max(3600),
+    }),
+    64,
+  ),
   shots: lenientArray(
     z.object({ shot: z.coerce.string().min(1).max(40), marks: lenientArray(blockMark, 16) }),
     200,

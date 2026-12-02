@@ -1293,6 +1293,65 @@ describe('the props the blocking pins (docs/design/previz.md#the-blocking)', () 
     // the bridge stays put; a held prop goes with its holder; a prop of no element cannot be pinned
     expect(blocking.props).toEqual({ ele_00000000bridge: { x: -4.7123, z: 1.4 } });
   });
+
+  it('turns a prop the answer turns (a trail sign to point the way), never a footbridge', () => {
+    const { docs, clip } = setup();
+    const brief = deskBrief(docs, clip.id)!;
+    const set = {
+      width: 12,
+      depth: 10,
+      props: [
+        {
+          label: 'Wooden Footbridge',
+          elementId: 'ele_00000000bridge',
+          x: -4.7,
+          z: 1.4,
+          size: 6.12,
+          heldBy: null,
+          model: 'footbridge',
+          rotationDeg: 0,
+        },
+        {
+          label: 'Wooden Trail Sign',
+          elementId: 'ele_000000000sign',
+          x: 0.5,
+          z: -1,
+          size: 0.96,
+          heldBy: null,
+          model: 'trail_sign',
+          rotationDeg: 0,
+        },
+        {
+          label: 'Bench',
+          elementId: 'ele_00000000bench',
+          x: 3,
+          z: -2,
+          size: 1.6,
+          heldBy: null,
+          model: 'park_bench',
+          rotationDeg: 30,
+        },
+      ],
+    };
+    const made = blockingFromAnswer(
+      {
+        props: [
+          { label: 'wooden trail sign', rotationDeg: 180 },
+          { label: 'Wooden Footbridge', rotationDeg: 90 },
+        ],
+        shots: [],
+      },
+      brief,
+      set,
+    );
+    expect(made.blocking.props).toEqual({
+      ele_00000000bridge: { x: -4.7, z: 1.4 },
+      ele_000000000sign: { x: 0.5, z: -1, rotationDeg: 180 },
+      // a turn the answer leaves alone stays
+      ele_00000000bench: { x: 3, z: -2, rotationDeg: 30 },
+    });
+    expect(made.warnings).toContain('the Wooden Footbridge keeps its span along x: it is not turned');
+  });
 });
 
 describe('the previz settings', () => {

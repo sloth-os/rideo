@@ -137,6 +137,12 @@ async function writePreviz(
   );
 }
 
+/** A heading in (−180, 180]. */
+function headingOf(deg: number): number {
+  const w = ((((deg + 180) % 360) + 360) % 360) - 180;
+  return w === -180 ? 180 : w;
+}
+
 /** A blocking staged before: its marks per shot and its set pieces (the clip's previz record, or a pass's). */
 export interface PreviousBlocking {
   shots: { shotId: string; marks: PrevizMark[] }[];
@@ -197,13 +203,20 @@ export function previzBlockInput(
         depth: round2(l.depth),
         height: round2(l.height),
       })),
-      props: staged.props.map((p) => ({
-        label: p.label,
-        x: round2(p.x),
-        z: round2(p.z),
-        size: round2(p.size ?? 0.4),
-        heldBy: p.heldBy ? (nameOf.get(p.heldBy) ?? null) : null,
-      })),
+      props: staged.props.map((p) => {
+        const rotationDeg = round2(p.rotationDeg ?? 0);
+        return {
+          label: p.label,
+          x: round2(p.x),
+          z: round2(p.z),
+          size: round2(p.size ?? 0.4),
+          heldBy: p.heldBy ? (nameOf.get(p.heldBy) ?? null) : null,
+          model: p.model ?? null,
+          rotationDeg,
+          // a trail sign's plank points along heading 90 + its turn (docs/design/previz.md#the-blocking)
+          ...(p.model === 'trail_sign' ? { points: round2(headingOf(90 + rotationDeg)) } : {}),
+        };
+      }),
     },
     cast: staged.actors
       .filter((a) => nameOf.has(a.characterId))

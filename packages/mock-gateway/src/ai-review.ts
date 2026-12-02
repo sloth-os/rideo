@@ -293,6 +293,7 @@ export function previzBlock(input: PrevizBlockInput): PrevizBlockOutput {
         };
       }),
     })),
+    props: [],
     notes: `Scene ${input.scene.number}: everyone where the plan puts them.`,
   };
 }
