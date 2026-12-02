@@ -170,7 +170,8 @@ cannot:
 - **Set pieces**: `pieces`, up to 24 objects the story needs that the brief's set does not have (the pine Sammy
   hugs, the root he trips on, the signpost), each a `label`, an optional `model` from the 3D-Editor's built-in
   catalogue (`PREVIZ_MODELS`: `pine_tree`, `tall_pine` (its trunk bare to above head height: a tree someone hugs or
-  leans on), `oak_tree`, `rock`, `boulder`, `log`, `tree_stump`, `bush`, `signpost`,
+  leans on), `tree_root` (a root running 1.6 m from a trunk's foot, along heading 90 + `rotationDeg`: one to trip on),
+  `oak_tree`, `rock`, `boulder`, `log`, `tree_stump`, `bush`, `signpost`,
   `footbridge`, `park_bench` …), its centre (`x`, `z`), `width`, `depth`, `height` and `rotationDeg`; without a
   model a box of that size. The 3D-Editor builds them as landmarks of the set: solid for the checks and the cameras;
   a tree, a bush or a rock in a box much longer than itself as a row of it. Only what stands inside the set is built:

@@ -57,6 +57,7 @@ export const PREVIZ_MODELS = [
   'boulder',
   'grass_tuft',
   'log',
+  'tree_root',
   'tree_stump',
   'reeds',
   'hill',
