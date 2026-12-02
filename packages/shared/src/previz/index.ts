@@ -347,6 +347,24 @@ export function previzShotPlan(shot: DeskBrief['shots'][number]): string {
     .padStart(8, '0');
 }
 
+/** Words that make a restaging note one about the whole scene, whatever shots it names. */
+const WHOLE_SCENE =
+  /\b(?:whole|entire) scene\b|\bthroughout the scene\b|\b(?:every|each) shot\b|\ball (?:the |of the )?(?:\w+ )?shots\b/i;
+
+/** Whether a set piece listed again moved, turned, changed size or model (beyond the rounding of an answer). */
+function pieceMoved(a: DeskBlockingPiece, b: DeskBlockingPiece): boolean {
+  const off = (u: number, v: number, by: number) => Math.abs(u - v) > by;
+  return (
+    off(a.x, b.x, 0.1) ||
+    off(a.z, b.z, 0.1) ||
+    off(a.width, b.width, 0.1) ||
+    off(a.depth, b.depth, 0.1) ||
+    off(a.height, b.height, 0.1) ||
+    off(a.rotationDeg, b.rotationDeg, 5) ||
+    (a.model ?? null) !== (b.model ?? null)
+  );
+}
+
 /**
  * The shots of a scene that restaging notes name (`C1·S3`, `S3`, `S2–S4`, `shot 3`), or null when a note names none of
  * them: a note about the whole scene (docs/design/previz.md#shot-scoped-re-blocking).
@@ -359,6 +377,8 @@ export function previzNotedShots(
   if (!notes.length) return null;
   const named = new Set<string>();
   for (const note of notes) {
+    // a note about the whole scene names shots as examples of it
+    if (WHOLE_SCENE.test(note)) return null;
     const found = new Set<number>();
     const range = (a: number, b: number) => {
       for (let n = Math.min(a, b); n <= Math.max(a, b) && n - Math.min(a, b) < 60; n++) found.add(n);
@@ -593,6 +613,8 @@ export function blockingFromAnswer(
   blocking: DeskBriefBlocking;
   marks: { shotId: string; marks: PrevizMark[] }[];
   pieces: DeskBlockingPiece[];
+  /** The shots kept as they were blocked (none when the answer changed a kept piece). */
+  kept: string[];
   warnings: string[];
 } {
   const warnings: string[] = [];
@@ -619,15 +641,16 @@ export function blockingFromAnswer(
   );
   const pieceByLabel = new Map(pieces.map((p) => [p.label.toLowerCase(), p.id]));
   const pieceIds = new Set(pieces.map((p) => p.id));
+  /** Kept pieces the answer lists again changed: the kept shots were blocked round them as they were. */
+  const changedPieces: string[] = [];
   for (const p of answer.pieces ?? []) {
-    if (pieces.length >= PREVIZ_LIMITS.pieces) break;
     const label = p.label.trim().replace(/\s+/g, ' ').slice(0, 80);
     if (!label || ![p.x, p.z, p.width, p.depth, p.height].every(Number.isFinite)) continue;
-    // a kept piece stays where it was (the kept shots were blocked round it)
-    if (keep && pieceByLabel.has(label.toLowerCase())) continue;
+    const keptId = keep ? pieceByLabel.get(label.toLowerCase()) : undefined;
+    if (!keptId && pieces.length >= PREVIZ_LIMITS.pieces) continue;
     let n = pieces.length + 1;
     while (pieceIds.has(`piece-${n}`)) n++;
-    const id = `piece-${n}`;
+    const id = keptId ?? `piece-${n}`;
     pieceIds.add(id);
     const wanted = (p.model ?? '')
       .trim()
@@ -639,7 +662,7 @@ export function blockingFromAnswer(
     const x = clamp(p.x, halfW);
     const z = clamp(p.z, halfD);
     if (x !== p.x || z !== p.z) warnings.push(`the set piece ${label} was outside the set: moved inside`);
-    pieces.push({
+    const piece: DeskBlockingPiece = {
       id,
       label,
       ...(model ? { model } : {}),
@@ -649,9 +672,25 @@ export function blockingFromAnswer(
       depth: round2(within(p.depth, 0.05, 50)),
       height: round2(within(p.height, 0.05, 40)),
       rotationDeg: round2(Number.isFinite(p.rotationDeg ?? 0) ? (p.rotationDeg ?? 0) : 0),
-    });
+    };
+    if (keptId) {
+      // a kept piece listed again: changed when a note asked for it (docs/design/previz.md#shot-scoped-re-blocking)
+      const at = pieces.findIndex((q) => q.id === keptId);
+      if (at >= 0 && pieceMoved(pieces[at]!, piece)) {
+        pieces[at] = { ...piece, label: pieces[at]!.label };
+        changedPieces.push(pieces[at]!.label);
+      }
+      continue;
+    }
+    pieces.push(piece);
     pieceByLabel.set(label.toLowerCase(), id);
   }
+  // a kept piece changed: every shot is blocked from the answer (the kept ones were blocked round it as it was)
+  const keptShots = changedPieces.length ? undefined : keep?.shots;
+  if (keep?.shots.size && changedPieces.length)
+    warnings.push(
+      `the set pieces ${changedPieces.slice(0, 3).join(', ')} changed: every shot is blocked again, none kept`,
+    );
   // a beat may also face or look at what the brief stages for its elements (the trail sign, a prop) and
   // the set's own landmarks (`l<n>`: the water its words give); a place is the set, not a target
   const elementByName = new Map(
@@ -810,7 +849,7 @@ export function blockingFromAnswer(
     const inShot = [...new Set([...shot.castIds, ...shot.layout.map((l) => l.castId)])];
     const marks: Record<string, DeskBlockingMark> = {};
     const out: PrevizMark[] = [];
-    const held = keep?.shots.get(shot.id);
+    const held = keptShots?.get(shot.id);
     if (held) {
       // kept as it was blocked: its marks as they were staged, corrections and all
       for (const { castId, ...stored } of held) {
@@ -1021,5 +1060,11 @@ export function blockingFromAnswer(
       kept.push({ shotId: shot.id, marks: out });
     }
   });
-  return { blocking, marks: kept, pieces, warnings: [...new Set(warnings)] };
+  return {
+    blocking,
+    marks: kept,
+    pieces,
+    kept: brief.shots.filter((s) => keptShots?.has(s.id)).map((s) => s.id),
+    warnings: [...new Set(warnings)],
+  };
 }

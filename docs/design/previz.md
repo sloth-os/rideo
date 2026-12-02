@@ -206,13 +206,19 @@ round:
 - **Kept**: a shot the notes do not name that was blocked before on the plan it has now: each stored shot carries
   `plan` (`previzShotPlan`, a hash of its length, continuity, framing, movement, description, action, cast and
   layout); a shot revised since is blocked again. A staging stored before shots carried a `plan` keeps its shots only
-  while the scene's plan is unchanged (its `subject`). A note that names no shot, a new shot plan, or every shot kept
+  while the scene's plan is unchanged (its `subject`). A note that names no shot, a note about the whole scene that
+  names shots as examples ("the whole scene", "every shot", "all seven shots"), a new shot plan, or every shot kept
   blocks the whole scene again.
 - **The model** gets every shot as before, the kept ones `"locked": true`, and the blocking it staged last time: it
-  answers the other shots, continuing from where the shot before leaves everyone and leaving everyone where a locked
-  shot after picks up. Whatever it says of a locked shot is not used: `blockingFromAnswer` takes the kept marks as
-  they were (corrections and all), and the kept pieces with their ids (beats name them); a piece it adds gets the next
-  free id.
+  blocks the other shots, continuing from where the shot before leaves everyone and leaving everyone where a locked
+  shot after picks up, and answers the locked ones as they were. What it says of a locked shot is not used:
+  `blockingFromAnswer` takes the kept marks as they were (corrections and all), and the kept pieces with their ids
+  (beats name them); a piece it adds gets the next free id.
+- **A kept piece changed**: the model lists a kept piece again only to change it, when a note asks for that (the
+  review's "one wide pine trunk with a thick root"). A piece listed again moved, turned, resized or of another model
+  (beyond 0.1 m or 5°) is taken as changed, keeping its id, and then every shot is taken from the answer: the kept ones
+  were blocked round the piece as it was (a warning says so). The passes after it block the whole scene, so the change
+  is not undone.
 - **The desk's checks** of the kept shots stay as they were: only the problems of the shots blocked again go back to
   the model, and they alone decide the best pass.
 - **Stored**: each kept shot is `kept: true` in the scene's blocking; the log says how many shots were kept.

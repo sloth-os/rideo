@@ -377,10 +377,8 @@ export async function previzStage(deps: HandlerDeps, ctx: JobContext) {
               stored,
               clip.previz?.subject === subject,
             );
-            const keep = keepShots.size ? { shots: keepShots, pieces: stored?.pieces ?? [] } : undefined;
-            const locked = new Set(keepShots.keys());
-            const lockedLabels = new Set([...locked].map((id) => labels.get(id)));
-            const unlocked = (problem: string) => !lockedLabels.has(problem.slice(0, problem.indexOf(':')));
+            let keep = keepShots.size ? { shots: keepShots, pieces: stored?.pieces ?? [] } : undefined;
+            let locked = new Set(keepShots.keys());
             if (keep) {
               ctx.log.info(
                 { ...log, kept: keepShots.size, shots: brief.shots.length },
@@ -423,7 +421,10 @@ export async function previzStage(deps: HandlerDeps, ctx: JobContext) {
                   await desk.createProject(deskProject);
                   report = await desk.stageBrief(deskProject, brief, made.blocking as DeskBriefBlocking);
                   // the kept shots' checks stay as they were: only the shots blocked again are blocked again for them
-                  problems = blockingProblems(await desk.shotResults(deskProject), labels).filter(unlocked);
+                  const kept = new Set(made.kept.map((id) => labels.get(id)));
+                  problems = blockingProblems(await desk.shotResults(deskProject), labels).filter(
+                    (p) => !kept.has(p.slice(0, p.indexOf(':'))),
+                  );
                 } catch (err) {
                   // the first blocking failing stages the brief alone (below); a later one keeps the best so far
                   if (!pass || ctx.signal.aborted) throw err;
@@ -440,6 +441,15 @@ export async function previzStage(deps: HandlerDeps, ctx: JobContext) {
                   break;
                 }
                 last = { made, problems };
+                if (keep && !made.kept.length) {
+                  // the answer changed a kept piece: the passes after it block the whole scene from it
+                  ctx.log.info(
+                    { ...log, pass },
+                    'previz blocking changed a kept piece: every shot blocked again',
+                  );
+                  keep = undefined;
+                  locked = new Set();
+                }
                 if (!best || problems.length < best.problems.length) best = last;
                 ctx.log.info({ ...log, pass, problems: problems.length }, 'previz blocking checked');
                 if (!problems.length) break;
@@ -470,7 +480,7 @@ export async function previzStage(deps: HandlerDeps, ctx: JobContext) {
                 shots: best!.made.marks.map((s) => ({
                   ...s,
                   ...(planOf.has(s.shotId) ? { plan: planOf.get(s.shotId)! } : {}),
-                  ...(keepShots.has(s.shotId) ? { kept: true } : {}),
+                  ...(best!.made.kept.includes(s.shotId) ? { kept: true } : {}),
                 })),
                 pieces: best!.made.pieces,
               };

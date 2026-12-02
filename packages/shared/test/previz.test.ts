@@ -934,6 +934,11 @@ describe('shot-scoped re-blocking (docs/design/previz.md#shot-scoped-re-blocking
     expect(named(['C2·S1: Rosie points'])).toBeNull();
     expect(named(['S9: Rosie points'])).toBeNull();
     expect(named([])).toBeNull();
+    // a note about the whole scene that names shots as examples of it
+    expect(named(['C1·S1: the pines behind the figures in all seven shots; fix C1·S2'])).toBeNull();
+    expect(named(['S1: re-block the whole scene on one axis'])).toBeNull();
+    expect(named(['S2: keep the bridge on the right in every shot'])).toBeNull();
+    expect(named(['C1·S2: in all shots Rosie stays left'])).toBeNull();
   });
 
   it('hashes what of a shot its blocking answers', () => {
@@ -1007,11 +1012,8 @@ describe('shot-scoped re-blocking (docs/design/previz.md#shot-scoped-re-blocking
     const held = first.marks.find((m) => m.shotId === s1.id)!.marks;
     const again = blockingFromAnswer(
       {
-        // the answer moves the kept shot, the kept pine, and adds a log
-        pieces: [
-          { label: 'Pine', model: 'pine_tree', x: -3, z: 1, width: 1.5, depth: 1.5, height: 6 },
-          { label: 'log', model: 'log', x: 1, z: -3, width: 2, depth: 0.4, height: 0.4 },
-        ],
+        // the answer moves the kept shot and adds a log (the kept pine it leaves out stays as it was)
+        pieces: [{ label: 'log', model: 'log', x: 1, z: -3, width: 2, depth: 0.4, height: 0.4 }],
         shots: [
           { shot: 'S1', marks: [{ name: 'Rosie', x: 3, z: 3, facingDeg: 0, pose: 'wave' }] },
           {
@@ -1045,6 +1047,69 @@ describe('shot-scoped re-blocking (docs/design/previz.md#shot-scoped-re-blocking
     expect(again.blocking.shots[s1.id]![rosie.id]!.beats).toEqual([{ atSec: 1, lookAt: 'piece-1' }]);
     // the shot blocked again follows the answer
     expect(again.blocking.shots[s2.id]![sammy.id]).toMatchObject({ toX: 1, toZ: -2.5 });
+    expect(again.kept).toEqual([s1.id]);
+  });
+
+  it('blocks every shot from the answer when it changes a kept piece, the piece keeping its id', () => {
+    const { brief, rosie, s1, s2 } = setupBrief();
+    const first = blockingFromAnswer(
+      {
+        pieces: [{ label: 'pine', model: 'pine_tree', x: 3, z: -2, width: 0.8, depth: 0.8, height: 6 }],
+        shots: [
+          {
+            shot: 'S1',
+            marks: [
+              {
+                name: 'Rosie',
+                x: -0.6,
+                z: 0.4,
+                facingDeg: 90,
+                pose: 'point',
+                beats: [{ atSec: 1, lookAt: 'pine' }],
+              },
+              { name: 'Sammy', x: 0.6, z: 0.4, facingDeg: -90, pose: 'stand' },
+            ],
+          },
+        ],
+      },
+      brief,
+      set,
+    );
+    const keep = {
+      shots: new Map([[s1.id, first.marks.find((m) => m.shotId === s1.id)!.marks]]),
+      pieces: first.pieces,
+    };
+    const shots = [
+      { shot: 'S1', marks: [{ name: 'Rosie', x: 2, z: 0.4, facingDeg: 90, pose: 'point' }] },
+      { shot: 'S2', marks: [{ name: 'Sammy', x: 0.6, z: 0.4, facingDeg: 180, pose: 'stand' }] },
+    ];
+    // listed again as it was: still kept
+    const same = blockingFromAnswer(
+      {
+        pieces: [{ label: 'Pine', model: 'pine_tree', x: 3.04, z: -2, width: 0.8, depth: 0.8, height: 6 }],
+        shots,
+      },
+      brief,
+      set,
+      keep,
+    );
+    expect(same.kept).toEqual([s1.id]);
+    expect(same.pieces).toEqual(first.pieces);
+    // a wider pine (a note asked for one): the answer blocks every shot round it
+    const wider = blockingFromAnswer(
+      {
+        pieces: [{ label: 'pine', model: 'pine_tree', x: 3, z: -2, width: 1.6, depth: 1.6, height: 6 }],
+        shots,
+      },
+      brief,
+      set,
+      keep,
+    );
+    expect(wider.kept).toEqual([]);
+    expect(wider.pieces).toEqual([{ ...first.pieces[0]!, width: 1.6, depth: 1.6 }]);
+    expect(wider.blocking.shots[s1.id]![rosie.id]).toMatchObject({ x: 2 });
+    expect(wider.blocking.shots[s2.id]).toBeDefined();
+    expect(wider.warnings.join(' ')).toContain('the set pieces pine changed: every shot is blocked again');
   });
 });
 
