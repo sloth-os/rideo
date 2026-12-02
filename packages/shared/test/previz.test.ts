@@ -1150,6 +1150,126 @@ describe('shot-scoped re-blocking (docs/design/previz.md#shot-scoped-re-blocking
   });
 });
 
+describe('the pieces of a blocking blocked again (docs/design/previz.md#the-blocking)', () => {
+  it('keeps the pieces of the blocking it changes unless the answer lists one again, with no shot kept', () => {
+    const { docs, clip, sammy } = setup();
+    const brief = deskBrief(docs, clip.id)!;
+    const set = { width: 12, depth: 10 };
+    const before = [
+      {
+        id: 'piece-1',
+        label: 'tall pine',
+        model: 'pine_tree' as const,
+        x: 1.35,
+        z: 0,
+        width: 0.8,
+        depth: 0.8,
+        height: 6,
+        rotationDeg: 0,
+      },
+      {
+        id: 'piece-2',
+        label: 'thick root',
+        model: 'log' as const,
+        x: 1.1,
+        z: 0,
+        width: 1.6,
+        depth: 0.45,
+        height: 0.45,
+        rotationDeg: 0,
+      },
+    ];
+    const shots = [
+      {
+        shot: 'S1',
+        marks: [
+          {
+            name: 'Sammy',
+            x: 0.4,
+            z: 0,
+            facingDeg: 90,
+            pose: 'hug',
+            beats: [{ atSec: 1, lookAt: 'tall pine' }],
+          },
+        ],
+      },
+    ];
+    // the answer leaves the pieces out (they stay) and widens nothing
+    const same = blockingFromAnswer({ shots }, brief, set, { shots: new Map(), pieces: before });
+    expect(same.pieces).toEqual(before);
+    expect(same.kept).toEqual([]);
+    // the hug still has its pine to look at
+    expect(same.blocking.shots[brief.shots[0]!.id]![sammy.id]!.beats).toEqual([
+      { atSec: 1, lookAt: 'piece-1' },
+    ]);
+    // the answer widens the pine: changed, its id kept; the root stays
+    const wider = blockingFromAnswer(
+      {
+        pieces: [
+          { label: 'tall pine', model: 'pine_tree', x: 1.35, z: 0, width: 1.4, depth: 1.4, height: 6 },
+        ],
+        shots,
+      },
+      brief,
+      set,
+      { shots: new Map(), pieces: before },
+    );
+    expect(wider.pieces).toEqual([{ ...before[0]!, width: 1.4, depth: 1.4 }, before[1]]);
+    expect(wider.warnings.join(' ')).not.toContain('every shot is blocked again');
+  });
+
+  it("leaves out a piece that is the set's own prop or landmark", () => {
+    const { docs, clip } = setup();
+    const brief = deskBrief(docs, clip.id)!;
+    const set = {
+      width: 12,
+      depth: 10,
+      landmarks: [{ id: 'l1', label: 'stream' }],
+      props: [
+        {
+          label: 'Wooden Footbridge',
+          elementId: 'ele_00000000bridge',
+          x: -4.7,
+          z: 1.4,
+          size: 6.12,
+          heldBy: null,
+        },
+      ],
+    };
+    const made = blockingFromAnswer(
+      {
+        pieces: [
+          { label: 'Wooden footbridge', model: 'footbridge', x: 0, z: 0, width: 6, depth: 1.5, height: 1.9 },
+          { label: 'Stream', x: 0, z: -3, width: 8, depth: 1.5, height: 0.1 },
+          { label: 'near gravel bank', model: 'rock', x: -5, z: 0.7, width: 2, depth: 2, height: 0.2 },
+        ],
+        shots: [],
+      },
+      brief,
+      set,
+      // a kept piece of the bridge is left out too
+      {
+        shots: new Map(),
+        pieces: [
+          {
+            id: 'piece-9',
+            label: 'Wooden Footbridge',
+            model: 'footbridge',
+            x: 1,
+            z: 1,
+            width: 6,
+            depth: 1.5,
+            height: 1.9,
+            rotationDeg: 0,
+          },
+        ],
+      },
+    );
+    expect(made.pieces.map((p) => p.label)).toEqual(['near gravel bank']);
+    expect(made.warnings.join(' ')).toContain("the set piece Wooden footbridge is the set's own");
+  });
+});
+
 describe('the props the blocking pins (docs/design/previz.md#the-blocking)', () => {
   it('keeps every prop nobody holds where the model saw it', () => {
     const { docs, clip, sammy } = setup();

@@ -682,17 +682,34 @@ export function blockingFromAnswer(
   const within = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
   // the set pieces first: beats may face or look at them
-  // a stored piece's model the desk no longer has is a box
-  const pieces: DeskBlockingPiece[] = (keep?.pieces ?? []).map(({ model, ...p }) =>
-    model && (PREVIZ_MODELS as readonly string[]).includes(model) ? { ...p, model: model as PrevizModel } : p,
+  // the set's own props and landmarks are not pieces: a piece of one would build it twice (a second footbridge)
+  const setOwn = new Set(
+    [...(set.props ?? []).map((p) => p.label), ...(set.landmarks ?? []).map((l) => l.label)].map((l) =>
+      l.trim().replace(/\s+/g, ' ').toLowerCase(),
+    ),
   );
+  const own = (label: string) => {
+    if (!setOwn.has(label.toLowerCase())) return false;
+    warnings.push(
+      `the set piece ${label} is the set's own: it stays where the set has it, the piece is left out`,
+    );
+    return true;
+  };
+  // a stored piece's model the desk no longer has is a box
+  const pieces: DeskBlockingPiece[] = (keep?.pieces ?? [])
+    .filter((p) => !own(p.label))
+    .map(({ model, ...p }) =>
+      model && (PREVIZ_MODELS as readonly string[]).includes(model)
+        ? { ...p, model: model as PrevizModel }
+        : p,
+    );
   const pieceByLabel = new Map(pieces.map((p) => [p.label.toLowerCase(), p.id]));
   const pieceIds = new Set(pieces.map((p) => p.id));
   /** Kept pieces the answer lists again changed: the kept shots were blocked round them as they were. */
   const changedPieces: string[] = [];
   for (const p of answer.pieces ?? []) {
     const label = p.label.trim().replace(/\s+/g, ' ').slice(0, 80);
-    if (!label || ![p.x, p.z, p.width, p.depth, p.height].every(Number.isFinite)) continue;
+    if (!label || ![p.x, p.z, p.width, p.depth, p.height].every(Number.isFinite) || own(label)) continue;
     const keptId = keep ? pieceByLabel.get(label.toLowerCase()) : undefined;
     if (!keptId && pieces.length >= PREVIZ_LIMITS.pieces) continue;
     let n = pieces.length + 1;

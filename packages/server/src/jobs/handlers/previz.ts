@@ -386,9 +386,12 @@ export async function previzStage(deps: HandlerDeps, ctx: JobContext) {
                 { ...log },
                 'previz blocking: the set changed since the scene was blocked, every shot again',
               );
-            let keep = keepShots.size ? { shots: keepShots, pieces: stored?.pieces ?? [] } : undefined;
+            let keptNow = keepShots;
             let locked = new Set(keepShots.keys());
-            if (keep) {
+            // the pieces of the blocking the model changes (the stored one when notes ask for a change, then each
+            // pass's) stay unless it lists one again to change it (docs/design/previz.md#the-blocking)
+            let piecesBefore = notes.length && stored ? (stored.pieces ?? []) : null;
+            if (keepShots.size) {
               ctx.log.info(
                 { ...log, kept: keepShots.size, shots: brief.shots.length },
                 'previz blocking kept for the shots the notes do not name',
@@ -425,7 +428,12 @@ export async function previzStage(deps: HandlerDeps, ctx: JobContext) {
                     // the project's blocking model (settings.previz.model), else the text model
                     blockingModel,
                   );
-                  made = blockingFromAnswer(answer, brief, { ...set.set, props: set.props }, keep);
+                  made = blockingFromAnswer(
+                    answer,
+                    brief,
+                    { ...set.set, props: set.props },
+                    keptNow.size || piecesBefore ? { shots: keptNow, pieces: piecesBefore ?? [] } : undefined,
+                  );
                   await desk.deleteProject(deskProject);
                   await desk.createProject(deskProject);
                   report = await desk.stageBrief(deskProject, brief, made.blocking as DeskBriefBlocking);
@@ -450,19 +458,20 @@ export async function previzStage(deps: HandlerDeps, ctx: JobContext) {
                   break;
                 }
                 last = { made, problems };
-                if (keep && !made.kept.length) {
+                if (keptNow.size && !made.kept.length) {
                   // the answer changed a kept piece: the passes after it block the whole scene from it
                   ctx.log.info(
                     { ...log, pass },
                     'previz blocking changed a kept piece: every shot blocked again',
                   );
-                  keep = undefined;
+                  keptNow = new Map();
                   locked = new Set();
                 }
                 if (!best || problems.length < best.problems.length) best = last;
                 ctx.log.info({ ...log, pass, problems: problems.length }, 'previz blocking checked');
                 if (!problems.length) break;
                 previous = { shots: made.marks, pieces: made.pieces };
+                piecesBefore = made.pieces;
                 passNotes = [
                   ...notes,
                   ...problems.map((p) => `The desk's check of your last blocking: ${p}`),

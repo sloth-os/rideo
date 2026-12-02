@@ -171,7 +171,10 @@ cannot:
   `footbridge`, `park_bench` …), its centre (`x`, `z`), `width`, `depth`, `height` and `rotationDeg`; without a
   model a box of that size. The 3D-Editor builds them as landmarks of the set: solid for the checks and the cameras;
   a tree, a bush or a rock in a box much longer than itself as a row of it. Only what stands inside the set is built:
-  never far scenery.
+  never far scenery. Blocking a scene again (notes, or the desk's checks of the last pass), the pieces of the blocking
+  it changes stay, with their ids, unless the answer lists one again to change it (the answer need not repeat them: a
+  hug keeps its pine). A piece named as one of the set's own props or landmarks (a "Wooden Footbridge" piece beside the
+  footbridge prop) is left out with a warning: it would build the thing twice.
 
 Its rules: one geography for the scene, people at least 0.6 m apart and clear of water and props unless the action puts
 them there, a walk short enough for the shot at 1.3 m/s (a run 3.5 m/s), a continuous shot starting where the shot
