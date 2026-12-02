@@ -152,7 +152,9 @@ what it hugs is moved 0.35 m from it, 0.45 m from a person, and an `offer_hand` 
 facing right, the one person to its right), and an over-the-shoulder's two face each other, a `pose` (`stand`, `walk`,
 `run`, `sit`, `sit_ground`, `crouch`, `kneel`, `lie`, `idle`, `talk`, `reach`, `point`, `wave`, `look_up`,
 `arms_crossed`, `hands_on_hips`, `carry`, `throw`, `kick`, `jump`, `hug`, `offer_hand`, `stumble`: the desk's poses for
-people; a hug's mark a forearm's length from what it wraps, an offered hand's within arm's reach of whom it helps) and,
+people; a hug's mark a forearm's length from what it wraps, an offered hand's within arm's reach of whom it helps,
+who takes it with a `reach` beat: the 3D-Editor closes a hug's hands round what it holds and joins an offered hand with
+the hand that takes it, [director-desk.md](director-desk.md)) and,
 for someone who moves during the shot, where they walk to (`toX`, `toZ`), and when a walk that stops before the shot
 ends arrives (`arriveSec`: it holds there after; a trip arrives at about the shot's middle, with a `stumble` beat then
 and `sit_ground` or `kneel` a second later, so that the strip's middle and end frames show it). Someone on a footbridge,
@@ -167,7 +169,8 @@ cannot:
   that shot (the walk faces its path); a beat after the shot's end is moved inside it.
 - **Set pieces**: `pieces`, up to 24 objects the story needs that the brief's set does not have (the pine Sammy
   hugs, the root he trips on, the signpost), each a `label`, an optional `model` from the 3D-Editor's built-in
-  catalogue (`PREVIZ_MODELS`: `pine_tree`, `oak_tree`, `rock`, `boulder`, `log`, `tree_stump`, `bush`, `signpost`,
+  catalogue (`PREVIZ_MODELS`: `pine_tree`, `tall_pine` (its trunk bare to above head height: a tree someone hugs or
+  leans on), `oak_tree`, `rock`, `boulder`, `log`, `tree_stump`, `bush`, `signpost`,
   `footbridge`, `park_bench` …), its centre (`x`, `z`), `width`, `depth`, `height` and `rotationDeg`; without a
   model a box of that size. The 3D-Editor builds them as landmarks of the set: solid for the checks and the cameras;
   a tree, a bush or a rock in a box much longer than itself as a row of it. Only what stands inside the set is built:

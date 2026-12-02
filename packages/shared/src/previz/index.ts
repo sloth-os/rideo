@@ -49,6 +49,7 @@ export type PrevizPose = (typeof PREVIZ_POSES)[number];
  */
 export const PREVIZ_MODELS = [
   'pine_tree',
+  'tall_pine',
   'oak_tree',
   'palm_tree',
   'bush',
