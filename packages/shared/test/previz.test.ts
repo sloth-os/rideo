@@ -1113,6 +1113,31 @@ describe('shot-scoped re-blocking (docs/design/previz.md#shot-scoped-re-blocking
   });
 });
 
+describe('the props the blocking pins (docs/design/previz.md#the-blocking)', () => {
+  it('keeps every prop nobody holds where the model saw it', () => {
+    const { docs, clip, sammy } = setup();
+    const brief = deskBrief(docs, clip.id)!;
+    const { blocking } = blockingFromAnswer({ shots: [] }, brief, {
+      width: 12,
+      depth: 10,
+      props: [
+        {
+          label: 'Wooden Footbridge',
+          elementId: 'ele_00000000bridge',
+          x: -4.7123,
+          z: 1.4,
+          size: 6.12,
+          heldBy: null,
+        },
+        { label: 'Trail map', elementId: 'ele_000000000map01', x: 0.3, z: 0.1, size: 0.4, heldBy: sammy.id },
+        { label: 'Stone', elementId: null, x: 2, z: 2, size: 0.3, heldBy: null },
+      ],
+    });
+    // the bridge stays put; a held prop goes with its holder; a prop of no element cannot be pinned
+    expect(blocking.props).toEqual({ ele_00000000bridge: { x: -4.7123, z: 1.4 } });
+  });
+});
+
 describe('the previz settings', () => {
   it('block with the text model and render in colour by default; a patch names a model or a look alone', () => {
     expect(ProjectSettingsSchema.parse({}).previz).toEqual({

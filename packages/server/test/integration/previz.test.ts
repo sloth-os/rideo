@@ -109,6 +109,15 @@ describe('the previz of the Director’s desk', () => {
       for (const shot of clip.shots)
         for (const id of shot.characterIds)
           expect(blocking.shots[shot.id]?.[id]).toMatchObject({ pose: expect.any(String) });
+      // each prop nobody holds stays where the staging the model blocked round put it (the fake: 1.5 m apart at the
+      // back of the set), docs/design/previz.md#the-blocking
+      const props = (stagings[0]!.args.brief as { elements: { id: string; kind: string }[] }).elements.filter(
+        (e) => e.kind === 'prop',
+      );
+      expect(props.length).toBeGreaterThan(0);
+      expect((stagings[1]!.args.blocking as { props: unknown }).props).toEqual(
+        Object.fromEntries(props.map((e, i) => [e.id, { x: -2 + i * 1.5, z: -1.5 }])),
+      );
       // the desk opens the staging that rendered the clips
       const res = await fetch(`${stack.url}/api/projects/${pid}/clips/${clip.id}/desk-state`);
       expect(res.status).toBe(200);

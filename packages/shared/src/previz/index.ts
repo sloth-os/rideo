@@ -467,6 +467,11 @@ export interface DeskBriefBlocking {
   actors: Record<string, Omit<DeskBlockingMark, 'toX' | 'toZ' | 'beats'>>;
   shots: Record<string, Record<string, DeskBlockingMark>>;
   pieces: DeskBlockingPiece[];
+  /**
+   * Where each prop nobody holds stands, by element id: where the staging the model blocked round put it, so the 3D-Editor
+   * keeps it there (docs/design/previz.md#the-blocking).
+   */
+  props: Record<string, { x: number; z: number }>;
 }
 
 interface AnswerBeat {
@@ -815,7 +820,11 @@ export function blockingFromAnswer(
     return out.sort((a, b) => a.atSec - b.atSec);
   };
 
-  const blocking: DeskBriefBlocking = { actors: {}, shots: {}, pieces };
+  // the props stay where the model saw them: the marks it put on and round them hold (a footbridge's deck)
+  const props = Object.fromEntries(
+    (set.props ?? []).filter((p) => !p.heldBy && p.elementId).map((p) => [p.elementId!, { x: p.x, z: p.z }]),
+  );
+  const blocking: DeskBriefBlocking = { actors: {}, shots: {}, pieces, props };
   const kept: { shotId: string; marks: PrevizMark[] }[] = [];
   const nameOf = new Map(brief.cast.map((c) => [c.id, c.name]));
   /** Where each member stands at the end of the shots so far. */

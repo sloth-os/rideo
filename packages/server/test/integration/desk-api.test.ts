@@ -83,6 +83,7 @@ describe('the 3D-Editor client', () => {
       await s.createProject('rideo-p-c');
       const staged = await s.stageBrief('rideo-p-c', brief, {
         pieces: [],
+        props: {},
         actors: {},
         shots: {
           sht_00000000000001: {

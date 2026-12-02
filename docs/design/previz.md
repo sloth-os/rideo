@@ -223,6 +223,13 @@ round:
   the model, and they alone decide the best pass.
 - **Stored**: each kept shot is `kept: true` in the scene's blocking; the log says how many shots were kept.
 
+**The props stay where the model saw them.** The model blocks round the set of the staging without its blocking,
+whose props stand where the 3D-Editor's plan puts them; staged with a blocking, the plan would put each prop beside its
+first cast member's new mark instead, and a footbridge would move out from under the people blocked onto its deck. So
+the blocking pins every prop nobody holds where that staging put it (`props`, by element id: `blockingFromAnswer`), and
+the 3D-Editor keeps it there. In that set a stream, a creek or a river runs under a footbridge, across its span (the
+3D-Editor's plan, [director-desk.md](director-desk.md)).
+
 The 3D-Editor stages the marks as a SceneBlocking import does: a CONSTANT key at each shot's first frame, a walk to
 `toX`/`toZ` over the shot, a jump between two shots in a pre-roll gap no clip shows; the beats are keyed at their
 moments (a pose blended in, a turn toward its target, the head tracking a look); the cameras are solved for the marks,

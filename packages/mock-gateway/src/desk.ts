@@ -18,6 +18,8 @@ interface FakeDeskBrief {
   name: string;
   fps: number;
   cast: { id: string; name: string; heightM: number | null }[];
+  /** The scene's elements (its props among them). */
+  elements?: { id: string; name: string; kind: string }[];
   shots: {
     id: string;
     index: number;
@@ -250,7 +252,18 @@ export async function startFakeDesk(opts: FakeDeskOptions = {}): Promise<Running
                 facingDeg: 0,
                 pose: 'stand',
               })),
-              props: [],
+              // each prop of the brief stands at the back of the set, 1.5 m apart, nobody holding it
+              props: (brief.elements ?? [])
+                .filter((e) => e.kind === 'prop')
+                .map((e, i) => ({
+                  id: `p${i + 1}`,
+                  elementId: e.id,
+                  label: e.name,
+                  x: -2 + i * 1.5,
+                  z: -1.5,
+                  size: 0.6,
+                  heldBy: null,
+                })),
             },
             shots: [],
             warnings: [],
