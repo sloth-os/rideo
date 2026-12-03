@@ -890,6 +890,21 @@ export function blockingFromAnswer(
   // the model may turn one (a trail sign to point the way), never a footbridge or a pier
   const key = (label: string) => label.trim().replace(/\s+/g, ' ').toLowerCase();
   const turns = new Map((answer.props ?? []).map((t) => [key(t.label), t.rotationDeg]));
+  // a trail sign the answer leaves unturned points the way the scene's walks go (its plank along heading
+  // 90 + rotationDeg): the plank against the walk reads as the trail going the other way
+  const walked = answer.shots
+    .flatMap((x) => x.marks)
+    .reduce<[number, number]>(
+      (n, m) =>
+        typeof m.toX === 'number' && typeof m.toZ === 'number' ? [n[0] + m.toX - m.x, n[1] + m.toZ - m.z] : n,
+      [0, 0],
+    );
+  const walkHeading =
+    Math.hypot(walked[0], walked[1]) > 1 ? (Math.atan2(walked[0], walked[1]) * 180) / Math.PI : null;
+  const signTurn =
+    walkHeading === null ? null : round2(((((walkHeading - 90 + 180) % 360) + 360) % 360) - 180);
+  // in (−180, 180]
+  const signTurnWrapped = signTurn === -180 ? 180 : signTurn;
   const props = Object.fromEntries(
     (set.props ?? [])
       .filter((p) => !p.heldBy && p.elementId)
@@ -898,7 +913,12 @@ export function blockingFromAnswer(
         const fixed = p.model === 'footbridge' || p.model === 'pier';
         if (asked !== undefined && fixed)
           warnings.push(`the ${p.label} keeps its span along x: it is not turned`);
-        const rotationDeg = asked !== undefined && !fixed ? round2(asked) : (p.rotationDeg ?? 0);
+        const rotationDeg =
+          asked !== undefined && !fixed
+            ? round2(asked)
+            : p.model === 'trail_sign' && signTurnWrapped !== null
+              ? signTurnWrapped
+              : (p.rotationDeg ?? 0);
         return [p.elementId!, { x: p.x, z: p.z, ...(rotationDeg ? { rotationDeg } : {}) }];
       }),
   );

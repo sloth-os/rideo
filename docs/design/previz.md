@@ -242,7 +242,8 @@ the 3D-Editor keeps it there. In that set a stream, a creek or a river runs unde
 `[{label, rotationDeg}]`, as a heading turns): it sees each prop's built-in `model` and `rotationDeg`, and a trail sign's
 `points` (the heading its plank points along, 90 + `rotationDeg`), so it can point the sign the way the trail goes. The
 turn goes into the pin; a footbridge or a pier is never turned (a warning), and a prop the answer leaves alone keeps its
-turn.
+turn, but for a trail sign: one the answer leaves alone points the way the scene's walks go (their summed direction,
+when it is over a metre), since a plank against the walk reads as the trail going the other way.
 
 **The cameras' grammar.** The 3D-Editor films a host's walk across its path (from the front of the set when the scene's
 line allows), a hug from the side the audience sees, keeps posts and trunks from standing right behind heads and the

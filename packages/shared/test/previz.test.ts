@@ -1294,6 +1294,40 @@ describe('the props the blocking pins (docs/design/previz.md#the-blocking)', () 
     expect(blocking.props).toEqual({ ele_00000000bridge: { x: -4.7123, z: 1.4 } });
   });
 
+  it("points a trail sign the answer leaves alone the way the scene's walks go", () => {
+    const { docs, clip } = setup();
+    const brief = deskBrief(docs, clip.id)!;
+    const sign = {
+      label: 'Wooden Trail Sign',
+      elementId: 'ele_000000000sign',
+      x: 0.5,
+      z: -1,
+      size: 0.96,
+      heldBy: null,
+      model: 'trail_sign',
+      rotationDeg: 0,
+    };
+    const walk = (toX: number) =>
+      blockingFromAnswer(
+        {
+          shots: [
+            {
+              shot: 'S2',
+              marks: [{ name: 'Sammy', x: 0, z: 0.4, facingDeg: 90, pose: 'walk', toX, toZ: 0.4 }],
+            },
+          ],
+        },
+        brief,
+        { width: 12, depth: 10, props: [sign] },
+      ).blocking.props.ele_000000000sign;
+    // walking right (+x, heading 90): unturned, its plank already points right
+    expect(walk(3)).toEqual({ x: 0.5, z: -1 });
+    // walking left: turned 180° to point left
+    expect(walk(-3)).toEqual({ x: 0.5, z: -1, rotationDeg: 180 });
+    // no walk to speak of: as it stood
+    expect(walk(0.4)).toEqual({ x: 0.5, z: -1 });
+  });
+
   it('turns a prop the answer turns (a trail sign to point the way), never a footbridge', () => {
     const { docs, clip } = setup();
     const brief = deskBrief(docs, clip.id)!;
