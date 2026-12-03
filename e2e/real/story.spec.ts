@@ -60,10 +60,13 @@ test('a brief with a picture and a video → screenplay → locked cast → pilo
 
   // The screenplay: the vision model describes the picture and frames of the video, then writes the film
   await page.getByTestId('generate-screenplay').click();
-  await api.waitJob(pid, (await jobOf(pid, 'screenplay.generate')).id, 15 * MINUTES, POLL);
+  const written = await api.waitJob(pid, (await jobOf(pid, 'screenplay.generate')).id, 15 * MINUTES, POLL);
   await expect(page.getByTestId('scenes')).toBeVisible();
-  expect(await newCalls('media.describe')).toBe(1);
-  expect(await newCalls('screenplay.generate')).toBe(1);
+  // the picture and the video's frames described in one call each time the job ran: a run that fails after
+  // describing (a cut answer, a gateway timeout) is retried whole, and describes again
+  expect(await newCalls('media.describe')).toBe(written.attempts);
+  expect(await newCalls('screenplay.generate')).toBeGreaterThanOrEqual(1);
+  expect(await newCalls('screenplay.generate')).toBeLessThanOrEqual(written.attempts);
   let { docs } = await api.call('GET', `/projects/${pid}/state`);
   expect(docs.screenplay.title).not.toBe('');
   expect(docs.screenplay.scenes.length).toBeGreaterThan(0);
@@ -132,9 +135,10 @@ test('a brief with a picture and a video → screenplay → locked cast → pilo
   // vision model against the references, then a video from the video model, judged on its frames
   await page.getByTestId('nav-clips').click();
   await page.getByTestId('plan-generate-scene').first().click();
-  await api.waitJob(pid, (await jobOf(pid, 'clip.plan')).id, 10 * MINUTES, POLL);
+  const planned = await api.waitJob(pid, (await jobOf(pid, 'clip.plan')).id, 10 * MINUTES, POLL);
   await api.waitJob(pid, (await jobOf(pid, 'clip.generate')).id, 40 * MINUTES, POLL);
-  expect(await newCalls('clip.plan')).toBe(1);
+  // one plan each time the job ran (a failed run is retried whole)
+  expect(await newCalls('clip.plan')).toBe(planned.attempts);
   ({ docs } = await api.call('GET', `/projects/${pid}/state`));
   const [clip] = Object.values<any>(docs.clips);
   expect(clip.shots.length).toBeGreaterThan(0);

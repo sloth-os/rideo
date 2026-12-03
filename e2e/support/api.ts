@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import type { APIRequestContext } from '@playwright/test';
 import { parseProbe } from '@rideo/shared';
 
-type Job = { id: string; kind: string; status: string; error?: unknown };
+type Job = { id: string; kind: string; status: string; error?: unknown; attempts: number };
 const TERMINAL = new Set(['succeeded', 'failed', 'cancelled']);
 
 /** REST helper for arranging state the spec is not about (the UI flows under test go through the page). */
