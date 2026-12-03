@@ -156,7 +156,9 @@ people; a hug's mark a forearm's length from what it wraps, beside it (its x les
 facing across the set: the desk films a hug from the side the audience sees, the hugger whole in profile against what
 it hugs, leaned in when a root keeps its feet back), an offered hand's within arm's
 reach of whom it helps,
-who takes it with a `reach` beat: the 3D-Editor closes a hug's hands round what it holds and joins an offered hand with
+who takes it with a `reach` beat and stays where they are to the shot's end, holding on (a walk away lets go: round 18's
+Sammy walked off in front of Rosie, the hands parted and she was hidden; they stand up by the next shot): the 3D-Editor
+closes a hug's hands round what it holds and joins an offered hand with
 the hand that takes it, [director-desk.md](director-desk.md)) and,
 for someone who moves during the shot, where they walk to (`toX`, `toZ`), and when a walk that stops before the shot
 ends arrives (`arriveSec`: it holds there after; a trip arrives at about the shot's middle, with a `stumble` beat then,
