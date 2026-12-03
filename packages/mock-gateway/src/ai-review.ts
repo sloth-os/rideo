@@ -28,6 +28,8 @@ const MOTION_GLITCH = /\bmotion glitch\b/i;
 const INCONSISTENT = /\binconsistent\b/i;
 /** A shot staged against its plan, so tests see the previz review restage it (docs/design/previz.md#the-review). */
 const MISSTAGED = /\bmisstaged\b/i;
+/** A previz shot whose plan says "misframed" and whose camera is not a medium is revised to one, in words only. */
+const MISFRAMED = /\bmisframed\b/i;
 /** A shot by the pine: the mock's blocking adds the pine as a set piece and a look up at it. */
 const BY_THE_PINE = /\bby the pine\b/i;
 /** Words of an action that move someone during the shot. */
@@ -306,6 +308,26 @@ export function previzReview(input: PrevizSceneReviewInput, strips: number): Sta
   for (const s of input.shots) {
     const missing = s.strip !== 'attached';
     const misstaged = MISSTAGED.test(s.description) && !input.notes.some((n) => n.includes(s.label));
+    if (!missing && !misstaged && MISFRAMED.test(s.description) && !/^medium\b/.test(s.camera)) {
+      scores.composition = 4;
+      issues.push({
+        shot: s.index,
+        dimension: 'composition',
+        severity: 'major',
+        title: `${s.label} is not the planned medium`,
+        detail: 'The plan asks for a medium.',
+      });
+      // the new words lead with the framing; the action gives none
+      recommendations.push({
+        shot: s.index,
+        dimension: 'composition',
+        priority: 1,
+        title: `Frame ${s.label} as a medium`,
+        detail: 'A medium, as planned.',
+        action: { kind: 'revise_shot', description: `Locked-off 35 mm medium of ${s.label}, as planned.` },
+      });
+      continue;
+    }
     if (!missing && !misstaged) continue;
     scores.staging = 3;
     issues.push({

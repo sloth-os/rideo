@@ -11,6 +11,7 @@ import {
   type StageReview,
   type StageVerdict,
 } from '../schemas/ai-review';
+import type { Shot } from '../schemas/clip';
 import type { ProjectDocs } from '../schemas/documents';
 import type { LlmStageAction, StageReviewOutput } from '../schemas/llm';
 import { storyboardClips } from '../storyboard';
@@ -236,6 +237,17 @@ function dimensionOf(stage: ReviewStage, raw: string): ReviewDimension {
   return (dims.includes(d) ? d : dims[0]) as ReviewDimension;
 }
 
+/**
+ * The framing a shot revision sets: its own, else the one its new description leads with, so the camera agrees with
+ * the words the review wrote (the desk frames from the camera's: docs/design/previz.md#the-review); null for none.
+ */
+export function revisedFraming<F extends string>(a: {
+  framing?: F | null;
+  description?: string | null;
+}): F | Shot['camera']['framing'] | null {
+  return a.framing ?? (a.description ? framingLedWith(a.description) : null);
+}
+
 function actionOf(
   stage: ReviewStage,
   a: LlmStageAction | undefined,
@@ -278,9 +290,7 @@ function actionOf(
     }
     if (a.kind === 'revise_shot' || a.kind === 'redraw_board') {
       if (!shot) return { kind: 'note' };
-      // a new description that leads with a framing and gives none sets it too, so the camera agrees with the words
-      // (the desk frames from the camera's: docs/design/previz.md#the-review)
-      const framing = a.framing ?? (a.description ? framingLedWith(a.description) : null);
+      const framing = revisedFraming(a);
       return {
         kind: 'revise_shot',
         clipId: clip.clipId,

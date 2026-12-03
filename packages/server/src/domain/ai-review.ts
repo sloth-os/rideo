@@ -11,6 +11,7 @@ import {
   reviewEnabled,
   reviewState,
   reviewSubject,
+  revisedFraming,
   type StageRecommendation,
   type StageReview,
   StageReviewSchema,
@@ -215,10 +216,12 @@ export class AiReviewService extends Service {
       if (!clip?.shots.some((s) => s.id === action.shotId))
         throw stale(`shot ${action.shotId} no longer exists`);
       const cast = action.characters?.length ? castIdsOf(action.characters, docs.characters) : [];
+      // a revision assembled before its framing was read from its words takes it here too
+      const framing = revisedFraming(action);
       const camera =
-        action.framing || action.movement
+        framing || action.movement
           ? {
-              ...(action.framing ? { framing: action.framing } : {}),
+              ...(framing ? { framing } : {}),
               ...(action.movement ? { movement: action.movement } : {}),
             }
           : undefined;

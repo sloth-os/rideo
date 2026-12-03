@@ -370,13 +370,15 @@ One 3D-Editor container serves the desk page to browsers (`RIDEO_DESK_URL`) and 
 - Unit: the stage table, skipping and the requirements (`packages/shared/test/workflow.test.ts`,
   `previz.test.ts`), the review's subject and fixes (`ai-review.test.ts`), the blocking schema and its conversion
   (`previz.test.ts`), shot-scoped re-blocking (the notes' shots, the plans, the kept marks and pieces:
-  `previz.test.ts`), the colour legend of the frame and video prompts (`prompt.test.ts`), the settings and their patch
+  `previz.test.ts`), the colour legend of the frame and video prompts and the framing a description leads with
+  (`prompt.test.ts`), the settings and their patch
   (`settings.test.ts`), the blocking's input and model (`packages/server/test/unit/previz-input.test.ts`,
   `llm-tasks.test.ts`), a waiting job's params (`queue.test.ts`).
 - Integration (`packages/server/test/integration/previz.test.ts`, the fake 3D-Editor of
   `packages/mock-gateway/src/desk.ts`, which renders with ffmpeg): staging every scene, attaching clips and the desk
   state, the checked blocking, set pieces and beats, a scene's staging requests merged, a failed staging, a review
-  round that restages, a restaging that keeps the shots its notes do not name, the blocking model and the look a
+  round that restages, a revision that takes the framing its words lead with (the mock's fix for a "misframed" shot
+  rewrites the words only), a restaging that keeps the shots its notes do not name, the blocking model and the look a
   project sets, rendering a person's desk state, the gate and autopilot, and the stage skipped with the previz off;
   the 3D-Editor client against the fake MCP server (`desk-api.test.ts`).
 - E2E (`e2e/previz.spec.ts`, desktop and mobile; the fake 3D-Editor served beside the mock desk page): the section,
