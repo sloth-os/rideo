@@ -574,6 +574,14 @@ const ARM_GESTURES: ReadonlySet<string> = new Set([
   'throw',
 ]);
 
+/**
+ * A shot's words that hold a trip off balance to its end (docs/design/previz.md#the-blocking): braced, off balance,
+ * caught or steadied, never sitting or falling, the pose held. Its stumble takes no fall after it (the hiking film's
+ * round 18 sat Sammy down on the root the action says he braces against the trunk over).
+ */
+export const TRIP_HELD =
+  /\b(?:brac(?:e|es|ed|ing)|off[- ]balance|catch(?:es|ing)? (?:him|her|them)sel(?:f|ves)|steadies|never (?:sits|falls|lands|goes down|lowers)|without (?:falling|sitting)|does ?n[o'’]t (?:fall|sit)|stays? on (?:his|her|their) feet|hold(?:s|ing)? (?:this|the|that|his|her|their) (?:\w+ ){0,2}(?:pose|position|balance))/i;
+
 /** A seat's height (m) and how far from a mark (m) its middle may be. */
 const SEAT_HEIGHT = { min: 0.25, max: 0.7 } as const;
 const SEAT_REACH_M = 0.9;
@@ -805,7 +813,8 @@ export function blockingFromAnswer(
    * What a mark's beats can show (docs/design/previz.md#the-blocking): a hug's arms are not taken by a
    * gesture (talk, wave, point, reach, offer_hand … would drop it); a stumble lands before the shot's middle
    * (the strip's middle frame shows it) and is followed by a fall (sit_ground) a second later when none
-   * comes, inside the shot.
+   * comes, inside the shot, but in a shot whose words hold the trip (TRIP_HELD), where a fall after it is left
+   * out.
    */
   const actable = (
     mark: DeskBlockingMark,
@@ -828,11 +837,21 @@ export function blockingFromAnswer(
       const latest = Math.max(0.2, round2(shot.durationSec / 2 - 0.4));
       const at = Math.min(out[trip]!.atSec, latest);
       out = out.map((b, i) => (i === trip ? { ...b, atSec: at } : b));
-      const fallen = out.some(
-        (b) => b.atSec > at && (b.pose === 'sit_ground' || b.pose === 'kneel' || b.pose === 'lie'),
-      );
-      const fallAt = round2(Math.min(at + 1, shot.durationSec - 0.2));
-      if (!fallen && fallAt > at) out = [...out, { atSec: fallAt, pose: 'sit_ground' as PrevizPose }];
+      const falls = (b: DeskBlockingBeat) =>
+        b.atSec > at && (b.pose === 'sit_ground' || b.pose === 'kneel' || b.pose === 'lie');
+      if (TRIP_HELD.test(`${shot.description} ${shot.action}`)) {
+        // held off balance to the end: no fall (a beat that only fell is dropped, one that also looks keeps it)
+        if (out.some(falls)) {
+          warnings.push(`${label}: ${who}'s trip is held to the shot's end: the fall after it is left out`);
+          out = out
+            .map((b) => (falls(b) ? (({ pose: _, ...rest }) => rest)(b) : b))
+            .filter((b) => Object.keys(b).length > 1);
+        }
+      } else {
+        const fallAt = round2(Math.min(at + 1, shot.durationSec - 0.2));
+        if (!out.some(falls) && fallAt > at)
+          out = [...out, { atSec: fallAt, pose: 'sit_ground' as PrevizPose }];
+      }
       out = out.sort((a, b) => a.atSec - b.atSec);
     }
     return out;

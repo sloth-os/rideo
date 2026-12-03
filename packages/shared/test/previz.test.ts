@@ -32,6 +32,7 @@ import {
   STORY_WORKFLOW,
   type StageReviewOutput,
   stageSkipped,
+  TRIP_HELD,
 } from '../src';
 import * as f from '../src/testing/fixtures';
 
@@ -928,6 +929,65 @@ describe('set pieces and beats from the text model', () => {
     expect(warnings).toEqual(
       expect.arrayContaining(['S2: Sammy hugs: the gestures that would let go are left out']),
     );
+  });
+});
+
+describe('a trip held off balance (docs/design/previz.md#the-blocking)', () => {
+  const set = { width: 12, depth: 10 };
+  it('takes no fall after the stumble of a shot whose words hold it, and leaves out the one the answer gives', () => {
+    const { docs, clip, sammy, s1 } = setup();
+    const b = deskBrief(docs, clip.id)!;
+    const shot = b.shots.find((x) => x.id === s1.id)!;
+    shot.action =
+      'His boot jams on the root; he pitches into the trunk and HOLDS this braced off-balance pose through the final frame, he never sits.';
+    const trip = (beats: { atSec: number; pose?: string; lookAt?: string }[]) =>
+      blockingFromAnswer(
+        {
+          shots: [
+            {
+              shot: 'S1',
+              marks: [{ name: 'Sammy', x: -2, z: 0, facingDeg: 90, pose: 'walk', toX: 0, toZ: 0, beats }],
+            },
+          ],
+        },
+        b,
+        set,
+      );
+    // none given: none added
+    const none = trip([{ atSec: 1, pose: 'stumble' }]);
+    expect(none.blocking.shots[s1.id]![sammy.id]!.beats!.map((x) => x.pose)).toEqual(['stumble']);
+    // the answer's fall is left out; a look on the same beat stays
+    const given = trip([
+      { atSec: 1, pose: 'stumble' },
+      { atSec: 2, pose: 'sit_ground', lookAt: 'Rosie' },
+    ]);
+    const beats = given.blocking.shots[s1.id]![sammy.id]!.beats!;
+    expect(beats.map((x) => x.pose ?? null)).toEqual(['stumble', null]);
+    expect(beats[1]!.lookAt).toBeDefined();
+    expect(given.warnings).toContain(
+      "S1: Sammy's trip is held to the shot's end: the fall after it is left out",
+    );
+    // words that do not hold it: the fall a second later, as before
+    shot.action = 'His boot jams on the root and he goes sprawling.';
+    expect(
+      trip([{ atSec: 1, pose: 'stumble' }]).blocking.shots[s1.id]![sammy.id]!.beats!.map((x) => x.pose),
+    ).toEqual(['stumble', 'sit_ground']);
+  });
+  it('reads braced, off-balance, caught and never-sitting words as a held trip, and not a fall or a held kite', () => {
+    for (const held of [
+      'Sammy stays braced against the bark',
+      'he hangs off-balance over the root',
+      'she catches herself on the rail',
+      'he never sits or lowers his hips',
+      'Rosie holds the pose to the end',
+    ])
+      expect(TRIP_HELD.test(held), held).toBe(true);
+    for (const fall of [
+      'Sammy falls flat on the dirt',
+      'Mira trips while she holds the kite string',
+      'he sits down hard',
+    ])
+      expect(TRIP_HELD.test(fall), fall).toBe(false);
   });
 });
 

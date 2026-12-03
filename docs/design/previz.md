@@ -152,14 +152,16 @@ what it hugs is moved 0.35 m from it, 0.45 m from a person, and an `offer_hand` 
 facing right, the one person to its right), and an over-the-shoulder's two face each other, a `pose` (`stand`, `walk`,
 `run`, `sit`, `sit_ground`, `crouch`, `kneel`, `lie`, `idle`, `talk`, `reach`, `point`, `wave`, `look_up`,
 `arms_crossed`, `hands_on_hips`, `carry`, `throw`, `kick`, `jump`, `hug`, `offer_hand`, `stumble`: the desk's poses for
-people; a hug's mark a forearm's length from what it wraps, on its back side (the hugger facing the front of the set:
-the desk films a hug from beyond what it hugs, so that camera stands with the others), an offered hand's within arm's
+people; a hug's mark a forearm's length from what it wraps, beside it (its x less or more than the trunk's, the hugger
+facing across the set: the desk films a hug from the side the audience sees, the hugger whole in profile against what
+it hugs, leaned in when a root keeps its feet back), an offered hand's within arm's
 reach of whom it helps,
 who takes it with a `reach` beat: the 3D-Editor closes a hug's hands round what it holds and joins an offered hand with
 the hand that takes it, [director-desk.md](director-desk.md)) and,
 for someone who moves during the shot, where they walk to (`toX`, `toZ`), and when a walk that stops before the shot
-ends arrives (`arriveSec`: it holds there after; a trip arrives at about the shot's middle, with a `stumble` beat then
-and `sit_ground` or `kneel` a second later, so that the strip's middle and end frames show it). Someone on a footbridge,
+ends arrives (`arriveSec`: it holds there after; a trip arrives at about the shot's middle, with a `stumble` beat then,
+held to the shot's end when its words hold the trip (braced, off balance, never sits), else `sit_ground` or `kneel` a
+second later, so that the strip's middle and end frames show it). Someone on a footbridge,
 a pier or a flat piece gives `on`, its label: rideo puts the mark and the walk's end on its long middle line within 0.5
 m of its ends (`onLine`; a prop stands unturned, its length along x). Two more parts stage what one pose per shot
 cannot:
@@ -195,7 +197,10 @@ targets; pieces inside the set and of known models); an answer that fails is rep
 without blocking, with a warning. rideo corrects what the desk cannot show: a `sit` with no piece or prop of seat height
 within 0.9 m of the mark sits on the ground (`seatNear`); a hugging mark's gestures that would take its arms (talk,
 wave, point, reach …) are left out; a `stumble` lands 0.4 s before the shot's middle (the strip's middle frame shows
-it), a `sit_ground` follows a second later when no fall does, and a walk with a trip arrives where the stumble is.
+it), a `sit_ground` follows a second later when no fall does, and a walk with a trip arrives where the stumble is; a
+shot whose words hold the trip off balance (`TRIP_HELD`: braced, off-balance, catches himself, steadies, never sits or
+falls, holds the pose: the hiking film's round 18 sat Sammy down on the root the action says he braces against)
+gets no fall after its stumble, and one the answer gives is left out with a warning.
 
 The blocking model is asked as the text model is (streamed, with a reasoning budget), with room for a model that
 reasons past its budget: its calls may write up to 64,000 tokens (`PROJECT_MODEL_MAX_OUTPUT_TOKENS`, when
