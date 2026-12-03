@@ -1,6 +1,5 @@
 import {
   type Actor,
-  castIdsOf,
   castReadyForReview,
   cutTakeItems,
   docPath,
@@ -11,7 +10,7 @@ import {
   reviewEnabled,
   reviewState,
   reviewSubject,
-  revisedFraming,
+  revisionPatch,
   type StageRecommendation,
   type StageReview,
   StageReviewSchema,
@@ -215,23 +214,15 @@ export class AiReviewService extends Service {
       const clip = docs.clips[action.clipId];
       if (!clip?.shots.some((s) => s.id === action.shotId))
         throw stale(`shot ${action.shotId} no longer exists`);
-      const cast = action.characters?.length ? castIdsOf(action.characters, docs.characters) : [];
-      // a revision assembled before its framing was read from its words takes it here too
-      const framing = revisedFraming(action);
-      const camera =
-        framing || action.movement
-          ? {
-              ...(framing ? { framing } : {}),
-              ...(action.movement ? { movement: action.movement } : {}),
-            }
-          : undefined;
-      await this.services.clips.updateShot(actor, projectId, action.clipId, action.shotId, {
-        ...(action.description ? { description: action.description } : {}),
-        ...(action.action ? { action: action.action } : {}),
-        ...(camera ? { camera } : {}),
-        ...(cast.length ? { characterIds: cast } : {}),
-        ...(action.durationSec ? { durationSec: action.durationSec } : {}),
-      });
+      // its words, camera, cast and length, as a previz revision changes a shot (revisionPatch)
+      const before = clip.shots.find((s) => s.id === action.shotId)!;
+      await this.services.clips.updateShot(
+        actor,
+        projectId,
+        action.clipId,
+        action.shotId,
+        revisionPatch(action, before, docs.characters),
+      );
       job = await this.services.storyboard.generateBoard(actor, projectId, action.clipId, action.shotId);
     } else if (action.kind === 'regenerate_refs') {
       job = await this.regenerateRefs(actor, projectId, action, stale);
@@ -262,24 +253,18 @@ export class AiReviewService extends Service {
       const clip = docs.clips[action.clipId];
       if (!clip?.shots.some((s) => s.id === action.shotId))
         throw stale(`shot ${action.shotId} no longer exists`);
-      const cast = action.characters?.length ? castIdsOf(action.characters, docs.characters) : [];
-      const camera =
-        action.framing || action.movement
-          ? {
-              ...(action.framing ? { framing: action.framing } : {}),
-              ...(action.movement ? { movement: action.movement } : {}),
-            }
-          : undefined;
-      await this.services.clips.updateShot(actor, projectId, action.clipId, action.shotId, {
-        ...(action.description ? { description: action.description } : {}),
-        ...(action.action ? { action: action.action } : {}),
-        ...(camera ? { camera } : {}),
-        ...(cast.length ? { characterIds: cast } : {}),
-        ...(action.durationSec ? { durationSec: action.durationSec } : {}),
-      });
+      // its words, camera (with the framing its words or the shot's own lead with), cast and length, as a review
+      // round's fixes change a shot (revisionPatch)
+      const shot = clip.shots.find((s) => s.id === action.shotId)!;
+      await this.services.clips.updateShot(
+        actor,
+        projectId,
+        action.clipId,
+        action.shotId,
+        revisionPatch(action, shot, docs.characters),
+      );
       // the note names the shot it revised, so the restaging blocks that shot again
       // (docs/design/previz.md#shot-scoped-re-blocking)
-      const shot = clip.shots.find((s) => s.id === action.shotId)!;
       job = await this.services.previz.stage(actor, projectId, action.clipId, {
         source: 'brief',
         notes: [`${shotLabel(clip.index, shot.index)}: ${rec.title}`],

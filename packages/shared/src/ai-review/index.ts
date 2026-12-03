@@ -1,3 +1,4 @@
+import { castIdsOf } from '../feedback';
 import { previzEnabled, previzReviewSubject } from '../previz';
 import { framingLedWith } from '../prompt';
 import {
@@ -238,14 +239,51 @@ function dimensionOf(stage: ReviewStage, raw: string): ReviewDimension {
 }
 
 /**
- * The framing a shot revision sets: its own, else the one its new description leads with, so the camera agrees with
- * the words the review wrote (the desk frames from the camera's: docs/design/previz.md#the-review); null for none.
+ * The framing a shot revision sets: its own, else the one its new description leads with, else (a revision that
+ * leaves the words) the one the shot's `current` description leads with, so the camera agrees with the words the
+ * review judges (the desk frames from the camera's: docs/design/previz.md#the-review); null for none.
  */
-export function revisedFraming<F extends string>(a: {
-  framing?: F | null;
-  description?: string | null;
-}): F | Shot['camera']['framing'] | null {
-  return a.framing ?? (a.description ? framingLedWith(a.description) : null);
+/**
+ * The change a previz review's shot revision makes to the shot (docs/design/previz.md#the-review): its words, its
+ * camera (the framing `revisedFraming` gives with the shot's own words, the movement), who is in it (by name) and
+ * its length. Applying a fix by hand and a review round's fixes both make it.
+ */
+export function revisionPatch(
+  a: Pick<
+    Extract<StageAction, { kind: 'revise_shot' }>,
+    'description' | 'action' | 'framing' | 'movement' | 'characters' | 'durationSec'
+  >,
+  shot: Pick<Shot, 'description'>,
+  characters: ProjectDocs['characters'],
+): {
+  description?: string;
+  action?: string;
+  camera?: { framing?: Shot['camera']['framing']; movement?: Shot['camera']['movement'] };
+  characterIds?: string[];
+  durationSec?: number;
+} {
+  const cast = a.characters?.length ? castIdsOf(a.characters, characters) : [];
+  const framing = revisedFraming(a, shot.description);
+  const camera =
+    framing || a.movement
+      ? { ...(framing ? { framing } : {}), ...(a.movement ? { movement: a.movement } : {}) }
+      : undefined;
+  return {
+    ...(a.description ? { description: a.description } : {}),
+    ...(a.action ? { action: a.action } : {}),
+    ...(camera ? { camera } : {}),
+    ...(cast.length ? { characterIds: cast } : {}),
+    ...(a.durationSec ? { durationSec: a.durationSec } : {}),
+  };
+}
+
+export function revisedFraming<F extends string>(
+  a: { framing?: F | null; description?: string | null },
+  current?: string | null,
+): F | Shot['camera']['framing'] | null {
+  if (a.framing) return a.framing;
+  if (a.description) return framingLedWith(a.description);
+  return current ? framingLedWith(current) : null;
 }
 
 function actionOf(

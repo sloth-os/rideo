@@ -317,14 +317,21 @@ export function previzReview(input: PrevizSceneReviewInput, strips: number): Sta
         title: `${s.label} is not the planned medium`,
         detail: 'The plan asks for a medium.',
       });
-      // the new words lead with the framing; the action gives none
+      // the new words lead with the framing and the action gives none; a plan whose words already lead with it
+      // gets a revision that leaves them
+      const led = /^locked-off 35 mm medium\b/i.test(s.description);
       recommendations.push({
         shot: s.index,
         dimension: 'composition',
         priority: 1,
         title: `Frame ${s.label} as a medium`,
         detail: 'A medium, as planned.',
-        action: { kind: 'revise_shot', description: `Locked-off 35 mm medium of ${s.label}, as planned.` },
+        action: led
+          ? { kind: 'revise_shot' }
+          : {
+              kind: 'revise_shot',
+              description: `Locked-off 35 mm medium of ${s.label}, as planned (misframed).`,
+            },
       });
       continue;
     }

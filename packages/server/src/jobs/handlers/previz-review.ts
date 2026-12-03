@@ -3,7 +3,6 @@ import {
   assembleStageReview,
   autoApplicable,
   type Clip,
-  castIdsOf,
   figureColourName,
   mergeSceneReviews,
   type PrevizSceneReviewInput,
@@ -13,6 +12,7 @@ import {
   previzState,
   type ReviewTargets,
   reviewSettings,
+  revisionPatch,
   type Scene,
   type StageAction,
   type StageReviewOutput,
@@ -191,20 +191,15 @@ export async function applyPrevizFixes(
     } else if (a.kind === 'revise_shot') {
       const clip = docs.clips[a.clipId];
       if (!clip?.shots.some((s) => s.id === a.shotId)) continue;
-      const cast = a.characters?.length ? castIdsOf(a.characters, docs.characters) : [];
-      const camera =
-        a.framing || a.movement
-          ? { ...(a.framing ? { framing: a.framing } : {}), ...(a.movement ? { movement: a.movement } : {}) }
-          : undefined;
-      await deps.services.clips.updateShot(ctx.actor, projectId, a.clipId, a.shotId, {
-        ...(a.description ? { description: a.description } : {}),
-        ...(a.action ? { action: a.action } : {}),
-        ...(camera ? { camera } : {}),
-        ...(cast.length ? { characterIds: cast } : {}),
-        ...(a.durationSec ? { durationSec: a.durationSec } : {}),
-      });
-      // the shot it revised names it, so that the restaging blocks it again (docs/design/previz.md#shot-scoped-re-blocking)
       const shot = clip.shots.find((x) => x.id === a.shotId)!;
+      await deps.services.clips.updateShot(
+        ctx.actor,
+        projectId,
+        a.clipId,
+        a.shotId,
+        revisionPatch(a, shot, docs.characters),
+      );
+      // the shot it revised names it, so that the restaging blocks it again (docs/design/previz.md#shot-scoped-re-blocking)
       add(a.clipId, `${shotLabel(clip.index, shot.index)}: ${title}`);
     } else if (a.kind === 'replan_scene') {
       const sceneId = docs.clips[a.clipId]?.sceneId;

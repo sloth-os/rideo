@@ -531,6 +531,26 @@ describe('the previz of the Director’s desk', () => {
     expect(review.verdict!.passed).toBe(true);
   }, 600_000);
 
+  it('revises a shot to the framing its own words lead with when the fix leaves them', async () => {
+    const pid = await atTheDesk({ storyboard: { scenes: 1 }, review: { previz: true, maxRounds: 2 } });
+    await staged(pid);
+    const [clip] = await clipsOf(pid);
+    const shot = [...clip!.shots].sort((a, b) => a.index - b.index)[0]!;
+    // words that lead with a medium on a wide camera: the mock's fix names the shot and changes nothing in it
+    await stack.api('PATCH', `/projects/${pid}/clips/${clip!.id}/shots/${shot.id}`, {
+      description: 'Locked-off 35 mm medium of the two at the gate (misframed).',
+      camera: { framing: 'wide' },
+    });
+    await staged(pid);
+    const review = (await state(pid)).docs.aiReviews.previz as StageReview;
+    const fix = review.recommendations.find((r) => r.action?.kind === 'revise_shot');
+    expect(fix).toMatchObject({ status: 'applied' });
+    const [after] = await clipsOf(pid);
+    const revised = after!.shots.find((s) => s.id === shot.id)!;
+    expect(revised.camera.framing).toBe('medium');
+    expect(review.verdict!.passed).toBe(true);
+  }, 600_000);
+
   it('stages through MCP as through REST', async () => {
     const pid = await atTheDesk({ storyboard: { scenes: 1 } });
     await staged(pid);
