@@ -6,6 +6,7 @@ import {
   compileReferenceRequest,
   compileShotPrompt,
   compileVideoRequest,
+  framingLedWith,
   identityFragment,
   ProjectSettingsSchema,
   sceneLine,
@@ -150,5 +151,22 @@ describe('the scene line quotes no dialogue (docs/design/continuity.md#prompts-v
     expect(sceneLine(scene, undefined)).toBe(
       "Scene: Trailhead Meadow, morning; Clear sky. A voice calls 'Wait for me!' from the pines.",
     );
+  });
+});
+
+describe('the framing a shot description leads with', () => {
+  it('is named within its first five words, the one named first, not one it says the shot is not', () => {
+    expect(framingLedWith('Wide establishing frame from downstream, 24 mm.')).toBe('wide');
+    expect(framingLedWith('Locked-off 35 mm medium of Sammy frozen at the crown.')).toBe('medium');
+    expect(framingLedWith('Full-figure medium from the fern-bank side.')).toBe('medium');
+    expect(framingLedWith('Medium full at panda eye height.')).toBe('medium');
+    expect(framingLedWith('Chest-up single of Sammy on the deck.')).toBe('medium_close');
+    expect(framingLedWith('Over-the-shoulder on Rosie from behind Sammy.')).toBe('over_shoulder');
+    expect(framingLedWith('Medium close-up on Rosie.')).toBe('medium_close');
+    expect(framingLedWith('Not a wide: a medium of the two.')).toBeNull();
+    expect(framingLedWith('Not a wide, a medium of the two.')).toBe('medium');
+    // further on, a word names nothing
+    expect(framingLedWith('Rosie waits on the bank, a wide grin on her face.')).toBeNull();
+    expect(framingLedWith('Sammy and Rosie at the sign.')).toBeNull();
   });
 });

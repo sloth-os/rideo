@@ -189,6 +189,46 @@ const FRAMING: Record<Shot['camera']['framing'], string> = {
   insert: 'insert shot',
 };
 
+/** Framing words a shot description leads with, the more precise first (of two named at one place, the earlier). */
+const FRAMING_WORDS: readonly (readonly [RegExp, Shot['camera']['framing']])[] = [
+  [/\b(?:extreme close[- ]?up|extreme closeup|ecu)\b/, 'extreme_close_up'],
+  [/\b(?:medium close[- ]?up|medium closeup|mcu|chest[- ]up)\b/, 'medium_close'],
+  [/\b(?:close[- ]?up|closeup|tight shot)\b/, 'close_up'],
+  [/\b(?:extreme wide|extreme long shot|aerial)\b/, 'extreme_wide'],
+  [/\b(?:over[- ]the[- ]shoulder|over[- ]shoulder|ots)\b/, 'over_shoulder'],
+  [/\b(?:pov|point[- ]of[- ]view)\b/, 'pov'],
+  [/\binsert(?: shot)?\b/, 'insert'],
+  // the whole figure: a medium, which the desk frames head to toe (a wide shows the place around it too)
+  [/\b(?:full[- ](?:shot|figure|body|length)|medium[- ](?:full|wide)|head[- ]to[- ]toe)\b/, 'medium'],
+  [/\b(?:wide|long shot)\b/, 'wide'],
+  [/\b(?:medium|mid[- ]shot|cowboy shot)\b/, 'medium'],
+];
+/** Words before a framing that say the shot is not it ("not a wide"). */
+const NOT_THIS = /\b(?:not|no|never|instead of|rather than)\s+(?:an?\s+|the\s+)?$/;
+/** How many words a description leads with that may name its framing. */
+const LEAD_WORDS = 5;
+
+/**
+ * The framing a shot description leads with: named within its first five words ("Wide establishing frame …",
+ * "Locked-off 35 mm medium of …", "Full-figure medium …"), the one named first, not one it says the shot is not;
+ * null when none is (docs/design/previz.md#the-review). Further on, "a wide grin" names nothing.
+ */
+export function framingLedWith(description: string): Shot['camera']['framing'] | null {
+  const first =
+    description
+      .trim()
+      .toLowerCase()
+      .split(/[.!?:;\n]/)[0] ?? '';
+  const lead = first.split(/\s+/).slice(0, LEAD_WORDS).join(' ');
+  let best: { at: number; framing: Shot['camera']['framing'] } | null = null;
+  for (const [re, framing] of FRAMING_WORDS) {
+    const m = re.exec(lead);
+    if (!m || NOT_THIS.test(lead.slice(0, m.index))) continue;
+    if (!best || m.index < best.at) best = { at: m.index, framing };
+  }
+  return best?.framing ?? null;
+}
+
 /**
  * Version 3: what each framing keeps in the picture (docs/design/first-pass.md#framings-spelled-out). A frame drawn
  * from whole-figure references came out whole for a close-up when the prompt only said "close-up".

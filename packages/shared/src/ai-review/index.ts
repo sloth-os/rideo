@@ -1,4 +1,5 @@
 import { previzEnabled, previzReviewSubject } from '../previz';
+import { framingLedWith } from '../prompt';
 import {
   DEFAULT_REVIEW_SETTINGS,
   REVIEW_DIMENSIONS,
@@ -277,13 +278,16 @@ function actionOf(
     }
     if (a.kind === 'revise_shot' || a.kind === 'redraw_board') {
       if (!shot) return { kind: 'note' };
+      // a new description that leads with a framing and gives none sets it too, so the camera agrees with the words
+      // (the desk frames from the camera's: docs/design/previz.md#the-review)
+      const framing = a.framing ?? (a.description ? framingLedWith(a.description) : null);
       return {
         kind: 'revise_shot',
         clipId: clip.clipId,
         shotId: shot.shotId,
         ...(a.description ? { description: a.description } : {}),
         ...(a.action ? { action: a.action } : {}),
-        ...(a.framing ? { framing: a.framing } : {}),
+        ...(framing ? { framing } : {}),
         ...(a.movement ? { movement: a.movement } : {}),
         ...(a.characters?.length ? { characters: a.characters } : {}),
         ...(a.durationSec ? { durationSec: a.durationSec } : {}),

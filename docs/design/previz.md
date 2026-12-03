@@ -308,7 +308,10 @@ never the look (the figures are mannequins, each in its cast member's colour or 
   ("Shot C1·S3 (start, middle, end):"), and the notes the staging addressed.
 - **Its fixes**: `restage_scene` (an instruction for the blocking, naming shots and people: the scene is blocked
   again with it), `revise_shot` (the shot's plan changes: description, action, framing, movement, who is in it,
-  length; then the scene is staged again), `replan_scene` (the scene's shots planned again, then staged), `note`.
+  length; then the scene is staged again; a new description that leads with a framing, named within its first five
+  words, and gives no framing sets that framing too, `framingLedWith`, since the desk frames from the camera's and the
+  review judges the words: "Locked-off 35 mm medium of …" makes a wide shot a medium, "Full-figure medium …" a medium
+  the desk frames head to toe), `replan_scene` (the scene's shots planned again, then staged), `note`.
 - **Rounds**: as the other reviews ([how a review runs](ai-review.md#how-a-review-runs)): fixes with priority 1–2 are
   applied, the scenes they touch staged again (`previz.stage`, `source: 'brief'`, with the notes), and the previz
   reviewed again, up to `settings.review.maxRounds`. A scene a person staged on the desk (`source: 'desk'`) is never

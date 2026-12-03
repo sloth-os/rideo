@@ -336,6 +336,15 @@ describe('the previz review', () => {
         },
         {
           scene: 1,
+          shot: 1,
+          dimension: 'composition',
+          priority: 2,
+          title: 'A medium, not a wide',
+          detail: '',
+          action: { kind: 'revise_shot', description: 'Locked-off 35 mm medium of Sammy at the crown.' },
+        },
+        {
+          scene: 1,
           dimension: 'coverage',
           priority: 2,
           title: 'Replan',
@@ -372,6 +381,14 @@ describe('the previz review', () => {
       { kind: 'restage_scene', clipId: clip.id, instruction: 'C1·S2: Sammy walks away from the camera.' },
       { kind: 'revise_shot', clipId: clip.id, shotId: s1.id, framing: 'wide' },
       { kind: 'revise_shot', clipId: clip.id, shotId: s1.id, description: 'Both at the sign.' },
+      // the framing its new description leads with
+      {
+        kind: 'revise_shot',
+        clipId: clip.id,
+        shotId: s2.id,
+        description: 'Locked-off 35 mm medium of Sammy at the crown.',
+        framing: 'medium',
+      },
       { kind: 'replan_scene', clipId: clip.id, direction: 'Add a reverse shot.' },
       { kind: 'note' },
     ]);
