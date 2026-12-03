@@ -152,7 +152,9 @@ what it hugs is moved 0.35 m from it, 0.45 m from a person, and an `offer_hand` 
 facing right, the one person to its right), and an over-the-shoulder's two face each other, a `pose` (`stand`, `walk`,
 `run`, `sit`, `sit_ground`, `crouch`, `kneel`, `lie`, `idle`, `talk`, `reach`, `point`, `wave`, `look_up`,
 `arms_crossed`, `hands_on_hips`, `carry`, `throw`, `kick`, `jump`, `hug`, `offer_hand`, `stumble`: the desk's poses for
-people; a hug's mark a forearm's length from what it wraps, an offered hand's within arm's reach of whom it helps,
+people; a hug's mark a forearm's length from what it wraps, on its back side (the hugger facing the front of the set:
+the desk films a hug from beyond what it hugs, so that camera stands with the others), an offered hand's within arm's
+reach of whom it helps,
 who takes it with a `reach` beat: the 3D-Editor closes a hug's hands round what it holds and joins an offered hand with
 the hand that takes it, [director-desk.md](director-desk.md)) and,
 for someone who moves during the shot, where they walk to (`toX`, `toZ`), and when a walk that stops before the shot
