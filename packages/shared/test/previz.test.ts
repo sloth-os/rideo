@@ -16,6 +16,7 @@ import {
   type ProjectDocs,
   ProjectSettingsPatchSchema,
   ProjectSettingsSchema,
+  pastEnd,
   previzEnabled,
   previzFramePhrase,
   previzKeptShots,
@@ -817,6 +818,54 @@ describe('set pieces and beats from the text model', () => {
     });
     expect(blocking.shots[ids.s1]![ids.rosie]!.arriveSec).toBeUndefined();
     expect(warnings.filter((w) => w.startsWith('S1'))).toEqual([]);
+  });
+  it("lets a walk that ends past a footbridge's end step off it onto the bank (round 20: Rosie never left the deck)", () => {
+    expect(pastEnd(3.2, 0, { cx: 0, cz: 0, long: 6, rotationDeg: 0 })).toBe(true);
+    expect(pastEnd(2.9, 0.6, { cx: 0, cz: 0, long: 6, rotationDeg: 0 })).toBe(false);
+    expect(pastEnd(0, -3.5, { cx: 0, cz: 0, long: 6, rotationDeg: 90 })).toBe(true);
+    const { brief: b, ids } = brief();
+    const staged = {
+      ...set,
+      props: [{ label: 'Wooden Footbridge', elementId: null, x: -1.2, z: 0.7, size: 6.12, heldBy: null }],
+    };
+    const { blocking } = blockingFromAnswer(
+      {
+        shots: [
+          {
+            shot: 'S1',
+            marks: [
+              // from the last boards onto the far bank, past the bridge's end at x 1.86
+              {
+                name: 'Rosie',
+                x: 1.4,
+                z: 0.7,
+                facingDeg: 90,
+                pose: 'walk',
+                toX: 2.4,
+                toZ: 0.7,
+                on: 'Wooden Footbridge',
+                arriveSec: 1.8,
+              },
+              // a walk that stays on the deck still ends on its middle line, inside its ends
+              {
+                name: 'Sammy',
+                x: -3.5,
+                z: 1,
+                facingDeg: 90,
+                pose: 'walk',
+                toX: 1.8,
+                toZ: 1.1,
+                on: 'Wooden Footbridge',
+              },
+            ],
+          },
+        ],
+      },
+      b,
+      staged,
+    );
+    expect(blocking.shots[ids.s1]![ids.rosie]).toMatchObject({ x: 1.36, z: 0.7, toX: 2.4, toZ: 0.7 });
+    expect(blocking.shots[ids.s1]![ids.sammy]).toMatchObject({ x: -3.5, z: 0.7, toX: 1.36, toZ: 0.7 });
   });
   it("faces the people the plan's layout faces when the answer does not say, an over-the-shoulder's two each other", () => {
     const { brief: b, ids } = brief();

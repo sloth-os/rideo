@@ -622,6 +622,19 @@ export function onLine(
   return { x: Math.round((o.cx + ux * t) * 100) / 100 + 0, z: Math.round((o.cz + uz * t) * 100) / 100 + 0 };
 }
 
+/**
+ * Whether point (x, z) lies past one of the ends of an object a person stands on (onLine's): along its long axis,
+ * further from its centre than half its length (a walk off a footbridge, onto the bank beyond).
+ */
+export function pastEnd(
+  x: number,
+  z: number,
+  o: { cx: number; cz: number; long: number; rotationDeg: number },
+): boolean {
+  const a = (o.rotationDeg * Math.PI) / 180;
+  return Math.abs((x - o.cx) * Math.cos(a) - (z - o.cz) * Math.sin(a)) > o.long / 2;
+}
+
 /** rideo's heading (degrees: 0 toward the audience, +z; 90 to the right, +x) from (x, z) toward (tx, tz). */
 export function headingTo(x: number, z: number, tx: number, tz: number): number {
   return Math.round(((Math.atan2(tx - x, tz - z) * 180) / Math.PI) * 100) / 100;
@@ -1064,7 +1077,8 @@ export function blockingFromAnswer(
           else {
             const at = onLine(mark.x, mark.z, deck);
             mark = { ...mark, ...at };
-            if (mark.toX !== null && mark.toZ !== null) {
+            // a walk that ends past one of its ends steps off it, onto the bank beyond: it ends where it says
+            if (mark.toX !== null && mark.toZ !== null && !pastEnd(mark.toX, mark.toZ, deck)) {
               const to = onLine(mark.toX, mark.toZ, deck);
               mark = { ...mark, toX: to.x, toZ: to.z };
             }

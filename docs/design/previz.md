@@ -165,7 +165,9 @@ ends arrives (`arriveSec`: it holds there after; a trip arrives at about the sho
 held to the shot's end when its words hold the trip (braced, off balance, never sits), else `sit_ground` or `kneel` a
 second later, so that the strip's middle and end frames show it). Someone on a footbridge,
 a pier or a flat piece gives `on`, its label: rideo puts the mark and the walk's end on its long middle line within 0.5
-m of its ends (`onLine`; a prop stands unturned, its length along x). Two more parts stage what one pose per shot
+m of its ends (`onLine`; a prop stands unturned, its length along x), but for a walk that ends past one of its ends: it
+steps off onto the bank beyond and ends where it says (round 20's "Rosie never leaves the deck": her walk onto the far
+gravel was put back on the last boards, every round since round 12). Two more parts stage what one pose per shot
 cannot:
 
 - **Beats**: a mark's `beats`, up to six moments of the shot (`atSec` from its start), each a new `pose`, a turn
