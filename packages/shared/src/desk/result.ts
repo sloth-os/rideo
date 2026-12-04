@@ -219,6 +219,26 @@ export function planDeskResult(input: {
   });
 }
 
+/** The camera fields a staging is briefed with and the shot's camera is compared on (stagedCameraPatch). */
+const BRIEFED_CAMERA = ['framing', 'movement', 'lensMm', 'move'] as const;
+type BriefedCamera = Partial<Pick<Clip['shots'][number]['camera'], (typeof BRIEFED_CAMERA)[number]>>;
+
+/**
+ * The camera a previz staging writes back to a shot (docs/design/previz.md#staging): the lens and move the desk
+ * `staged`, unless the shot's camera changed while it staged (`now`'s framing, movement, lens or move no longer the
+ * `briefed` one's: a review's fix that locks it off, applied while an earlier staging ran), then null: that camera
+ * stays, for the staging after it (the hiking film's round 24: an earlier staging's push in, written back over such
+ * a fix, was staged again). A shot gone (`now` undefined) is the update's to refuse.
+ */
+export function stagedCameraPatch(
+  staged: { lensMm: number; move: DeskMove | null },
+  briefed: BriefedCamera,
+  now: BriefedCamera | undefined,
+): { lensMm: number; move: DeskMove | null } | null {
+  if (now && BRIEFED_CAMERA.some((k) => (briefed[k] ?? null) !== (now[k] ?? null))) return null;
+  return { lensMm: staged.lensMm, move: staged.move };
+}
+
 /** The shot's PATCH once its clip is uploaded: the reference to follow, and the lens and move the desk staged. */
 export function deskShotPatch(plan: DeskShotAttach, resourceId: string) {
   return {

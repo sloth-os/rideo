@@ -30,6 +30,7 @@ import {
   previzShotPlan,
   previzState,
   previzSubject,
+  stagedCameraPatch,
   storyboardClips,
   storyboardScenes,
 } from '@rideo/shared';
@@ -567,6 +568,8 @@ export async function previzStage(deps: HandlerDeps, ctx: JobContext) {
     const shots = [...clip.shots].sort(byIndex);
     const shotById = new Map(shots.map((s) => [s.id, s]));
     const resultById = new Map(staged.results.map((r) => [r.shotId, r]));
+    // the shots as they are now: a camera changed while the scene staged is kept (stagedCameraPatch)
+    const nowById = new Map(((await docsFor(deps, ctx)).clips[clip.id]?.shots ?? []).map((s) => [s.id, s]));
     await deps.media.withTmpDir(async (dir) => {
       for (const d of staged.downloads) {
         throwIfAborted(ctx.signal);
@@ -601,16 +604,21 @@ export async function previzStage(deps: HandlerDeps, ctx: JobContext) {
           { probe, ...(poster ? { poster } : {}) },
         );
         const r = resultById.get(shot.id);
+        const camera = r
+          ? stagedCameraPatch(
+              { lensMm: r.camera.lensMm, move: DeskMoveSchema.nullable().catch(null).parse(r.camera.move) },
+              shot.camera,
+              nowById.get(shot.id)?.camera,
+            )
+          : null;
+        if (r && !camera)
+          ctx.log.info(
+            { ...log, shotId: shot.id },
+            "previz camera not written back: the shot's camera changed while it staged",
+          );
         await deps.services.clips.updateShot(ctx.actor, projectId, clip.id, shot.id, {
           motionReference: { resourceId: resource.id, mode: 'previz' },
-          ...(r
-            ? {
-                camera: {
-                  lensMm: r.camera.lensMm,
-                  move: DeskMoveSchema.nullable().catch(null).parse(r.camera.move),
-                },
-              }
-            : {}),
+          ...(camera ? { camera } : {}),
         });
       }
     });

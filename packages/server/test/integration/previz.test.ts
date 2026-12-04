@@ -463,6 +463,51 @@ describe('the previz of the Director’s desk', () => {
     await stack.waitIdle(pid);
   }, 300_000);
 
+  it("keeps a shot's camera changed while its scene stages, for the staging after it", async () => {
+    const pid = await atTheDesk({ storyboard: { scenes: 1 } });
+    await staged(pid);
+    const [clip] = await clipsOf(pid);
+    const shot = [...clip!.shots].sort((a, b) => a.index - b.index)[0]!;
+    const patch = (camera: Record<string, unknown>) =>
+      stack.api('PATCH', `/projects/${pid}/clips/${clip!.id}/shots/${shot.id}`, { camera });
+    const cameraOf = async () => (await clipsOf(pid))[0]!.shots.find((s) => s.id === shot.id)!.camera;
+    const stage = async () => {
+      const job = await stack.api<Job>('POST', `/projects/${pid}/clips/${clip!.id}/previz`, {
+        notes: ['S1'],
+      });
+      return job;
+    };
+    await patch({ movement: 'dolly_in', move: 'push_in', lensMm: 50 });
+    let release = () => {};
+    desk.hold = new Promise<void>((r) => {
+      release = r;
+    });
+    try {
+      // staged from a brief with the push in, held on the desk once it has it
+      const from = desk.calls.length;
+      const job = await stage();
+      for (let i = 0; !desk.calls.slice(from).some((c) => c.tool === 'desk_stage_brief'); i++) {
+        if (i > 1200) throw new Error('the staging never reached the desk');
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      // a review's fix locks the shot off meanwhile
+      await patch({ movement: 'static', move: 'locked_off', lensMm: 80 });
+      release();
+      desk.hold = null;
+      expectSucceeded(await stack.waitJob(pid, job.id, 180_000));
+    } finally {
+      release();
+      desk.hold = null;
+    }
+    await stack.waitIdle(pid);
+    // the fix's camera stays: not the push in and lens the staging staged (the fake desk's 40 mm)
+    expect(await cameraOf()).toMatchObject({ movement: 'static', move: 'locked_off', lensMm: 80 });
+    // the staging after it, briefed with it, writes its lens and move back
+    expectSucceeded(await stack.waitJob(pid, (await stage()).id, 180_000));
+    await stack.waitIdle(pid);
+    expect(await cameraOf()).toMatchObject({ movement: 'static', move: 'locked_off', lensMm: 40 });
+  }, 300_000);
+
   it('records a failed staging with its error and keeps what the shots followed', async () => {
     const pid = await atTheDesk({ storyboard: { scenes: 1 } });
     await staged(pid);

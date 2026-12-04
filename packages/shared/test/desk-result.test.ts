@@ -13,6 +13,7 @@ import {
   planDeskResult,
   pngSize,
   ShotUpdateInputSchema,
+  stagedCameraPatch,
 } from '../src';
 import * as f from '../src/testing/fixtures';
 
@@ -434,6 +435,44 @@ describe('planDeskResult', () => {
       settings: ProjectSettingsSchema.parse({ fps: 24, resolution: { width: 1281, height: 721 } }),
     });
     expect(planDeskResult({ result, project: odd, clip, mode: 'camera' }).every((p) => p.ok)).toBe(true);
+  });
+});
+
+describe('stagedCameraPatch', () => {
+  const briefed = { framing: 'medium', movement: 'dolly_in', lensMm: 80, move: 'push_in' } as const;
+  const staged = { lensMm: 40, move: 'push_in' } as const;
+  it('writes back the lens and move a staging staged to a shot whose camera is the one it was briefed with', () => {
+    expect(stagedCameraPatch(staged, briefed, { ...briefed })).toEqual({ lensMm: 40, move: 'push_in' });
+    // unset and null are one: a shot briefed with no lens or move
+    expect(
+      stagedCameraPatch(
+        staged,
+        { framing: 'wide', movement: 'static' },
+        {
+          framing: 'wide',
+          movement: 'static',
+          lensMm: null,
+          move: null,
+        },
+      ),
+    ).toEqual({ lensMm: 40, move: 'push_in' });
+    // a shot gone is the update's to refuse
+    expect(stagedCameraPatch(staged, briefed, undefined)).toEqual({ lensMm: 40, move: 'push_in' });
+  });
+  it("keeps a camera changed while the scene staged: a fix's lock off, lens, movement or framing", () => {
+    // the hiking film's round 24, C1·S6: locked off by a review's fix while an earlier staging ran
+    expect(
+      stagedCameraPatch(staged, briefed, {
+        framing: 'medium_close',
+        movement: 'static',
+        lensMm: 80,
+        move: 'locked_off',
+      }),
+    ).toBeNull();
+    expect(stagedCameraPatch(staged, briefed, { ...briefed, lensMm: 50 })).toBeNull();
+    expect(stagedCameraPatch(staged, briefed, { ...briefed, movement: 'static' })).toBeNull();
+    expect(stagedCameraPatch(staged, briefed, { ...briefed, framing: 'wide' })).toBeNull();
+    expect(stagedCameraPatch(staged, briefed, { ...briefed, move: null })).toBeNull();
   });
 });
 

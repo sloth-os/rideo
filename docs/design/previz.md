@@ -111,9 +111,12 @@ previz yet), waits, then queues the [previz review](#the-review) once every scen
    poster with the 3D-Editor's token.
 5. **Attached**: each clip becomes a video resource (role `previz`, its poster with it) that its shot follows
    (`motionReference: {resourceId, mode: 'previz'}`), and the shot's camera takes the staged lens and move, as the
-   desk's Send does ([the result](director-desk.md#the-result)). Earlier previz clips stay among the project's
-   resources (role `previz`, which the Resources view leaves out: the Director's desk shows them), as every generated
-   medium does.
+   desk's Send does ([the result](director-desk.md#the-result)), unless the shot's camera changed while the scene
+   staged (`stagedCameraPatch`: its framing, movement, lens or move is no longer the one it was briefed with, as a
+   review's fix that locks it off, applied while an earlier staging runs): that camera stays, for the staging
+   after it (the hiking film's round 24: an earlier staging's push in, written back over the fix, was staged
+   again). Earlier previz clips stay among the project's resources (role `previz`, which the Resources view leaves
+   out: the Director's desk shows them), as every generated medium does.
 6. **The desk state**: `desk_state_export` gives the project as a desk state, stored as the clip's
    [desk state](director-desk.md#the-desk-state) (`DeskService.saveState`, the system as the actor). The desk opens it
    from then on: the staging that rendered the clips.
