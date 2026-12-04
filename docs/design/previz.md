@@ -157,7 +157,9 @@ facing across the set: the desk films a hug from the side the audience sees, the
 it hugs, leaned in when a root keeps its feet back), an offered hand's within arm's
 reach of whom it helps,
 who takes it with a `reach` beat and stays where they are to the shot's end, holding on (a walk away lets go: round 18's
-Sammy walked off in front of Rosie, the hands parted and she was hidden; they stand up by the next shot): the 3D-Editor
+Sammy walked off in front of Rosie, the hands parted and she was hidden), and when the shot's words have them get up,
+rises there with a `stand` beat after the `reach`, the hands held (round 21's "the rise never happens": told they stand
+up by the next shot, the model kept Sammy seated through the shot that says he rises): the 3D-Editor
 closes a hug's hands round what it holds and joins an offered hand with
 the hand that takes it, [director-desk.md](director-desk.md)) and,
 for someone who moves during the shot, where they walk to (`toX`, `toZ`), and when a walk that stops before the shot

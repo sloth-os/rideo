@@ -1,6 +1,7 @@
 import { deskBrief, type ProjectDocs, ProjectSettingsSchema, type Scene } from '@rideo/shared';
 import * as f from '@rideo/shared/testing';
 import { describe, expect, it } from 'vitest';
+import { SYSTEM_PROMPTS } from '../../src/ai/tasks';
 import type { StagedBlocking } from '../../src/desk/api';
 import { previzBlockInput } from '../../src/jobs/handlers/previz';
 
@@ -173,5 +174,15 @@ describe('the blocking input', () => {
     expect(locked.shots[0]).toMatchObject({ label: 'S1', locked: true });
     const open = previzBlockInput(docs, clip, brief, staged, new Map(), ['S1: x'], null, new Set());
     expect(open.shots[0]).not.toHaveProperty('locked');
+  });
+});
+
+describe('the blocking prompt', () => {
+  it('has one helped up rise where they are, holding on, when the shot says they get up (docs/design/previz.md)', () => {
+    const prompt = SYSTEM_PROMPTS['previz.block'];
+    // round 21: told they stand up by the next shot, the model kept Sammy seated through the shot that says he rises
+    expect(prompt).toContain('rises there: a "stand" beat after their "reach"');
+    expect(prompt).toContain('never a walk');
+    expect(prompt).not.toContain('they are up by the next shot');
   });
 });
