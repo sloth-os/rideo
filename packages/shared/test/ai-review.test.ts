@@ -6,6 +6,7 @@ import {
   carriedFixes,
   evaluateWorkflow,
   FeedbackSceneOutputSchema,
+  LlmStageActionSchema,
   mergeSceneReviews,
   missingScores,
   ProjectSettingsSchema,
@@ -501,5 +502,40 @@ describe('a previz shot revision (docs/design/previz.md#the-review)', () => {
     expect(
       revisionPatch({ action: 'She waves.' }, { description: 'The two at the gate.' }, {}).camera,
     ).toBeUndefined();
+  });
+
+  it('takes the layout the fix restates, by name, the names the project knows once each', () => {
+    const mira = f.character();
+    const characters = { [mira.id]: mira, chr_rosie: { ...mira, id: 'chr_rosie', name: 'Rosie' } };
+    const patch = revisionPatch(
+      {
+        description: 'Rosie at frame right, three-quarters to frame left.',
+        layout: [
+          { name: 'rosie', side: 'right', facing: 'left' },
+          { name: mira.name, side: 'left', facing: 'right' },
+          { name: 'Rosie', side: 'centre', facing: 'camera' },
+          { name: 'Nobody', side: 'left', facing: 'away' },
+        ],
+      },
+      { description: 'The two at the gate.' },
+      characters,
+    );
+    expect(patch.layout).toEqual([
+      { characterId: 'chr_rosie', side: 'right', facing: 'left' },
+      { characterId: mira.id, side: 'left', facing: 'right' },
+    ]);
+    // none restated: the shot keeps its own
+    expect(
+      revisionPatch({ description: 'The two at the gate.' }, { description: '' }, characters).layout,
+    ).toBeUndefined();
+  });
+
+  it("reads a review's restated layout leniently", () => {
+    const a = LlmStageActionSchema.parse({
+      kind: 'revise_shot',
+      description: 'x',
+      layout: [{ name: 'Rosie', side: 'Center', facing: 'LEFT' }, { name: 'Sammy', side: 'up' }, 'nobody'],
+    });
+    expect(a.layout).toEqual([{ name: 'Rosie', side: 'centre', facing: 'left' }]);
   });
 });

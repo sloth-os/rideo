@@ -12,6 +12,7 @@ import {
   EditKindSchema,
   EndFrameSchema,
   MotionReferenceSchema,
+  PlannedPlacementSchema,
   StartFrameSchema,
 } from './clip';
 import { AspectRatioSchema, IdSchema } from './common';
@@ -387,6 +388,8 @@ export const ShotUpdateInputSchema = z
     endFrame: EndFrameSchema,
     motionReference: MotionReferenceSchema.nullable(),
     seed: z.number().int().min(0).max(4294967295).nullable(),
+    /** The planned first frame (docs/design/directing.md#surfaces): each character's side and facing. */
+    layout: z.array(PlannedPlacementSchema).max(8),
   })
   .partial();
 export type ShotUpdateInput = z.infer<typeof ShotUpdateInputSchema>;

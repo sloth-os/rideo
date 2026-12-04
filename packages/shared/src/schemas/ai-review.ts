@@ -72,6 +72,13 @@ export const ReviewSettingsSchema = z.object({
 export type ReviewSettings = z.infer<typeof ReviewSettingsSchema>;
 export const DEFAULT_REVIEW_SETTINGS: ReviewSettings = ReviewSettingsSchema.parse({});
 
+/** One character's place in a revised shot's first frame, by name (docs/design/previz.md#the-review). */
+export const RevisedPlacementSchema = z.object({
+  name: z.string().min(1).max(120),
+  side: z.enum(['left', 'centre', 'right']),
+  facing: z.enum(['left', 'right', 'camera', 'away']),
+});
+
 export const StageActionSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('revise_scene'), sceneId: IdSchema, instruction: z.string().min(1).max(2000) }),
   z.object({ kind: z.literal('revise_outline'), instruction: z.string().min(1).max(2000) }),
@@ -102,6 +109,8 @@ export const StageActionSchema = z.discriminatedUnion('kind', [
     /** Who is in frame after the change, by name. */
     characters: z.array(z.string().min(1).max(100)).max(10).optional(),
     durationSec: z.number().min(1).max(60).optional(),
+    /** The planned first frame after the change, by name: each one's side of the frame and facing. */
+    layout: z.array(RevisedPlacementSchema).max(8).optional(),
   }),
   z.object({
     kind: z.literal('regenerate_refs'),

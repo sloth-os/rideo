@@ -319,7 +319,10 @@ never the look (the figures are mannequins, each in its cast member's colour or 
   ("Shot C1·S3 (start, middle, end):"), and the notes the staging addressed.
 - **Its fixes**: `restage_scene` (an instruction for the blocking, naming shots and people: the scene is blocked
   again with it), `revise_shot` (the shot's plan changes: description, action, framing, movement, who is in it,
-  length; then the scene is staged again; a fix that gives no framing takes the one its new description leads with,
+  length, and its planned layout (`layout`: by name, each one's side of the frame and the way they face at its
+  first frame, as the new description says, given whenever it moves or turns anyone: the desk fits the camera to
+  the layout, and a description rewritten over an old one had the desk refit Rosie to face right where the words
+  turned her left, the hiking film's round 23); then the scene is staged again; a fix that gives no framing takes the one its new description leads with,
   named within its first five words ("medium close" a medium close-up, as "chest-up" is), or, when it leaves the
   words, the one the shot's own description leads with,
   `revisedFraming`, since the desk frames from the camera's and the review judges the words: "Locked-off 35 mm medium

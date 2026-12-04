@@ -241,6 +241,8 @@ export class ClipService extends Service {
           if (!tx.get(docPath.character(id))) throw notFound(`character ${id}`);
         for (const id of input.elementIds ?? [])
           if (!tx.get(docPath.element(id))) throw notFound(`element ${id}`);
+        for (const p of input.layout ?? [])
+          if (!tx.get(docPath.character(p.characterId))) throw notFound(`character ${p.characterId}`);
         // Directing controls reference project resources (docs/design/directing.md).
         const resource = (id: string | null | undefined) =>
           id ? tx.get<Resource>(docPath.resource(id)) : null;

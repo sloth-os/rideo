@@ -265,13 +265,13 @@ export function cameraWords(description: string): {
  * The change a previz review's shot revision makes to the shot (docs/design/previz.md#the-review): its words, its
  * camera (the framing `revisedFraming` gives with the shot's own words; the movement, else a locked-off camera its
  * words or the shot's own say, `cameraWords`, on the move that names it, since the desk keys a shot's move before
- * its movement; the lens they name), who is in it (by name) and its length. Applying a fix by hand and a review
- * round's fixes both make it.
+ * its movement; the lens they name), who is in it (by name), its length and its planned layout (by name: the
+ * desk fits the camera to it). Applying a fix by hand and a review round's fixes both make it.
  */
 export function revisionPatch(
   a: Pick<
     Extract<StageAction, { kind: 'revise_shot' }>,
-    'description' | 'action' | 'framing' | 'movement' | 'characters' | 'durationSec'
+    'description' | 'action' | 'framing' | 'movement' | 'characters' | 'durationSec' | 'layout'
   >,
   shot: Pick<Shot, 'description'> & { camera?: Pick<Shot['camera'], 'movement'> },
   characters: ProjectDocs['characters'],
@@ -286,8 +286,16 @@ export function revisionPatch(
   };
   characterIds?: string[];
   durationSec?: number;
+  layout?: Shot['layout'];
 } {
   const cast = a.characters?.length ? castIdsOf(a.characters, characters) : [];
+  // the planned first frame, by name: the names the project knows, once each
+  const layout: Shot['layout'] = [];
+  for (const p of a.layout ?? []) {
+    const [characterId] = castIdsOf([p.name], characters);
+    if (characterId && !layout.some((x) => x.characterId === characterId))
+      layout.push({ characterId, side: p.side, facing: p.facing });
+  }
   const framing = revisedFraming(a, shot.description);
   // the fix's words, else (a fix that leaves them) the shot's own
   const said = cameraWords(a.description || shot.description || '');
@@ -314,6 +322,7 @@ export function revisionPatch(
     ...(camera ? { camera } : {}),
     ...(cast.length ? { characterIds: cast } : {}),
     ...(a.durationSec ? { durationSec: a.durationSec } : {}),
+    ...(layout.length ? { layout } : {}),
   };
 }
 
@@ -384,6 +393,7 @@ function actionOf(
         ...(a.movement ? { movement: a.movement } : {}),
         ...(a.characters?.length ? { characters: a.characters } : {}),
         ...(a.durationSec ? { durationSec: a.durationSec } : {}),
+        ...(a.layout?.length ? { layout: a.layout } : {}),
       };
     }
     if (a.kind === 'replan_scene')

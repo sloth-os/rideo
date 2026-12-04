@@ -347,6 +347,19 @@ describe('the previz review', () => {
         },
         {
           scene: 1,
+          shot: 1,
+          dimension: 'staging',
+          priority: 2,
+          title: 'Turn Sammy left',
+          detail: '',
+          action: {
+            kind: 'revise_shot',
+            description: 'Sammy at frame right, three-quarters to frame left.',
+            layout: [{ name: 'Sammy', side: 'right', facing: 'left' }],
+          },
+        },
+        {
+          scene: 1,
           dimension: 'coverage',
           priority: 2,
           title: 'Replan',
@@ -390,6 +403,14 @@ describe('the previz review', () => {
         shotId: s2.id,
         description: 'Locked-off 35 mm medium of Sammy at the crown.',
         framing: 'medium',
+      },
+      // the layout the new words give, by name (docs/design/previz.md#the-review)
+      {
+        kind: 'revise_shot',
+        clipId: clip.id,
+        shotId: s2.id,
+        description: 'Sammy at frame right, three-quarters to frame left.',
+        layout: [{ name: 'Sammy', side: 'right', facing: 'left' }],
       },
       { kind: 'replan_scene', clipId: clip.id, direction: 'Add a reverse shot.' },
       { kind: 'note' },

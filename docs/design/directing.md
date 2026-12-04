@@ -76,7 +76,7 @@ together, with their consistency scores, seeds, variations and frame sources; "U
 
 | REST | MCP |
 |---|---|
-| `PATCH /api/projects/:id/clips/:clipId/shots/:shotId` (`camera`, `startFrame`, `endFrame`, `motionReference`, `seed`, …) | `shot_update` |
+| `PATCH /api/projects/:id/clips/:clipId/shots/:shotId` (`camera`, `startFrame`, `endFrame`, `motionReference`, `seed`, `layout`, …) | `shot_update` |
 | `POST /api/projects/:id/clips/:clipId/shots/:shotId/variations` `{count}` → jobs | `shot_variations` |
 | `GET /api/config` → `directing.moves` (the library) | `camera_moves` |
 
@@ -84,7 +84,9 @@ The clip review's **Direct** panel per shot edits the camera (move, lens, apertu
 motion reference and the seed, and starts variations; takes have a compare toggle. A `camera` sent to the PATCH or to
 `shot_update` changes only the fields it names (the panel sends only the ones that changed, the
 [director's desk](director-desk.md#the-result) the lens and the move): the shot's other camera fields, its framing and
-movement among them, keep their values, and none is filled in with a default.
+movement among them, keep their values, and none is filled in with a default. A `layout` (the planned first frame:
+each character's side and facing, as a previz review's shot fix restates it) replaces the shot's; its characters
+must exist.
 
 Frame and motion references must be resources of the project (images for frames, videos for motion): a missing
 or wrong-kind resource is a `validation_error` when the shot is saved and when it is generated.

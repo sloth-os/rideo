@@ -149,6 +149,19 @@ const MOVEMENTS = [
   'orbit',
 ] as const;
 
+/** One character's place in a shot's first frame, by name: its side of the frame and the way it faces. */
+export const LlmPlacementSchema = z.object({
+  name: z.string().min(1).max(120),
+  side: z.preprocess(
+    (v) => (typeof v === 'string' ? v.toLowerCase().replace(/^center$/, 'centre') : v),
+    z.enum(['left', 'centre', 'right']),
+  ),
+  facing: z.preprocess(
+    (v) => (typeof v === 'string' ? v.toLowerCase() : v),
+    z.enum(['left', 'right', 'camera', 'away']),
+  ),
+});
+
 export const LlmShotSchema = z.object({
   description: z.string().min(1).max(4000),
   action: str(4000),
@@ -172,20 +185,7 @@ export const LlmShotSchema = z.object({
   lensMm: z.coerce.number().int().min(8).max(800).optional().catch(undefined),
   endState: str(1000),
   /** Who is on which side of the first frame, facing which way (docs/design/director-desk.md#following-the-shot-plan). */
-  layout: lenientArray(
-    z.object({
-      name: z.string().min(1).max(120),
-      side: z.preprocess(
-        (v) => (typeof v === 'string' ? v.toLowerCase().replace(/^center$/, 'centre') : v),
-        z.enum(['left', 'centre', 'right']),
-      ),
-      facing: z.preprocess(
-        (v) => (typeof v === 'string' ? v.toLowerCase() : v),
-        z.enum(['left', 'right', 'camera', 'away']),
-      ),
-    }),
-    8,
-  ).optional(),
+  layout: lenientArray(LlmPlacementSchema, 8).optional(),
 });
 export type LlmShot = z.infer<typeof LlmShotSchema>;
 
@@ -1002,6 +1002,8 @@ export const LlmStageActionSchema = z
     movement: FeedbackMovementSchema.optional().catch(undefined),
     characters: z.array(z.string().min(1).max(100)).max(10).optional().catch(undefined),
     durationSec: z.coerce.number().min(1).max(60).optional().catch(undefined),
+    /** A revise_shot's planned first frame after the change, by name (docs/design/previz.md#the-review). */
+    layout: lenientArray(LlmPlacementSchema, 8).optional().catch(undefined),
     direction: optionalText(2000),
   })
   .catch({ kind: 'note' });

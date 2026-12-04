@@ -30,6 +30,8 @@ const INCONSISTENT = /\binconsistent\b/i;
 const MISSTAGED = /\bmisstaged\b/i;
 /** A previz shot whose plan says "misframed" and whose camera is not a medium is revised to one, in words only. */
 const MISFRAMED = /\bmisframed\b/i;
+/** A previz shot whose plan says "misfaced" is revised to its cast at the right facing left, words and layout. */
+const MISFACED = /\bmisfaced\b/i;
 /** A shot by the pine: the mock's blocking adds the pine as a set piece and a look up at it. */
 const BY_THE_PINE = /\bby the pine\b/i;
 /** Words of an action that move someone during the shot. */
@@ -332,6 +334,30 @@ export function previzReview(input: PrevizSceneReviewInput, strips: number): Sta
               kind: 'revise_shot',
               description: `Locked-off 35 mm medium of ${s.label}, as planned (misframed).`,
             },
+      });
+      continue;
+    }
+    if (!missing && !misstaged && MISFACED.test(s.description) && s.characters.length) {
+      scores.staging = 5;
+      issues.push({
+        shot: s.index,
+        dimension: 'staging',
+        severity: 'major',
+        title: `${s.label} faces the wrong way`,
+        detail: 'The plan turns them to the left.',
+      });
+      // the new words and the layout they give (docs/design/previz.md#the-review)
+      recommendations.push({
+        shot: s.index,
+        dimension: 'staging',
+        priority: 1,
+        title: `Turn ${s.label} to face left`,
+        detail: 'At frame right, facing left.',
+        action: {
+          kind: 'revise_shot',
+          description: `${s.description.replace(MISFACED, 'turned')} At frame right, facing frame left.`,
+          layout: s.characters.map((name) => ({ name, side: 'right' as const, facing: 'left' as const })),
+        },
       });
       continue;
     }

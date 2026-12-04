@@ -555,6 +555,35 @@ describe('the previz of the Director’s desk', () => {
     expect(review.verdict!.passed).toBe(true);
   }, 600_000);
 
+  it("revises a shot's planned layout with its words when the fix restates it", async () => {
+    const pid = await atTheDesk({ storyboard: { scenes: 1 }, review: { previz: true, maxRounds: 2 } });
+    await staged(pid);
+    const [clip] = await clipsOf(pid);
+    const shot = [...clip!.shots].sort((a, b) => a.index - b.index).find((s) => s.characterIds.length)!;
+    // a layout of someone the project does not have is refused
+    await expect(
+      stack.api('PATCH', `/projects/${pid}/clips/${clip!.id}/shots/${shot.id}`, {
+        layout: [{ characterId: 'chr_nobodyhere0000', side: 'left', facing: 'right' }],
+      }),
+    ).rejects.toMatchObject({ status: 404 });
+    // a plan that faces the cast right: the mock's fix rewrites the words and turns them left in its layout
+    await stack.api('PATCH', `/projects/${pid}/clips/${clip!.id}/shots/${shot.id}`, {
+      description: `${shot.description} (misfaced)`,
+      layout: shot.characterIds.map((characterId) => ({ characterId, side: 'left', facing: 'right' })),
+    });
+    await staged(pid);
+    const review = (await state(pid)).docs.aiReviews.previz as StageReview;
+    const fix = review.recommendations.find((r) => r.action?.kind === 'revise_shot');
+    expect(fix).toMatchObject({ status: 'applied' });
+    const [after] = await clipsOf(pid);
+    const revised = after!.shots.find((s) => s.id === shot.id)!;
+    expect(revised.description).toMatch(/facing frame left\.$/);
+    expect(revised.layout).toEqual(
+      shot.characterIds.map((characterId) => ({ characterId, side: 'right', facing: 'left' })),
+    );
+    expect(review.verdict!.passed).toBe(true);
+  }, 600_000);
+
   it('stages through MCP as through REST', async () => {
     const pid = await atTheDesk({ storyboard: { scenes: 1 } });
     await staged(pid);
