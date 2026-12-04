@@ -515,10 +515,11 @@ describe('the previz of the Director’s desk', () => {
     await staged(pid);
     const [clip] = await clipsOf(pid);
     const shot = [...clip!.shots].sort((a, b) => a.index - b.index)[0]!;
-    // a wide the plan calls a medium: the mock's fix rewrites the words ("Locked-off 35 mm medium of …") only
+    // a wide the plan calls a medium, on a 28 mm tracking camera: the mock's fix rewrites the words ("Locked-off
+    // 35 mm medium of …") only
     await stack.api('PATCH', `/projects/${pid}/clips/${clip!.id}/shots/${shot.id}`, {
       description: `${shot.description} (misframed)`,
-      camera: { framing: 'wide' },
+      camera: { framing: 'wide', movement: 'tracking', move: 'tracking_follow', lensMm: 28 },
     });
     await staged(pid);
     const review = (await state(pid)).docs.aiReviews.previz as StageReview;
@@ -527,7 +528,9 @@ describe('the previz of the Director’s desk', () => {
     const [after] = await clipsOf(pid);
     const revised = after!.shots.find((s) => s.id === shot.id)!;
     expect(revised.description).toMatch(/^Locked-off 35 mm medium/);
-    expect(revised.camera.framing).toBe('medium');
+    // the camera its words say: a medium, locked off (cameraWords), the move the desk was briefed with and wrote
+    // back (the fake desk solves every camera to 40 mm)
+    expect(revised.camera).toMatchObject({ framing: 'medium', movement: 'static', move: 'locked_off' });
     expect(review.verdict!.passed).toBe(true);
   }, 600_000);
 
@@ -536,10 +539,11 @@ describe('the previz of the Director’s desk', () => {
     await staged(pid);
     const [clip] = await clipsOf(pid);
     const shot = [...clip!.shots].sort((a, b) => a.index - b.index)[0]!;
-    // words that lead with a medium on a wide camera: the mock's fix names the shot and changes nothing in it
+    // words that lead with a locked-off medium on a wide dolly: the mock's fix names the shot and changes nothing
+    // in it
     await stack.api('PATCH', `/projects/${pid}/clips/${clip!.id}/shots/${shot.id}`, {
       description: 'Locked-off 35 mm medium of the two at the gate (misframed).',
-      camera: { framing: 'wide' },
+      camera: { framing: 'wide', movement: 'dolly_in', move: 'push_in' },
     });
     await staged(pid);
     const review = (await state(pid)).docs.aiReviews.previz as StageReview;
@@ -547,7 +551,7 @@ describe('the previz of the Director’s desk', () => {
     expect(fix).toMatchObject({ status: 'applied' });
     const [after] = await clipsOf(pid);
     const revised = after!.shots.find((s) => s.id === shot.id)!;
-    expect(revised.camera.framing).toBe('medium');
+    expect(revised.camera).toMatchObject({ framing: 'medium', movement: 'static', move: 'locked_off' });
     expect(review.verdict!.passed).toBe(true);
   }, 600_000);
 

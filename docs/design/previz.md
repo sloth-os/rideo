@@ -320,10 +320,17 @@ never the look (the figures are mannequins, each in its cast member's colour or 
 - **Its fixes**: `restage_scene` (an instruction for the blocking, naming shots and people: the scene is blocked
   again with it), `revise_shot` (the shot's plan changes: description, action, framing, movement, who is in it,
   length; then the scene is staged again; a fix that gives no framing takes the one its new description leads with,
-  named within its first five words, or, when it leaves the words, the one the shot's own description leads with,
+  named within its first five words ("medium close" a medium close-up, as "chest-up" is), or, when it leaves the
+  words, the one the shot's own description leads with,
   `revisedFraming`, since the desk frames from the camera's and the review judges the words: "Locked-off 35 mm medium
-  of …" makes a wide shot a medium, "Full-figure medium …" a medium the desk frames head to toe; applying a fix by hand
-  and a review round's fixes change the shot alike, `revisionPatch`), `replan_scene` (the scene's shots planned again, then staged), `note`.
+  of …" makes a wide shot a medium, "Full-figure medium …" a medium the desk frames head to toe; a fix that gives no
+  movement takes a locked-off camera from those words ("LOCKED OFF", "locked-off", a description that opens with
+  "Locked"): static, on the `locked_off` move; and the lens the words name first ("35 mm"), `cameraWords`, since the
+  desk moves a camera its move says moves and the review read "Camera says 'medium, tracking, 28 mm, tracking
+  follow' while the description says 35 mm LOCKED OFF" (the hiking film's round 23); a movement that changes the
+  shot's sets the move that names it (`locked_off` for static, else none, for the desk to make of the movement),
+  since the desk keys a shot's move before its movement; applying a fix by hand and a review round's fixes change
+  the shot alike, `revisionPatch`), `replan_scene` (the scene's shots planned again, then staged), `note`.
 - **Rounds**: as the other reviews ([how a review runs](ai-review.md#how-a-review-runs)): fixes with priority 1–2 are
   applied, the scenes they touch staged again (`previz.stage`, `source: 'brief'`, with the notes), and the previz
   reviewed again, up to `settings.review.maxRounds`. A scene a person staged on the desk (`source: 'desk'`) is never
@@ -390,7 +397,8 @@ One 3D-Editor container serves the desk page to browsers (`RIDEO_DESK_URL`) and 
   `packages/mock-gateway/src/desk.ts`, which renders with ffmpeg): staging every scene, attaching clips and the desk
   state, the checked blocking, set pieces and beats, a scene's staging requests merged, a failed staging, a review
   round that restages, a revision that takes the framing its words lead with (the mock's fix for a "misframed" shot
-  rewrites the words only) or, when it leaves them, the framing the shot's own words lead with, a restaging that keeps the shots its notes do not name, the blocking model and the look a
+  rewrites the words only) or, when it leaves them, the framing the shot's own words lead with, either on the
+  locked-off camera the words say (a tracking or dolly camera made static on `locked_off`), a restaging that keeps the shots its notes do not name, the blocking model and the look a
   project sets, rendering a person's desk state, the gate and autopilot, and the stage skipped with the previz off;
   the 3D-Editor client against the fake MCP server (`desk-api.test.ts`).
 - E2E (`e2e/previz.spec.ts`, desktop and mobile; the fake 3D-Editor served beside the mock desk page): the section,

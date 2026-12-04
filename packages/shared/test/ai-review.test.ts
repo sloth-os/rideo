@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   assembleStageReview,
   autoApplicable,
+  cameraWords,
   carriedFixes,
   evaluateWorkflow,
   FeedbackSceneOutputSchema,
@@ -12,6 +13,7 @@ import {
   reviewRequirement,
   reviewState,
   reviseScenes,
+  revisionPatch,
   type StageReview,
   StageReviewOutputSchema,
   StageReviewSchema,
@@ -437,5 +439,67 @@ describe('screenplay revision (docs/design/ai-review.md#how-a-review-runs)', () 
       title: 'Start',
     });
     expect(elements.map((e) => e.name).sort()).toEqual(['Lantern', 'Quiet pier']);
+  });
+});
+
+describe('a previz shot revision (docs/design/previz.md#the-review)', () => {
+  it('reads a locked-off camera and a lens from the words', () => {
+    expect(
+      cameraWords('Medium full-figure from downstream, 35 mm, camera raised, LOCKED OFF: Sammy alone'),
+    ).toEqual({
+      movement: 'static',
+      move: 'locked_off',
+      lensMm: 35,
+    });
+    expect(cameraWords('Locked medium close, 80 mm, panda eye height')).toEqual({
+      movement: 'static',
+      move: 'locked_off',
+      lensMm: 80,
+    });
+    expect(cameraWords('Locked-off 35 mm medium of the two at the gate.')).toMatchObject({
+      movement: 'static',
+    });
+    // "locked at the exact position" places the camera, it does not say it stays; no lens past 800 mm
+    expect(cameraWords('Wide, 24 mm, locked at the EXACT meadow-side position')).toEqual({ lensMm: 24 });
+    expect(cameraWords('Their eyes locked on the bridge, 1200 mm away.')).toEqual({});
+  });
+
+  it("keeps the camera to its words: a locked-off fix stops a tracking camera, on the words' lens", () => {
+    const shot = {
+      description: 'Medium full-figure, tracking along the deck.',
+      camera: { movement: 'tracking' as const },
+    };
+    // round 23: "Camera says 'medium, tracking, 28 mm, tracking follow' while the description says 35 mm LOCKED OFF"
+    expect(
+      revisionPatch(
+        { description: 'Medium full-figure from downstream, 35 mm, LOCKED OFF: Sammy alone on the crown.' },
+        shot,
+        {},
+      ).camera,
+    ).toEqual({ framing: 'medium', movement: 'static', move: 'locked_off', lensMm: 35 });
+    // a fix that leaves the words: the shot's own say it
+    expect(
+      revisionPatch(
+        {},
+        { description: 'Locked medium close, 80 mm, eye height.', camera: { movement: 'dolly_in' } },
+        {},
+      ).camera,
+    ).toEqual({ framing: 'medium_close', movement: 'static', move: 'locked_off', lensMm: 80 });
+    // the fix's own movement wins, on the move that names it (none but static's)
+    expect(
+      revisionPatch({ movement: 'dolly_in', description: 'Locked-off medium.' }, shot, {}).camera,
+    ).toEqual({
+      framing: 'medium',
+      movement: 'dolly_in',
+      move: null,
+    });
+    expect(revisionPatch({ movement: 'tracking' }, shot, {}).camera).toEqual({
+      framing: 'medium',
+      movement: 'tracking',
+    });
+    // words that say nothing of the camera change nothing of it
+    expect(
+      revisionPatch({ action: 'She waves.' }, { description: 'The two at the gate.' }, {}).camera,
+    ).toBeUndefined();
   });
 });

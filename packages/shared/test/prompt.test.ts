@@ -163,6 +163,8 @@ describe('the framing a shot description leads with', () => {
     expect(framingLedWith('Chest-up single of Sammy on the deck.')).toBe('medium_close');
     expect(framingLedWith('Over-the-shoulder on Rosie from behind Sammy.')).toBe('over_shoulder');
     expect(framingLedWith('Medium close-up on Rosie.')).toBe('medium_close');
+    expect(framingLedWith('Locked medium close, 80 mm, panda eye height.')).toBe('medium_close');
+    expect(framingLedWith('Medium closer on the two.')).toBe('medium');
     expect(framingLedWith('Not a wide: a medium of the two.')).toBeNull();
     expect(framingLedWith('Not a wide, a medium of the two.')).toBe('medium');
     // further on, a word names nothing

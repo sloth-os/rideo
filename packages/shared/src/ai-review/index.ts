@@ -238,35 +238,75 @@ function dimensionOf(stage: ReviewStage, raw: string): ReviewDimension {
   return (dims.includes(d) ? d : dims[0]) as ReviewDimension;
 }
 
+/** Words that lock a shot's camera off: "LOCKED OFF", "locked-off", a description that opens with "Locked". */
+const LOCKED_OFF = [/\blocked[- ]off\b/i, /^\W*locked\b/i];
+/** The focal length a shot's words name ("35 mm", "50mm"). */
+const LENS_MM = /\b(\d{1,3}) ?mm\b/i;
+
 /**
- * The framing a shot revision sets: its own, else the one its new description leads with, else (a revision that
- * leaves the words) the one the shot's `current` description leads with, so the camera agrees with the words the
- * review judges (the desk frames from the camera's: docs/design/previz.md#the-review); null for none.
+ * The camera a shot's words say beyond its framing (docs/design/previz.md#the-review): a locked-off camera is a
+ * static one on the `locked_off` move, and the lens is the first focal length they name (8–800 mm). A review's fix
+ * wrote "35 mm, LOCKED OFF" over a 28 mm tracking camera, and the desk moved it (the hiking film's round 23).
  */
+export function cameraWords(description: string): {
+  movement?: 'static';
+  move?: 'locked_off';
+  lensMm?: number;
+} {
+  const lens = Number(LENS_MM.exec(description)?.[1] ?? Number.NaN);
+  const locked = LOCKED_OFF.some((re) => re.test(description));
+  return {
+    ...(locked ? { movement: 'static' as const, move: 'locked_off' as const } : {}),
+    ...(Number.isInteger(lens) && lens >= 8 && lens <= 800 ? { lensMm: lens } : {}),
+  };
+}
+
 /**
  * The change a previz review's shot revision makes to the shot (docs/design/previz.md#the-review): its words, its
- * camera (the framing `revisedFraming` gives with the shot's own words, the movement), who is in it (by name) and
- * its length. Applying a fix by hand and a review round's fixes both make it.
+ * camera (the framing `revisedFraming` gives with the shot's own words; the movement, else a locked-off camera its
+ * words or the shot's own say, `cameraWords`, on the move that names it, since the desk keys a shot's move before
+ * its movement; the lens they name), who is in it (by name) and its length. Applying a fix by hand and a review
+ * round's fixes both make it.
  */
 export function revisionPatch(
   a: Pick<
     Extract<StageAction, { kind: 'revise_shot' }>,
     'description' | 'action' | 'framing' | 'movement' | 'characters' | 'durationSec'
   >,
-  shot: Pick<Shot, 'description'>,
+  shot: Pick<Shot, 'description'> & { camera?: Pick<Shot['camera'], 'movement'> },
   characters: ProjectDocs['characters'],
 ): {
   description?: string;
   action?: string;
-  camera?: { framing?: Shot['camera']['framing']; movement?: Shot['camera']['movement'] };
+  camera?: {
+    framing?: Shot['camera']['framing'];
+    movement?: Shot['camera']['movement'];
+    move?: Shot['camera']['move'];
+    lensMm?: number;
+  };
   characterIds?: string[];
   durationSec?: number;
 } {
   const cast = a.characters?.length ? castIdsOf(a.characters, characters) : [];
   const framing = revisedFraming(a, shot.description);
+  // the fix's words, else (a fix that leaves them) the shot's own
+  const said = cameraWords(a.description || shot.description || '');
+  const movement = a.movement ?? said.movement;
+  // a locked-off camera on its move; a movement the fix changes on the move that names it (static: locked_off;
+  // else none, for the desk to make of the movement)
+  const move =
+    !a.movement && said.move
+      ? { move: said.move }
+      : a.movement && a.movement !== shot.camera?.movement
+        ? { move: a.movement === 'static' ? ('locked_off' as const) : null }
+        : {};
   const camera =
-    framing || a.movement
-      ? { ...(framing ? { framing } : {}), ...(a.movement ? { movement: a.movement } : {}) }
+    framing || movement || said.lensMm
+      ? {
+          ...(framing ? { framing } : {}),
+          ...(movement ? { movement, ...move } : {}),
+          ...(said.lensMm ? { lensMm: said.lensMm } : {}),
+        }
       : undefined;
   return {
     ...(a.description ? { description: a.description } : {}),
@@ -277,6 +317,11 @@ export function revisionPatch(
   };
 }
 
+/**
+ * The framing a shot revision sets: its own, else the one its new description leads with, else (a revision that
+ * leaves the words) the one the shot's `current` description leads with, so the camera agrees with the words the
+ * review judges (the desk frames from the camera's: docs/design/previz.md#the-review); null for none.
+ */
 export function revisedFraming<F extends string>(
   a: { framing?: F | null; description?: string | null },
   current?: string | null,

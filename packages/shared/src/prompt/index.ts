@@ -192,7 +192,8 @@ const FRAMING: Record<Shot['camera']['framing'], string> = {
 /** Framing words a shot description leads with, the more precise first (of two named at one place, the earlier). */
 const FRAMING_WORDS: readonly (readonly [RegExp, Shot['camera']['framing']])[] = [
   [/\b(?:extreme close[- ]?up|extreme closeup|ecu)\b/, 'extreme_close_up'],
-  [/\b(?:medium close[- ]?up|medium closeup|mcu|chest[- ]up)\b/, 'medium_close'],
+  // "Locked medium close, 80 mm" (the hiking film's round 23): a medium close-up, not a medium
+  [/\b(?:medium close(?:[- ]?up)?|medium closeup|mcu|chest[- ]up)\b/, 'medium_close'],
   [/\b(?:close[- ]?up|closeup|tight shot)\b/, 'close_up'],
   [/\b(?:extreme wide|extreme long shot|aerial)\b/, 'extreme_wide'],
   [/\b(?:over[- ]the[- ]shoulder|over[- ]shoulder|ots)\b/, 'over_shoulder'],
