@@ -1558,7 +1558,7 @@ describe('the previz settings', () => {
 });
 
 describe("the desk's checks a blocking can fix", () => {
-  it('lists the errors and the plans the cameras could not show, by shot label, once each', () => {
+  it('lists the errors, the plans the cameras could not show and the cast on one mark, by shot label, once each', () => {
     const labels = new Map([
       ['shot_a', 'S1'],
       ['shot_b', 'S2'],
@@ -1576,7 +1576,15 @@ describe("the desk's checks a blocking can fix", () => {
           },
           {
             shotId: 'shot_b',
-            issues: [{ code: 'plan_mismatch', severity: 'warning', message: 'Rosie faces left' }],
+            issues: [
+              { code: 'plan_mismatch', severity: 'warning', message: 'Rosie faces left' },
+              // round 34, C3·S7: "Sammy steps through Rosie — same mark, merged silhouettes"
+              {
+                code: 'actors_overlap',
+                severity: 'warning',
+                message: 'Sammy and Rosie stand in the same place',
+              },
+            ],
           },
           {
             shotId: 'shot_c',
@@ -1585,7 +1593,12 @@ describe("the desk's checks a blocking can fix", () => {
         ],
         labels,
       ),
-    ).toEqual(['S1: The camera crossed the line', 'S2: Rosie faces left', 'shot_c: Inside the sign']);
+    ).toEqual([
+      'S1: The camera crossed the line',
+      'S2: Rosie faces left',
+      'S2: Sammy and Rosie stand in the same place',
+      'shot_c: Inside the sign',
+    ]);
     expect(PREVIZ_BLOCKING_CHECKS).toBe(2);
   });
 });

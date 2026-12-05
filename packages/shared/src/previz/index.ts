@@ -286,12 +286,17 @@ export function previzReviewSubject(docs: Pick<ProjectDocs, 'screenplay' | 'proj
  */
 export const PREVIZ_BLOCKING_CHECKS = 2;
 
-/** The desk's warnings a blocking can fix (its errors all can). */
-const BLOCKING_WARNINGS = new Set(['plan_mismatch']);
+/**
+ * The desk's warnings a blocking can fix (its errors all can): a plan the cameras could not show, and two of the cast
+ * on one mark (the hiking film's round 34, C3·S7: "Sammy steps through Rosie — same mark, merged silhouettes", the
+ * desk's actors_overlap never told to the blocking).
+ */
+const BLOCKING_WARNINGS = new Set(['plan_mismatch', 'actors_overlap']);
 
 /**
- * The desk's checks of a staging that the blocking can fix, as notes for the text model: every error, and the plans
- * the cameras could not show ("S5: The camera of shot 'Shot 5' crossed the line…"), each once, in shot order.
+ * The desk's checks of a staging that the blocking can fix, as notes for the text model: every error, the plans the
+ * cameras could not show and the cast standing on one mark ("S5: The camera of shot 'Shot 5' crossed the line…"),
+ * each once, in shot order.
  */
 export function blockingProblems(
   results: readonly {
