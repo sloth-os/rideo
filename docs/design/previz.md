@@ -179,8 +179,10 @@ cannot:
 - **Beats**: a mark's `beats`, up to six moments of the shot (`atSec` from its start), each a new `pose`, a turn
   (`facingDeg`, or `faceTo` a target) or a look (`lookAt` a target, `ahead` to look ahead again): Rosie glances up
   at the canopy, then raises a paw. A target is someone, a set piece, an element the brief stages (the trail sign:
-  sent as its id) or a landmark of the staged set (the stream: its `l<n>` id). A member who walks takes no turn in
-  that shot (the walk faces its path); a beat after the shot's end is moved inside it.
+  sent as its id) or a landmark of the staged set (the stream: its `l<n>` id). A member who walks faces their path
+  while walking: a turn comes at or after the walk's `arriveSec` (a walk a `stumble` stops arrives at it), and one
+  before then is left out (the hiking film's round 41, C3·S3: Rosie's pivot after her one step, left out with
+  every walker's turn, "Rosie never pivots to face frame left"); a beat after the shot's end is moved inside it.
 - **Set pieces**: `pieces`, up to 24 objects the story needs that the brief's set does not have (the pine Sammy
   hugs, the root he trips on, the signpost), each a `label`, an optional `model` from the 3D-Editor's built-in
   catalogue (`PREVIZ_MODELS`: `pine_tree`, `tall_pine` (its trunk bare to above head height: a tree someone hugs or

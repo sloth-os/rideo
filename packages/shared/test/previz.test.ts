@@ -649,7 +649,7 @@ describe('set pieces and beats from the text model', () => {
       { atSec: 3.5, lookAt: null },
       { atSec: 3.8, faceTo: ids.sammy },
     ]);
-    // a walk faces its path: Sammy's turn is left out, his wave kept
+    // a walk faces its path: Sammy's turn is left out (he walks the whole shot), his wave kept
     expect(blocking.shots[ids.s1]![ids.sammy]!.beats).toEqual([{ atSec: 2, pose: 'wave' }]);
     expect(marks[0]!.marks.find((m) => m.castId === ids.rosie)!.beats).toHaveLength(4);
     expect(warnings).toEqual(
@@ -657,9 +657,71 @@ describe('set pieces and beats from the text model', () => {
         "S1: Rosie's beat pose 'raise paw' is not one the desk stages",
         "S1: Rosie's beat at 9s was moved inside the shot",
         'S1: Rosie looks at someone or something not in the scene (the moon)',
-        'S1: Sammy walks in the shot: the walk faces its path, the turn is left out',
+        'S1: Sammy walks in the shot: the walk faces its path, a turn before it arrives is left out',
       ]),
     );
+  });
+
+  it('keeps the turns of one who walks at or after the walk arrives, a stumble arriving it', () => {
+    // the hiking film's round 41, C3·S3: Rosie's pivot after her one step, left out with every walker's turn, "Rosie
+    // never pivots to face frame left"
+    const { brief: b, ids } = brief();
+    const { blocking, warnings } = blockingFromAnswer(
+      {
+        shots: [
+          {
+            shot: 'S1',
+            marks: [
+              {
+                name: 'Rosie',
+                x: -0.6,
+                z: 0.4,
+                facingDeg: 90,
+                pose: 'walk',
+                toX: 0.4,
+                toZ: 0.4,
+                arriveSec: 1.2,
+                beats: [
+                  { atSec: 0.5, facingDeg: 30 },
+                  { atSec: 1.4, faceTo: 'Sammy' },
+                  { atSec: 2, facingDeg: -45, lookAt: 'Sammy' },
+                ],
+              },
+              {
+                name: 'Sammy',
+                x: 0.6,
+                z: 1.4,
+                facingDeg: 90,
+                pose: 'walk',
+                toX: 2,
+                toZ: 1.4,
+                beats: [
+                  { atSec: 1.2, pose: 'stumble' },
+                  { atSec: 1.6, faceTo: 'Rosie', lookAt: 'Rosie' },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      b,
+      set,
+    );
+    // her turn as she walks is left out; the two after she arrives are hers
+    expect(blocking.shots[ids.s1]![ids.rosie]!.beats).toEqual([
+      { atSec: 1.4, faceTo: ids.sammy },
+      { atSec: 2, facingDeg: -45, lookAt: ids.sammy },
+    ]);
+    expect(warnings).toContain(
+      'S1: Rosie walks in the shot: the walk faces its path, a turn before it arrives is left out',
+    );
+    // his stumble ends his walk: the turn after it is his
+    const sammy = blocking.shots[ids.s1]![ids.sammy]!;
+    expect(sammy.arriveSec).toBe(1.2);
+    expect(sammy.beats).toEqual(
+      expect.arrayContaining([{ atSec: 1.6, faceTo: ids.rosie, lookAt: ids.rosie }]),
+    );
+    expect(warnings.filter((w) => w.startsWith('S1: Sammy walks'))).toEqual([]);
   });
   it('aims beats at the props the brief stages and the water of the set too, never at a place', () => {
     const { brief: b, ids } = brief();

@@ -875,14 +875,35 @@ export function blockingFromAnswer(
     return out;
   };
 
-  /** A mark's beats: inside the shot, in order, on known targets; no turn while the member walks. */
+  /**
+   * A walker's beats: its walk faces its path, so a turn (facingDeg, faceTo) comes at or after its arrival and one
+   * before it is left out (a walk without an arrival walks the whole shot). The hiking film's round 41, C3·S3: Rosie's
+   * pivot after her one step, left out with every walker's turn, "Rosie never pivots to face frame left".
+   */
+  const walkTurns = (
+    mark: DeskBlockingMark,
+    beats: DeskBlockingBeat[],
+    label: string,
+    who: string,
+  ): DeskBlockingBeat[] => {
+    if (mark.toX === null || mark.toZ === null) return beats;
+    const walking = (b: DeskBlockingBeat) => mark.arriveSec === undefined || b.atSec < mark.arriveSec;
+    if (!beats.some((b) => walking(b) && (b.faceTo !== undefined || b.facingDeg !== undefined))) return beats;
+    warnings.push(
+      `${label}: ${who} walks in the shot: the walk faces its path, a turn before it arrives is left out`,
+    );
+    return beats
+      .map((b) => (walking(b) ? (({ faceTo: _, facingDeg: __, ...rest }) => rest)(b) : b))
+      .filter((b) => Object.keys(b).length > 1);
+  };
+
+  /** A mark's beats: inside the shot, in order, on known targets (a walker's turns: walkTurns). */
   const beatsOf = (
     raw: AnswerBeat[] | undefined,
     shot: DeskBrief['shots'][number],
     label: string,
     who: string,
     self: string,
-    walks: boolean,
   ): DeskBlockingBeat[] => {
     const out: DeskBlockingBeat[] = [];
     for (const b of (raw ?? []).slice(0, PREVIZ_LIMITS.beats)) {
@@ -902,10 +923,7 @@ export function blockingFromAnswer(
         warnings.push(
           `${label}: ${who} turns to someone or something not in the scene (${b.faceTo.slice(0, 40)})`,
         );
-      const turns = (turnTo && turnTo !== self) || typeof b.facingDeg === 'number';
-      if (turns && walks)
-        warnings.push(`${label}: ${who} walks in the shot: the walk faces its path, the turn is left out`);
-      else if (turnTo && turnTo !== self) beat.faceTo = turnTo;
+      if (turnTo && turnTo !== self) beat.faceTo = turnTo;
       else if (typeof b.facingDeg === 'number' && Number.isFinite(b.facingDeg))
         beat.facingDeg = round2(b.facingDeg);
       if (b.lookAt !== undefined) {
@@ -1094,18 +1112,13 @@ export function blockingFromAnswer(
           const latest = shot.durationSec - 0.2;
           if (m.arriveSec >= 0.2 && latest >= 0.2) mark.arriveSec = round2(Math.min(m.arriveSec, latest));
         }
-        const beats = actable(
-          mark,
-          beatsOf(m.beats, shot, label, who, castId, mark.toX !== null),
-          shot,
-          label,
-          who,
-        );
-        if (beats.length) mark.beats = beats;
+        const acted = actable(mark, beatsOf(m.beats, shot, label, who, castId), shot, label, who);
         // a trip ends the walk: it arrives where the stumble is
-        const trip = beats.find((b) => b.pose === 'stumble');
+        const trip = acted.find((b) => b.pose === 'stumble');
         if (trip && mark.toX !== null)
           mark.arriveSec = round2(Math.max(0.2, Math.min(mark.arriveSec ?? trip.atSec, trip.atSec)));
+        const beats = walkTurns(mark, acted, label, who);
+        if (beats.length) mark.beats = beats;
         // a seat to sit on: a piece or a prop of seat height within reach of the mark, else the ground
         if (mark.pose === 'sit' && !seatNear(mark, pieces, set.props ?? [])) {
           warnings.push(`${label}: ${who} sits with no seat at their mark: sit_ground`);
