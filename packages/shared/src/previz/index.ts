@@ -287,16 +287,18 @@ export function previzReviewSubject(docs: Pick<ProjectDocs, 'screenplay' | 'proj
 export const PREVIZ_BLOCKING_CHECKS = 2;
 
 /**
- * The desk's warnings a blocking can fix (its errors all can): a plan the cameras could not show, and two of the cast
- * on one mark (the hiking film's round 34, C3·S7: "Sammy steps through Rosie — same mark, merged silhouettes", the
- * desk's actors_overlap never told to the blocking).
+ * The desk's warnings a blocking can fix (its errors all can): a plan the cameras could not show, two of the cast on
+ * one mark (the hiking film's round 34, C3·S7: "Sammy steps through Rosie — same mark, merged silhouettes", the
+ * desk's actors_overlap never told to the blocking), and one of them in front of another in a shot's picture, their
+ * figures merged (subjects_merged: round 42, C1·S5 and S7, Sammy's walks ending in front of Rosie as the camera off to
+ * one side saw them, "a visible band of grass between their silhouettes in every frame" asked).
  */
-const BLOCKING_WARNINGS = new Set(['plan_mismatch', 'actors_overlap']);
+const BLOCKING_WARNINGS = new Set(['plan_mismatch', 'actors_overlap', 'subjects_merged']);
 
 /**
  * The desk's checks of a staging that the blocking can fix, as notes for the text model: every error, the plans the
- * cameras could not show and the cast standing on one mark ("S5: The camera of shot 'Shot 5' crossed the line…"),
- * each once, in shot order.
+ * cameras could not show, the cast standing on one mark and the figures merged in a picture ("S5: The camera of shot
+ * 'Shot 5' crossed the line…"), each once, in shot order.
  */
 export function blockingProblems(
   results: readonly {

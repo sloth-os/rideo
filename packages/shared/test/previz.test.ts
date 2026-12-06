@@ -1620,7 +1620,7 @@ describe('the previz settings', () => {
 });
 
 describe("the desk's checks a blocking can fix", () => {
-  it('lists the errors, the plans the cameras could not show and the cast on one mark, by shot label, once each', () => {
+  it('lists the errors, the plans the cameras could not show, the cast on one mark and merged figures, by shot label, once each', () => {
     const labels = new Map([
       ['shot_a', 'S1'],
       ['shot_b', 'S2'],
@@ -1646,6 +1646,12 @@ describe("the desk's checks a blocking can fix", () => {
                 severity: 'warning',
                 message: 'Sammy and Rosie stand in the same place',
               },
+              // round 42, C1·S5: Sammy's walk ending in front of Rosie as the camera saw them
+              {
+                code: 'subjects_merged',
+                severity: 'warning',
+                message: 'Sammy stands in front of Rosie, their figures merged in the picture',
+              },
             ],
           },
           {
@@ -1659,6 +1665,7 @@ describe("the desk's checks a blocking can fix", () => {
       'S1: The camera crossed the line',
       'S2: Rosie faces left',
       'S2: Sammy and Rosie stand in the same place',
+      'S2: Sammy stands in front of Rosie, their figures merged in the picture',
       'shot_c: Inside the sign',
     ]);
     expect(PREVIZ_BLOCKING_CHECKS).toBe(2);

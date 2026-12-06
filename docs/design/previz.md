@@ -93,8 +93,10 @@ previz yet), waits, then queues the [previz review](#the-review) once every scen
      blocking (`desk_stage_brief {brief, blocking}`), every camera solved and fitted to the shot's planned layout.
      **Checked before it renders**: the desk's checks of that staging that the blocking can fix (its errors:
      `line_crossed`, `camera_inside`, `subject_out_of_frame`, `walks_on_water`, `stands_inside`, `subject_blocked` …,
-     and its `plan_mismatch` and `actors_overlap` warnings: two of the cast on one mark, which the review read as "Sammy
-     steps through Rosie — same mark, merged silhouettes") go back to the text model with its marks, as notes naming
+     and its `plan_mismatch`, `actors_overlap` and `subjects_merged` warnings: two of the cast on one mark, which the
+     review read as "Sammy steps through Rosie — same mark, merged silhouettes", and one in front of another in a
+     shot's picture, which it read as "Silhouettes merge at the cross") go back to the text model with its marks, as
+     notes naming
      the shots ("S5: the camera crossed the line between Sammy and Rosie"), and the scene is blocked and staged again,
      up to twice (`PREVIZ_BLOCKING_CHECKS`); the staging with the fewest of them is the one rendered, and the warnings say how many
      were left. A later pass that fails (an answer cut at its token limit) keeps the best blocking so far; only a first
