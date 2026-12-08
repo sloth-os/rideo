@@ -174,6 +174,11 @@ far gravel started, "Sammy walks past Rosie instead of settling to her left"), `
 what it hugs is moved 0.35 m from it, 0.45 m from a person, and an `offer_hand` 0.55 m from whom it helps, 0.85 m
 from one who sits, `sit` or `sit_ground`, and pushed back there when nearer, so the two's legs stay apart (the hiking
 film's round 59, C2·S5: Rosie's helping hand 0.55 m from Sammy seated on the root, "her legs merge into Sammy's"),
+and 1.2 m, a body's length, from one the shot's words keep the hand clear of, pushed back there when nearer too
+(`OFFER_KEPT_CLEAR`: the hand, palm or paw a head-, hand- or body-width clear of them or of clear space from them,
+silhouettes that never touch, hands that never meet, an offer not yet taken; round 64's C3·S7, "the open palm held a
+full head-width clear of his silhouette. The silhouettes never touch or overlap", Rosie moved within reach of where
+Sammy's walk ends: "Offered palm meets Sammy's hand — silhouettes touch"; the desk lets nobody take such a hand),
 `PREVIZ_CONTACT`); a mark whose answer faces nothing by name faces whom the shot's layout faces it toward (left of frame
 facing right, the one person to its right), and an over-the-shoulder's two face each other, a `pose` (`stand`, `walk`,
 `run`, `sit`, `sit_ground`, `crouch`, `kneel`, `lie`, `idle`, `talk`, `reach`, `point`, `wave`, `look_up`,

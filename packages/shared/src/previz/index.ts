@@ -753,9 +753,31 @@ export interface PrevizBlockAnswer {
  * How far from what they hug, or from whom they help up, a mark is moved (m): a trunk's side, arm's reach; from one who
  * sits, past the knees its lap puts before it too, and pushed back there when nearer, so the legs of the two stay apart
  * (the hiking film's round 59, C2·S5: Rosie's helping hand moved 0.55 m from Sammy seated on the root, "her legs merge
- * into Sammy's").
+ * into Sammy's"); a body's length from one the shot's words keep the hand clear of (OFFER_KEPT_CLEAR), pushed back there
+ * when nearer too.
  */
-export const PREVIZ_CONTACT = { hug: 0.35, hugPerson: 0.45, offer: 0.55, offerSeated: 0.85 } as const;
+export const PREVIZ_CONTACT = {
+  hug: 0.35,
+  hugPerson: 0.45,
+  offer: 0.55,
+  offerSeated: 0.85,
+  offerClear: 1.2,
+} as const;
+
+/**
+ * Words keeping an offered hand clear of whom it is offered to (as the 3D-Editor's desk reads them, words.ts
+ * offerKeptClear, where nobody takes it): the hand, palm or paw a head-, hand- or body-width clear of them, short of
+ * them or of clear space from them; silhouettes that never touch; hands that never meet; an offer not yet taken. The
+ * hiking film's round 64, C3·S7: "the open palm held a full head-width clear of his silhouette. The silhouettes never
+ * touch or overlap", Rosie moved within reach of where Sammy's walk ends: "Offered palm meets Sammy's hand —
+ * silhouettes touch".
+ */
+export const OFFER_KEPT_CLEAR: readonly RegExp[] = [
+  /\b(?:hand|palm|paw)s?\b[^.;:!?]{0,30}?\b(?:a|one|half a|two)\s+(?:full\s+)?(?:head|hand|body)['\u2019]?s?[\s-]?widths?\s+(?:clear\s+of|short\s+of|of\s+(?:clear\s+|open\s+|empty\s+)?(?:space|air|gap)\s+(?:from|between))\b/i,
+  /\bsilhouettes?\s+(?:never|do\s+not|don['\u2019]t|must\s+not|will\s+not|won['\u2019]t)\s+(?:touch|overlap|meet)\b/i,
+  /\b(?:hands?|palms?|paws?)\s+(?:never|do\s+not|don['\u2019]t)\s+(?:touch|meet|join|clasp)\b/i,
+  /\b(?:not\s+(?:yet\s+)?taken|untaken)\b/i,
+];
 
 /** The poses that seat someone: a helping hand stands off their lap (PREVIZ_CONTACT.offerSeated). */
 const SEATED_POSES: ReadonlySet<string> = new Set(['sit', 'sit_ground']);
@@ -1389,19 +1411,26 @@ export function blockingFromAnswer(
       if (mark.toX !== null) continue;
       const pose = contactPose(mark);
       const seated = pose === 'offer_hand' && target.person && !!target.seated;
+      // a helping hand the shot's words keep clear of whom it is offered to stands a body's length off
+      const clear =
+        pose === 'offer_hand' &&
+        target.person &&
+        OFFER_KEPT_CLEAR.some((re) => re.test(`${shot.description}\n${shot.action}`));
       const contact =
         pose === 'hug'
           ? target.person
             ? PREVIZ_CONTACT.hugPerson
             : PREVIZ_CONTACT.hug
           : pose === 'offer_hand' && target.person
-            ? seated
-              ? PREVIZ_CONTACT.offerSeated
-              : PREVIZ_CONTACT.offer
+            ? clear
+              ? PREVIZ_CONTACT.offerClear
+              : seated
+                ? PREVIZ_CONTACT.offerSeated
+                : PREVIZ_CONTACT.offer
             : null;
       const d = Math.hypot(mark.x - target.x, mark.z - target.z);
-      // into reach; off a seated one's lap when nearer
-      if (contact !== null && (d > contact + 0.05 || (seated && d > 1e-6 && d < contact - 0.05))) {
+      // into reach; off a seated one's lap, or one the words keep the hand clear of, when nearer
+      if (contact !== null && (d > contact + 0.05 || ((seated || clear) && d > 1e-6 && d < contact - 0.05))) {
         const k = contact / d;
         marks[castId] = {
           ...mark,
@@ -1411,7 +1440,9 @@ export function blockingFromAnswer(
         warnings.push(
           d > contact
             ? `${label}: ${who}'s mark moved to reach ${name.slice(0, 40)}`
-            : `${label}: ${who}'s mark moved off the lap of ${name.slice(0, 40)}`,
+            : clear
+              ? `${label}: ${who}'s mark moved a body's length from ${name.slice(0, 40)}, its hand kept clear`
+              : `${label}: ${who}'s mark moved off the lap of ${name.slice(0, 40)}`,
         );
       }
       const m = marks[castId]!;
