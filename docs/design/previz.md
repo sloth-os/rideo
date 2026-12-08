@@ -153,7 +153,9 @@ the marks it staged before and the notes to address.
 
 It answers every cast member's mark in every shot that casts them: `x`, `z`, `facingDeg` or `faceTo` (whom or what they
 face, by name or label: rideo turns the mark exactly toward where that is in the shot, `headingTo`; a `hug` mark facing
-what it hugs is moved 0.35 m from it, 0.45 m from a person, and an `offer_hand` 0.55 m from whom it helps,
+what it hugs is moved 0.35 m from it, 0.45 m from a person, and an `offer_hand` 0.55 m from whom it helps, 0.85 m
+from one who sits, `sit` or `sit_ground`, and pushed back there when nearer, so the two's legs stay apart (the hiking
+film's round 59, C2·S5: Rosie's helping hand 0.55 m from Sammy seated on the root, "her legs merge into Sammy's"),
 `PREVIZ_CONTACT`); a mark whose answer faces nothing by name faces whom the shot's layout faces it toward (left of frame
 facing right, the one person to its right), and an over-the-shoulder's two face each other, a `pose` (`stand`, `walk`,
 `run`, `sit`, `sit_ground`, `crouch`, `kneel`, `lie`, `idle`, `talk`, `reach`, `point`, `wave`, `look_up`,

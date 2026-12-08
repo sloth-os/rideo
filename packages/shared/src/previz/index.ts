@@ -589,8 +589,16 @@ export interface PrevizBlockAnswer {
   }[];
 }
 
-/** How far from what they hug, or from whom they help up, a mark is moved (m): a trunk's side, arm's reach. */
-export const PREVIZ_CONTACT = { hug: 0.35, hugPerson: 0.45, offer: 0.55 } as const;
+/**
+ * How far from what they hug, or from whom they help up, a mark is moved (m): a trunk's side, arm's reach; from one who
+ * sits, past the knees its lap puts before it too, and pushed back there when nearer, so the legs of the two stay apart
+ * (the hiking film's round 59, C2·S5: Rosie's helping hand moved 0.55 m from Sammy seated on the root, "her legs merge
+ * into Sammy's").
+ */
+export const PREVIZ_CONTACT = { hug: 0.35, hugPerson: 0.45, offer: 0.55, offerSeated: 0.85 } as const;
+
+/** The poses that seat someone: a helping hand stands off their lap (PREVIZ_CONTACT.offerSeated). */
+const SEATED_POSES: ReadonlySet<string> = new Set(['sit', 'sit_ground']);
 
 /** The gestures that take a person's arms (a hug's arms would let go of what they hold). */
 const ARM_GESTURES: ReadonlySet<string> = new Set([
@@ -1012,12 +1020,12 @@ export function blockingFromAnswer(
   const placeOf = (
     name: string,
     marks: Record<string, DeskBlockingMark>,
-  ): { x: number; z: number; person: boolean } | null => {
+  ): { x: number; z: number; person: boolean; seated?: boolean } | null => {
     const k = name.trim().toLowerCase();
     const castId = castByName.get(k);
     if (castId) {
       const m = marks[castId] ?? last.get(castId);
-      return m ? { x: m.x, z: m.z, person: true } : null;
+      return m ? { x: m.x, z: m.z, person: true, seated: SEATED_POSES.has(m.pose) } : null;
     }
     const piece = pieces.find((p) => p.label.toLowerCase() === k);
     if (piece) return { x: piece.x, z: piece.z, person: false };
@@ -1210,23 +1218,31 @@ export function blockingFromAnswer(
       }
       if (mark.toX !== null) continue;
       const pose = contactPose(mark);
+      const seated = pose === 'offer_hand' && target.person && !!target.seated;
       const contact =
         pose === 'hug'
           ? target.person
             ? PREVIZ_CONTACT.hugPerson
             : PREVIZ_CONTACT.hug
           : pose === 'offer_hand' && target.person
-            ? PREVIZ_CONTACT.offer
+            ? seated
+              ? PREVIZ_CONTACT.offerSeated
+              : PREVIZ_CONTACT.offer
             : null;
       const d = Math.hypot(mark.x - target.x, mark.z - target.z);
-      if (contact !== null && d > contact + 0.05) {
+      // into reach; off a seated one's lap when nearer
+      if (contact !== null && (d > contact + 0.05 || (seated && d > 1e-6 && d < contact - 0.05))) {
         const k = contact / d;
         marks[castId] = {
           ...mark,
           x: round2(target.x + (mark.x - target.x) * k),
           z: round2(target.z + (mark.z - target.z) * k),
         };
-        warnings.push(`${label}: ${who}'s mark moved to reach ${name.slice(0, 40)}`);
+        warnings.push(
+          d > contact
+            ? `${label}: ${who}'s mark moved to reach ${name.slice(0, 40)}`
+            : `${label}: ${who}'s mark moved off the lap of ${name.slice(0, 40)}`,
+        );
       }
       const m = marks[castId]!;
       marks[castId] = { ...m, facingDeg: headingTo(m.x, m.z, target.x, target.z) };

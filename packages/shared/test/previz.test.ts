@@ -857,6 +857,40 @@ describe('set pieces and beats from the text model', () => {
       ]),
     );
   });
+  it('stands a helping hand off the lap of one who sits, in reach of the chest above it', () => {
+    const { brief: b, ids } = brief();
+    const offered = (x: number) =>
+      blockingFromAnswer(
+        {
+          shots: [
+            {
+              shot: 'S1',
+              marks: [
+                { name: 'Sammy', x: 1, z: 0, facingDeg: -90, pose: 'sit' },
+                { name: 'Rosie', x, z: 0, facingDeg: 90, faceTo: 'Sammy', pose: 'offer_hand' },
+              ],
+            },
+          ],
+        },
+        b,
+        set,
+      );
+    // from afar: as far as a seated one's lap and arm's reach; from nearer: pushed back there, their legs apart
+    for (const x of [-1, 0.7]) {
+      const { blocking, warnings } = offered(x);
+      const rosie = blocking.shots[ids.s1]![ids.rosie]!;
+      expect(Math.hypot(rosie.x - 1, rosie.z)).toBeCloseTo(PREVIZ_CONTACT.offerSeated, 2);
+      expect(rosie.facingDeg).toBe(headingTo(rosie.x, rosie.z, 1, 0));
+      expect(warnings).toContain(
+        x < 0 ? "S1: Rosie's mark moved to reach Sammy" : "S1: Rosie's mark moved off the lap of Sammy",
+      );
+    }
+    // where it stands already: as answered
+    const there = offered(1 - PREVIZ_CONTACT.offerSeated);
+    expect(there.blocking.shots[ids.s1]![ids.rosie]!.x).toBeCloseTo(1 - PREVIZ_CONTACT.offerSeated, 6);
+    expect(there.warnings.join(' ')).not.toMatch(/moved/);
+  });
+
   it('puts a mark and its walk on the middle line of what they stand on, and times a walk that stops', () => {
     // a footbridge prop stands unturned: its length along x; a piece turned 90° runs along z
     expect(onLine(3, 2, { cx: 1, cz: 0.5, long: 6, rotationDeg: 0 })).toEqual({ x: 3, z: 0.5 });
