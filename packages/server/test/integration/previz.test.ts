@@ -1,7 +1,7 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { type RunningFakeDesk, startFakeDesk } from '@rideo/mock-gateway';
-import type { Clip, Job, Resource, StageReview } from '@rideo/shared';
+import { type Clip, type Job, PREVIZ_SET_CHANGED_NOTE, type Resource, type StageReview } from '@rideo/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ApiError, expectSucceeded, readyStoryProject, type Stack, startStack } from '../helpers/stack';
 
@@ -350,6 +350,31 @@ describe('the previz of the Director’s desk', () => {
     expect(whole.shots.some((s) => s.locked)).toBe(false);
     const [last] = await clipsOf(pid);
     expect(last!.previz!.blocking!.shots.some((b) => b.kept)).toBe(false);
+  }, 300_000);
+
+  it('tells the blocking when its notes change a blocking made in another set (docs/design/previz.md#shot-scoped-re-blocking)', async () => {
+    const pid = await atTheDesk({ storyboard: { scenes: 1 } });
+    await staged(pid);
+    const [clip] = await clipsOf(pid);
+    const note = `C${clip!.index + 1}·S1: stage the first shot further right`;
+    type BlockInput = { notes: string[]; shots: { locked?: boolean }[] };
+    // the same set: the notes alone
+    const same = await stack.api<Job>('POST', `/projects/${pid}/clips/${clip!.id}/previz`, { notes: [note] });
+    expectSucceeded(await stack.waitJob(pid, same.id, 180_000));
+    expect((stack.gw.counters.lastInputs['previz.block'] as BlockInput).notes).toEqual([note]);
+    // the stream laid a metre off since: the note that the set changed leads, and every shot is blocked again
+    desk.setShift = 1;
+    try {
+      const moved = await stack.api<Job>('POST', `/projects/${pid}/clips/${clip!.id}/previz`, {
+        notes: [note],
+      });
+      expectSucceeded(await stack.waitJob(pid, moved.id, 180_000));
+      const input = stack.gw.counters.lastInputs['previz.block'] as BlockInput;
+      expect(input.notes).toEqual([PREVIZ_SET_CHANGED_NOTE, note]);
+      expect(input.shots.some((s) => s.locked)).toBe(false);
+    } finally {
+      desk.setShift = 0;
+    }
   }, 300_000);
 
   it('keeps the best blocking when blocking again after the checks fails', async () => {

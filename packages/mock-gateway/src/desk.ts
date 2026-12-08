@@ -79,6 +79,11 @@ export interface RunningFakeDesk {
   checks: ((shotId: string, marks: Record<string, { x: number; z: number }>) => FakeDeskIssue[]) | null;
   /** While set, `desk_stage_brief` waits for it: a staging held running, for tests of what queues behind it. */
   hold: Promise<void> | null;
+  /**
+   * How far (m) the stream of the set the desk exports lies off where it lies otherwise: a set staged otherwise than
+   * before, for tests of a blocking made in another set (docs/design/previz.md#shot-scoped-re-blocking).
+   */
+  setShift: number;
   close(): Promise<void>;
 }
 
@@ -99,7 +104,11 @@ export async function startFakeDesk(opts: FakeDeskOptions = {}): Promise<Running
   const projects = new Map<string, FakeDeskProject>();
   const exports = new Map<string, FakeExport>();
   const failing = new Map<string, string>();
-  const running = { checks: null as RunningFakeDesk['checks'], hold: null as Promise<void> | null };
+  const running = {
+    checks: null as RunningFakeDesk['checks'],
+    hold: null as Promise<void> | null,
+    setShift: 0,
+  };
   let seq = 0;
 
   const find = (ref: unknown): FakeDeskProject => {
@@ -233,7 +242,7 @@ export async function startFakeDesk(opts: FakeDeskOptions = {}): Promise<Running
                     id: 'l1',
                     label: 'stream',
                     shape: 'water',
-                    x: 0,
+                    x: running.setShift,
                     z: -3,
                     width: 8,
                     depth: 2,
@@ -458,6 +467,12 @@ export async function startFakeDesk(opts: FakeDeskOptions = {}): Promise<Running
     },
     set hold(p) {
       running.hold = p;
+    },
+    get setShift() {
+      return running.setShift;
+    },
+    set setShift(m) {
+      running.setShift = m;
     },
     close: async () => {
       await new Promise<void>((resolve) => server.close(() => resolve()));

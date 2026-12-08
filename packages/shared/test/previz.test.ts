@@ -13,10 +13,12 @@ import {
   onLine,
   PREVIZ_BLOCKING_CHECKS,
   PREVIZ_CONTACT,
+  PREVIZ_SET_CHANGED_NOTE,
   type ProjectDocs,
   ProjectSettingsPatchSchema,
   ProjectSettingsSchema,
   pastEnd,
+  previzBlockNotes,
   previzEnabled,
   previzFramePhrase,
   previzKeptShots,
@@ -1201,6 +1203,19 @@ describe('shot-scoped re-blocking (docs/design/previz.md#shot-scoped-re-blocking
     expect(previzKeptShots(brief, clip.index, ['S2: slower'], previous, true, 'set-b').size).toBe(0);
     const { set: _set, ...unknownSet } = previous;
     expect(previzKeptShots(brief, clip.index, ['S2: slower'], unknownSet, true, 'set-a').size).toBe(0);
+  });
+
+  it('tells the blocking when its notes change a blocking made in another set', () => {
+    // round 58: the footbridge built 2.7 m long once its words gave its length, after 6.12 m, the marks on its old ends
+    // on grass, the notes saying only what the review asked
+    const notes = ['C3·S1: tighten to the planned medium two-shot'];
+    expect(previzBlockNotes(notes, { set: 'set-a' }, 'set-b')).toEqual([PREVIZ_SET_CHANGED_NOTE, ...notes]);
+    expect(PREVIZ_SET_CHANGED_NOTE).toMatch(/^The set changed since your previous blocking/);
+    // the same set, no notes (blocked afresh), nothing blocked before, a blocking that recorded no set: the notes alone
+    expect(previzBlockNotes(notes, { set: 'set-a' }, 'set-a')).toEqual(notes);
+    expect(previzBlockNotes([], { set: 'set-a' }, 'set-b')).toEqual([]);
+    expect(previzBlockNotes(notes, null, 'set-b')).toEqual(notes);
+    expect(previzBlockNotes(notes, {}, 'set-b')).toEqual(notes);
   });
 
   it('hashes the set a scene is blocked in: its size, landmarks and standing props, to the centimetre', () => {

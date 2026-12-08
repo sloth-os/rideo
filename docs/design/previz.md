@@ -237,7 +237,12 @@ round:
   while the scene's plan is unchanged (its `subject`). Shots are kept only in the set they were blocked in: the stored
   blocking carries its set's hash (`previzSetHash`: the set's size, its landmarks and the props nobody holds, to the
   centimetre), and a set staged otherwise now (a stream the 3D-Editor lays under the bridge, a prop moved, or a staging
-  that recorded no set) blocks every shot again. A note that names no shot, a note about the whole scene that
+  that recorded no set) blocks every shot again. The model is told so when its notes change a blocking made in another
+  recorded set: `previzBlockNotes` leads its first pass's notes with `PREVIZ_SET_CHANGED_NOTE` ("The set changed since
+  your previous blocking …"), so that it puts every mark, walk and piece against the set as it is now instead of
+  keeping them where they were (round 58's footbridge, built 2.7 m long once its words gave its length, after 6.12 m:
+  the marks on its old ends stood on grass); the passes the desk's checks send back change its own blocking, made in
+  this set. A note that names no shot, a note about the whole scene that
   names shots as examples ("the whole scene", "every shot", "all seven shots"), a new shot plan, or every shot kept
   blocks the whole scene again.
 - **The model** gets every shot as before, the kept ones `"locked": true`, and the blocking it staged last time: it

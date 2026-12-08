@@ -476,6 +476,30 @@ export function previzKeptShots(
   return kept.size >= brief.shots.length ? new Map() : kept;
 }
 
+/**
+ * The note a blocking's notes lead with when they change a blocking made in another set than the one staged now
+ * (previzBlockNotes): its marks, walks and pieces were placed round the set as it was.
+ */
+export const PREVIZ_SET_CHANGED_NOTE =
+  "The set changed since your previous blocking (a prop or a landmark moved or changed size; a footbridge's ends are " +
+  'half its "size" either side of its x): put every mark, walk and piece against the set as it is now, and keep what ' +
+  'the other notes do not ask to change only where it still fits the set.';
+
+/**
+ * The notes a scene is blocked with (docs/design/previz.md#shot-scoped-re-blocking): `notes`, led by
+ * PREVIZ_SET_CHANGED_NOTE when they change a blocking whose recorded set (`previous.set`, previzSetHash) is not the set
+ * staged now (`set`). Without notes the scene is blocked afresh, and a blocking that recorded no set says nothing of it.
+ */
+export function previzBlockNotes(
+  notes: readonly string[],
+  previous: { set?: string } | null | undefined,
+  set: string,
+): string[] {
+  return notes.length && previous?.set && previous.set !== set
+    ? [PREVIZ_SET_CHANGED_NOTE, ...notes]
+    : [...notes];
+}
+
 /** A moment of a shot: a new pose, a turn or a look, `atSec` after the shot starts. */
 export interface DeskBlockingBeat {
   atSec: number;

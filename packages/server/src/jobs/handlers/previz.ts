@@ -21,6 +21,7 @@ import {
   type Probe,
   type ProjectDocs,
   plural,
+  previzBlockNotes,
   previzEnabled,
   previzKeptShots,
   previzNeedsStaging,
@@ -424,7 +425,9 @@ export async function previzStage(deps: HandlerDeps, ctx: JobContext) {
               let best: Pass | null = null;
               let last: Pass | null = null;
               let previous: PreviousBlocking | null | undefined;
-              let passNotes = notes;
+              // told when its notes change a blocking made in another set (docs/design/previz.md#shot-scoped-re-blocking);
+              // the passes after it change their own, made in this one
+              let passNotes = previzBlockNotes(notes, stored, setHash);
               for (let pass = 0; pass <= PREVIZ_BLOCKING_CHECKS; pass++) {
                 throwIfAborted(ctx.signal);
                 if (pass)
