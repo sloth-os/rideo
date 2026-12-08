@@ -287,6 +287,12 @@ export function previzReviewSubject(docs: Pick<ProjectDocs, 'screenplay' | 'proj
 export const PREVIZ_BLOCKING_CHECKS = 2;
 
 /**
+ * How many times a pass's blocking is moved as the desk's checks of its staging say, each staged and taken when its
+ * checks then say less (docs/design/previz.md#the-desks-own-moves): a move can leave part of its check to a next one.
+ */
+export const PREVIZ_OWN_MOVES = 2;
+
+/**
  * The desk's warnings a blocking can fix (its errors all can): a plan the cameras could not show, two of the cast on
  * one mark (the hiking film's round 34, C3·S7: "Sammy steps through Rosie — same mark, merged silhouettes", the
  * desk's actors_overlap never told to the blocking), and one of them in front of another in a shot's picture, their

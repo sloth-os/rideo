@@ -16,6 +16,7 @@ import {
   movedBlocking,
   PREVIZ_BLOCKING_CHECKS,
   PREVIZ_MODELS,
+  PREVIZ_OWN_MOVES,
   type PrevizBlockInput,
   type PrevizIssue,
   type PrevizMark,
@@ -489,9 +490,10 @@ export async function previzStage(deps: HandlerDeps, ctx: JobContext) {
                 last = { made, problems };
                 held = last;
                 // the desk's own moves (docs/design/previz.md#the-desks-own-moves): staged as they are, without a
-                // model call, and the pass's blocking when its checks then say less
-                const moved = problems.length && fixes.length ? movedBlocking(made, fixes, brief) : null;
-                if (moved) {
+                // model call, and the pass's blocking when its checks then say less; up to PREVIZ_OWN_MOVES in turn
+                for (let step = 0; step < PREVIZ_OWN_MOVES && problems.length && fixes.length; step++) {
+                  const moved = movedBlocking(made, fixes, brief);
+                  if (!moved) break;
                   try {
                     await desk.deleteProject(deskProject);
                     await desk.createProject(deskProject);
@@ -511,6 +513,7 @@ export async function previzStage(deps: HandlerDeps, ctx: JobContext) {
                       {
                         ...log,
                         pass,
+                        step,
                         moves: fixes.length,
                         problems: movedProblems.length,
                         others: movedOthers,
@@ -518,12 +521,13 @@ export async function previzStage(deps: HandlerDeps, ctx: JobContext) {
                       },
                       "previz blocking moved as the desk's checks asked",
                     );
-                    if (movedProblems.length < problems.length && movedOthers <= others) {
-                      last = held;
-                      made = moved;
-                      problems = movedProblems;
-                      report = movedReport;
-                    }
+                    if (!(movedProblems.length < problems.length && movedOthers <= others)) break;
+                    last = held;
+                    made = moved;
+                    problems = movedProblems;
+                    report = movedReport;
+                    fixes = blockingFixes(movedResults, new Set(moved.kept));
+                    others = movedOthers;
                   } catch (err) {
                     if (ctx.signal.aborted) throw err;
                     const e = toAppError(err);
@@ -533,6 +537,7 @@ export async function previzStage(deps: HandlerDeps, ctx: JobContext) {
                     );
                     // the project may hold nothing staged now: the best pass is staged again below
                     held = null;
+                    break;
                   }
                 }
                 if (keptNow.size && !made.kept.length) {

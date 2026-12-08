@@ -326,6 +326,67 @@ describe('the previz of the Director’s desk', () => {
     );
   }, 300_000);
 
+  it('makes the moves the checks of a moved staging give in turn (docs/design/previz.md#the-desks-own-moves)', async () => {
+    // the hiking film's round 60, scene 3: moved, its C3·S8 pair stood 1.6 head-widths apart from 2.2, the desk asking
+    // 0.11 m more
+    const pid = await atTheDesk({ storyboard: { scenes: 1 } });
+    const sceneId = (await state(pid)).docs.screenplay.scenes[0].id;
+    const plan = await stack.api<Job>('POST', `/projects/${pid}/clips/plan`, { sceneId });
+    expectSucceeded(await stack.waitJob(pid, plan.id));
+    const [clip] = await clipsOf(pid);
+    const first = [...clip!.shots].sort((a, b) => a.index - b.index)[0]!;
+    const who = first.characterIds[0]!;
+    let firstX: number | undefined;
+    const asks = (dx: number) => [
+      {
+        code: 'plan_mismatch',
+        severity: 'warning' as const,
+        message: `The camera of shot 'Shot 1' disagrees with its plan: move them about ${dx} m across the frame`,
+        fix: { castId: who, dx, dz: 0, part: 'all' as const },
+      },
+    ];
+    desk.checks = (shotId, marks) => {
+      const m = shotId === first.id ? marks[who] : undefined;
+      if (!m) return [];
+      firstX ??= m.x;
+      // where the blocking put it, two checks; moved 0.31 m, one, asking 0.2 m more; moved so, none
+      if (Math.abs(m.x - firstX) < 1e-6)
+        return [
+          ...asks(0.31),
+          {
+            code: 'plan_mismatch',
+            severity: 'warning' as const,
+            message: "The camera of shot 'Shot 1' disagrees with its plan: the pair stand too far apart",
+          },
+        ];
+      if (Math.abs(m.x - (firstX + 0.31)) < 1e-6) return asks(0.2);
+      return [];
+    };
+    const name = `rideo-${pid}-${clip!.id}`;
+    const before = desk.calls.length;
+    try {
+      await staged(pid);
+    } finally {
+      desk.checks = null;
+    }
+    const stagings = desk.calls
+      .slice(before)
+      .filter((c) => c.tool === 'desk_stage_brief' && c.args.project === name);
+    // the brief, its blocking, moved 0.31 m, then 0.2 m more: answered, no second blocking of the model
+    expect(stagings).toHaveLength(4);
+    const xOf = (i: number) =>
+      (stagings[i]!.args.blocking as { shots: Record<string, Record<string, { x: number }>> }).shots[
+        first.id
+      ]![who]!.x;
+    expect(xOf(3)).toBeCloseTo(xOf(1) + 0.51, 5);
+    const [after] = await clipsOf(pid);
+    expect(after!.previz!.warnings.join(' ')).toMatch(/moved 0\.2(0)? m as the desk's check/);
+    expect(after!.previz!.blocking!.shots.find((b) => b.shotId === first.id)!.marks[0]!.x).toBeCloseTo(
+      xOf(3),
+      5,
+    );
+  }, 300_000);
+
   it("takes no move of the desk's that brings other checks with it (docs/design/previz.md#the-desks-own-moves)", async () => {
     // the hiking film's round 60, scene 2: Rosie moved for C2·S7's air, its camera solved again a jump cut from C2·S6's
     const pid = await atTheDesk({ storyboard: { scenes: 1 } });

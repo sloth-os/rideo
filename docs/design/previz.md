@@ -110,7 +110,9 @@ previz yet), waits, then queues the [previz review](#the-review) once every scen
      were blocked stay) and stages the result without a model call; when the desk's checks then say less of what the
      blocking can fix and no more of the rest (its other warnings: a jump cut, a figure hidden, the line crossed …,
      `stagingWarnings`), it is the pass's blocking, the one the next pass changes, and the warnings say who moved ("S8:
-     Sammy moved 0.31 m as the desk's check of the staging asked"). A move re-frames its shot: the hiking film's round
+     Sammy moved 0.31 m as the desk's check of the staging asked"); the moves its checks then give are made in turn,
+     up to `PREVIZ_OWN_MOVES` steps a pass, each taken as the first is (the hiking film's round 60, scene 3: moved, its
+     C3·S8 pair stood 1.6 head-widths apart for its words' one, from 2.2, the desk asking 0.11 m more). A move re-frames its shot: the hiking film's round
      60, scene 2, Rosie moved 0.25 m toward Sammy for C2·S7's half a body-width of air, its camera solved again a jump
      cut from C2·S6's, the checks it answered traded for that and one it cannot meet. The hiking film's round 59: the model, told the checks with their moves,
      left as many or more of them in every re-blocking (2, 2, 3; 5, 5, 5; 6, 7, 7), among them "move Sammy about 0.31
