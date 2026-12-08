@@ -151,6 +151,7 @@ async function reviewScenePreviz(
         `strip-${s.id}`,
         384,
         ctx.signal,
+        labelOf(clip, s.index),
       );
       strips.push({ label: labelOf(clip, s.index), data: await readFile(strip) });
       stripped.add(s.id);

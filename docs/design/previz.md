@@ -342,7 +342,11 @@ never the look (the figures are mannequins, each in its cast member's colour or 
   saying who stands where), every shot (label, length, camera as
   staged, description, action, who is in it, where the desk put everyone, the desk's issues for it) followed by its
   strip: the clip's first, middle and last frames side by side
-  ("Shot C1·S3 (start, middle, end):"), and the notes the staging addressed.
+  ("Shot C1·S3 (start, middle, end):"), its label drawn on a band above its frames too (unlabelled where no font
+  draws it), and the notes the staging addressed. Strips from one camera look alike, and the review read one shot's
+  frames into another's: the hiking film's round 60, scene 1, three shots from one station, "Sammy opens at about
+  0.15, is airborne at 0.41 in the middle frame and settles at 0.43 beside the post" for S2's hop on one mark (S5's
+  walk, its strip from the same camera).
 - **Its fixes**: `restage_scene` (an instruction for the blocking, naming shots and people: the scene is blocked
   again with it), `revise_shot` (the shot's plan changes: description, action, framing, movement, who is in it,
   length, and its planned layout (`layout`: by name, each one's side of the frame and the way they face at its

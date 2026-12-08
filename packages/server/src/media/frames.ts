@@ -127,9 +127,17 @@ export async function toPng(
   return out;
 }
 
+/** What a strip's label may show: letters, digits, the middle dot, spaces, dots and dashes (drawtext reads no more). */
+const STRIP_LABEL_DROP = /[^A-Za-z0-9\u00b7 .-]/g;
+/** How tall (px) the band above a strip's frames its label is drawn on. */
+const STRIP_LABEL_BAND_PX = 28;
+
 /**
  * A clip's strip (docs/design/previz.md#the-review): its first, middle and last frames side by side, each at most
- * `width` wide, as one JPEG. Frames past the pictures' end fall back to the nearest earlier one.
+ * `width` wide, as one JPEG. Frames past the pictures' end fall back to the nearest earlier one. With `label` (the
+ * shot's: "C1·S3"), that is drawn on a band above its frames: strips from one camera look alike, and the review read one
+ * shot's frames into another's (the hiking film's round 60, C1·S2: S5's walk read into S2's hop on one mark, its strip
+ * from the same camera); where no font draws it, the strip goes unlabelled.
  */
 export async function clipStrip(
   ff: Ffmpeg,
@@ -139,25 +147,35 @@ export async function clipStrip(
   stem: string,
   width = 384,
   signal?: AbortSignal,
+  label?: string,
 ): Promise<string> {
   const end = Math.max(0, durationSec - 0.05);
   const frames: string[] = [];
   for (const [k, at] of [0, durationSec / 2, end].entries())
     frames.push(await extractFrameNear(ff, input, at, join(dir, `${stem}-${k}.png`), width, signal));
   const out = join(dir, `${stem}.jpg`);
-  await ff.run(
-    [
-      ...frames.flatMap((f) => ['-i', f]),
-      '-filter_complex',
-      // the three frames as they are, padded to one height, in a row with a 4 px gap
-      `[0:v]pad=iw+4:ih:0:0:white[a];[1:v]pad=iw+4:ih:0:0:white[b];[a][b][2:v]hstack=inputs=3`,
-      '-frames:v',
-      '1',
-      '-q:v',
-      '3',
-      out,
-    ],
-    { signal },
-  );
+  // the three frames as they are, padded to one height, in a row with a 4 px gap
+  const row = `[0:v]pad=iw+4:ih:0:0:white[a];[1:v]pad=iw+4:ih:0:0:white[b];[a][b][2:v]hstack=inputs=3`;
+  const run = (graph: string) =>
+    ff.run(
+      [...frames.flatMap((f) => ['-i', f]), '-filter_complex', graph, '-frames:v', '1', '-q:v', '3', out],
+      {
+        signal,
+      },
+    );
+  const text = label?.replace(STRIP_LABEL_DROP, '').trim();
+  if (text) {
+    try {
+      // on a band of its own above the frames, covering none of them
+      await run(
+        `${row},pad=iw:ih+${STRIP_LABEL_BAND_PX}:0:${STRIP_LABEL_BAND_PX}:color=white,` +
+          `drawtext=text='${text}':x=6:y=4:fontsize=20:fontcolor=black`,
+      );
+      return out;
+    } catch (err) {
+      if (signal?.aborted) throw err;
+    }
+  }
+  await run(row);
   return out;
 }
