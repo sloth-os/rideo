@@ -860,6 +860,30 @@ describe('set pieces and beats from the text model', () => {
       ]),
     );
   });
+  it('holds a helping hand out where one who walks in ends the walk', () => {
+    // the hiking film's round 61, C3·S7: Rosie's hand moved within reach of where Sammy's walk onto the far gravel
+    // started, "Sammy walks past Rosie instead of settling to her left"
+    const { brief: b, ids } = brief();
+    const { blocking } = blockingFromAnswer(
+      {
+        shots: [
+          {
+            shot: 'S1',
+            marks: [
+              { name: 'Sammy', x: 0, z: 0, facingDeg: 90, pose: 'walk', toX: 2, toZ: 0 },
+              { name: 'Rosie', x: 3.5, z: 0, facingDeg: -90, faceTo: 'Sammy', pose: 'offer_hand' },
+            ],
+          },
+        ],
+      },
+      b,
+      set,
+    );
+    const rosie = blocking.shots[ids.s1]![ids.rosie]!;
+    expect(rosie.x).toBeCloseTo(2 + PREVIZ_CONTACT.offer, 2);
+    expect(rosie.facingDeg).toBe(headingTo(rosie.x, rosie.z, 2, 0));
+  });
+
   it("makes the desk's own moves: a mark, a walk's start or its end, and the marks beside it that stood there", () => {
     const { brief: b, ids } = brief();
     // Sammy stands at (1, 0) in S1, then walks from there to (3, 0) in S2; Rosie stands at (-1, 0) in S1

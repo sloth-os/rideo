@@ -168,7 +168,9 @@ it and its planned layout: where each is in frame and which way they face). Rest
 the marks it staged before and the notes to address.
 
 It answers every cast member's mark in every shot that casts them: `x`, `z`, `facingDeg` or `faceTo` (whom or what they
-face, by name or label: rideo turns the mark exactly toward where that is in the shot, `headingTo`; a `hug` mark facing
+face, by name or label: rideo turns the mark exactly toward where that is in the shot, where one who walks there ends
+its walk (the hiking film's round 61, C3·S7: Rosie's helping hand moved within reach of where Sammy's walk onto the
+far gravel started, "Sammy walks past Rosie instead of settling to her left"), `headingTo`; a `hug` mark facing
 what it hugs is moved 0.35 m from it, 0.45 m from a person, and an `offer_hand` 0.55 m from whom it helps, 0.85 m
 from one who sits, `sit` or `sit_ground`, and pushed back there when nearer, so the two's legs stay apart (the hiking
 film's round 59, C2·S5: Rosie's helping hand 0.55 m from Sammy seated on the root, "her legs merge into Sammy's"),

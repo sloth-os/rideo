@@ -1176,7 +1176,10 @@ export function blockingFromAnswer(
   const nameOf = new Map(brief.cast.map((c) => [c.id, c.name]));
   /** Where each member stands at the end of the shots so far. */
   const last = new Map<string, DeskBlockingMark>();
-  /** Where a target named by a mark stands in a shot: someone's mark there (else last seen), a piece, a prop, a landmark. */
+  /**
+   * Where a target named by a mark stands in a shot: someone's mark there (else last seen), where its walk ends when it
+   * walks, a piece, a prop, a landmark.
+   */
   const placeOf = (
     name: string,
     marks: Record<string, DeskBlockingMark>,
@@ -1185,7 +1188,14 @@ export function blockingFromAnswer(
     const castId = castByName.get(k);
     if (castId) {
       const m = marks[castId] ?? last.get(castId);
-      return m ? { x: m.x, z: m.z, person: true, seated: SEATED_POSES.has(m.pose) } : null;
+      if (!m) return null;
+      const walks = m.toX !== null && m.toZ !== null;
+      return {
+        x: walks ? m.toX! : m.x,
+        z: walks ? m.toZ! : m.z,
+        person: true,
+        seated: SEATED_POSES.has(m.pose),
+      };
     }
     const piece = pieces.find((p) => p.label.toLowerCase() === k);
     if (piece) return { x: piece.x, z: piece.z, person: false };
