@@ -101,9 +101,10 @@ previz yet), waits, then queues the [previz review](#the-review) once every scen
      up to twice (`PREVIZ_BLOCKING_CHECKS`); the staging with the fewest of them is the one rendered, and the warnings say how many
      were left. A later pass that fails (an answer cut at its token limit) keeps the best blocking so far; only a first
      blocking that fails stages the brief alone. <a id="the-desks-own-moves"></a>**The desk's own moves**: a check
-     measured on the floor, whatever camera stages the shot (the air its words keep between two of the cast, the
-     surface its words set one on or end a walk on), carries the move that answers it (`fix`: the cast member's
-     blocking in the shot shifted by `dx`, `dz`, all of it, its walk's start or its walk's end; `DeskIssueFixSchema`).
+     measured on the floor, whatever camera stages the shot (the air its words keep between two of the cast, two of
+     them standing in one place, the surface its words set one on or end a walk on), carries the move that answers it
+     (`fix`: the cast member's blocking in the shot shifted by `dx`, `dz`, all of it, its walk's start or its walk's
+     end; `DeskIssueFixSchema`).
      After each pass, rideo makes those moves itself (`movedBlocking`: the member's marks in the shots beside it that
      stood where the moved part stood, within 5 cm, move with it, each way to the first that walks; shots kept as they
      were blocked stay) and stages the result without a model call; when the desk's checks then say less, it is the
