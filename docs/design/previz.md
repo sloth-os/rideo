@@ -107,9 +107,12 @@ previz yet), waits, then queues the [previz review](#the-review) once every scen
      end; `DeskIssueFixSchema`).
      After each pass, rideo makes those moves itself (`movedBlocking`: the member's marks in the shots beside it that
      stood where the moved part stood, within 5 cm, move with it, each way to the first that walks; shots kept as they
-     were blocked stay) and stages the result without a model call; when the desk's checks then say less, it is the
-     pass's blocking, the one the next pass changes, and the warnings say who moved ("S8: Sammy moved 0.31 m as the
-     desk's check of the staging asked"). The hiking film's round 59: the model, told the checks with their moves,
+     were blocked stay) and stages the result without a model call; when the desk's checks then say less of what the
+     blocking can fix and no more of the rest (its other warnings: a jump cut, a figure hidden, the line crossed …,
+     `stagingWarnings`), it is the pass's blocking, the one the next pass changes, and the warnings say who moved ("S8:
+     Sammy moved 0.31 m as the desk's check of the staging asked"). A move re-frames its shot: the hiking film's round
+     60, scene 2, Rosie moved 0.25 m toward Sammy for C2·S7's half a body-width of air, its camera solved again a jump
+     cut from C2·S6's, the checks it answered traded for that and one it cannot meet. The hiking film's round 59: the model, told the checks with their moves,
      left as many or more of them in every re-blocking (2, 2, 3; 5, 5, 5; 6, 7, 7), among them "move Sammy about 0.31
      m toward Rosie across the frame" (C3·S8, "The closing pair is nearly three head-widths apart"). The model's reasoning over a blocking is capped
      (`PREVIZ_BLOCK_REASONING_TOKENS`, 16,000) so that its answer keeps its own room.

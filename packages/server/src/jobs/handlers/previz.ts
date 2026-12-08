@@ -34,6 +34,7 @@ import {
   previzState,
   previzSubject,
   stagedCameraPatch,
+  stagingWarnings,
   storyboardClips,
   storyboardScenes,
 } from '@rideo/shared';
@@ -443,6 +444,8 @@ export async function previzStage(deps: HandlerDeps, ctx: JobContext) {
                 let made: Pass['made'];
                 let problems: string[];
                 let fixes: ReturnType<typeof blockingFixes>;
+                // what else its checks say (a jump cut, a figure hidden …): a moved staging may say no more of it
+                let others: number;
                 try {
                   const answer = await deps.llm.blockScene(
                     previzBlockInput(docs, clip, brief, set, kinds, passNotes, previous, locked),
@@ -466,6 +469,7 @@ export async function previzStage(deps: HandlerDeps, ctx: JobContext) {
                     (p) => !kept.has(p.slice(0, p.indexOf(':'))),
                   );
                   fixes = blockingFixes(results, new Set(made.kept));
+                  others = stagingWarnings(results);
                 } catch (err) {
                   // the first blocking failing stages the brief alone (below); a later one keeps the best so far
                   if (!pass || ctx.signal.aborted) throw err;
@@ -497,16 +501,24 @@ export async function previzStage(deps: HandlerDeps, ctx: JobContext) {
                       moved.blocking as DeskBriefBlocking,
                     );
                     const kept = new Set(moved.kept.map((id) => labels.get(id)));
-                    const movedProblems = blockingProblems(
-                      await desk.shotResults(deskProject),
-                      labels,
-                    ).filter((p) => !kept.has(p.slice(0, p.indexOf(':'))));
+                    const movedResults = await desk.shotResults(deskProject);
+                    const movedProblems = blockingProblems(movedResults, labels).filter(
+                      (p) => !kept.has(p.slice(0, p.indexOf(':'))),
+                    );
+                    const movedOthers = stagingWarnings(movedResults);
                     held = { made: moved, problems: movedProblems };
                     ctx.log.info(
-                      { ...log, pass, moves: fixes.length, problems: movedProblems.length },
+                      {
+                        ...log,
+                        pass,
+                        moves: fixes.length,
+                        problems: movedProblems.length,
+                        others: movedOthers,
+                        othersBefore: others,
+                      },
                       "previz blocking moved as the desk's checks asked",
                     );
-                    if (movedProblems.length < problems.length) {
+                    if (movedProblems.length < problems.length && movedOthers <= others) {
                       last = held;
                       made = moved;
                       problems = movedProblems;

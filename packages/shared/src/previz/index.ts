@@ -341,6 +341,20 @@ export function blockingFixes(
   return out;
 }
 
+/**
+ * How many of the desk's checks of a staging say what its blocking does not fix (its warnings blockingProblems leaves
+ * out: a jump cut, a figure hidden, the line crossed …): a staging the desk's own moves make is taken only when it says
+ * no more of them (docs/design/previz.md#the-desks-own-moves).
+ */
+export function stagingWarnings(
+  results: readonly { issues: readonly { code: string; severity: string }[] }[],
+): number {
+  let n = 0;
+  for (const r of results)
+    for (const i of r.issues) if (i.severity === 'warning' && !BLOCKING_WARNINGS.has(i.code)) n++;
+  return n;
+}
+
 /** How near (m) a mark of the shots beside a moved one stands to where the moved part stood, to move with it. */
 export const PREVIZ_SAME_MARK_M = 0.05;
 

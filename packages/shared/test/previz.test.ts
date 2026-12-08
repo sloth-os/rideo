@@ -37,6 +37,7 @@ import {
   STORY_WORKFLOW,
   type StageReviewOutput,
   stageSkipped,
+  stagingWarnings,
   TRIP_HELD,
 } from '../src';
 import * as f from '../src/testing/fixtures';
@@ -956,6 +957,26 @@ describe('set pieces and beats from the text model', () => {
       { shotId: 's1', fix },
       { shotId: 's1', fix: { ...fix, dz: 0.1 } },
     ]);
+  });
+
+  it("counts the desk's warnings a blocking does not fix, for a moved staging to bring no more of them", () => {
+    expect(
+      stagingWarnings([
+        {
+          issues: [
+            { code: 'jump_cut', severity: 'warning' },
+            { code: 'subject_hidden', severity: 'warning' },
+            // what the blocking answers, an error (one too), and what only informs: not counted
+            { code: 'plan_mismatch', severity: 'warning' },
+            { code: 'actors_overlap', severity: 'warning' },
+            { code: 'line_crossed', severity: 'error' },
+            { code: 'duration_clamped', severity: 'info' },
+          ],
+        },
+        { issues: [{ code: 'screen_direction', severity: 'warning' }] },
+      ]),
+    ).toBe(3);
+    expect(stagingWarnings([])).toBe(0);
   });
 
   it('stands a helping hand off the lap of one who sits, in reach of the chest above it', () => {
