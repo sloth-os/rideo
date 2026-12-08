@@ -100,7 +100,17 @@ previz yet), waits, then queues the [previz review](#the-review) once every scen
      the shots ("S5: the camera crossed the line between Sammy and Rosie"), and the scene is blocked and staged again,
      up to twice (`PREVIZ_BLOCKING_CHECKS`); the staging with the fewest of them is the one rendered, and the warnings say how many
      were left. A later pass that fails (an answer cut at its token limit) keeps the best blocking so far; only a first
-     blocking that fails stages the brief alone. The model's reasoning over a blocking is capped
+     blocking that fails stages the brief alone. <a id="the-desks-own-moves"></a>**The desk's own moves**: a check
+     measured on the floor, whatever camera stages the shot (the air its words keep between two of the cast, the
+     surface its words set one on or end a walk on), carries the move that answers it (`fix`: the cast member's
+     blocking in the shot shifted by `dx`, `dz`, all of it, its walk's start or its walk's end; `DeskIssueFixSchema`).
+     After each pass, rideo makes those moves itself (`movedBlocking`: the member's marks in the shots beside it that
+     stood where the moved part stood, within 5 cm, move with it, each way to the first that walks; shots kept as they
+     were blocked stay) and stages the result without a model call; when the desk's checks then say less, it is the
+     pass's blocking, the one the next pass changes, and the warnings say who moved ("S8: Sammy moved 0.31 m as the
+     desk's check of the staging asked"). The hiking film's round 59: the model, told the checks with their moves,
+     left as many or more of them in every re-blocking (2, 2, 3; 5, 5, 5; 6, 7, 7), among them "move Sammy about 0.31
+     m toward Rosie across the frame" (C3·S8, "The closing pair is nearly three head-widths apart"). The model's reasoning over a blocking is capped
      (`PREVIZ_BLOCK_REASONING_TOKENS`, 16,000) so that its answer keeps its own room.
    - `source: 'desk'`: the scene's stored [desk state](director-desk.md#the-desk-state) is loaded into the project
      (`desk_state_import`, replacing it) and brought up to the plan as it is now (`desk_stage_brief` on that project

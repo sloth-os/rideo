@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   assembleStageReview,
+  blockingFixes,
   blockingFromAnswer,
   blockingProblems,
   type Clip,
@@ -10,6 +11,7 @@ import {
   evaluateWorkflow,
   figureColourName,
   headingTo,
+  movedBlocking,
   onLine,
   PREVIZ_BLOCKING_CHECKS,
   PREVIZ_CONTACT,
@@ -857,6 +859,105 @@ describe('set pieces and beats from the text model', () => {
       ]),
     );
   });
+  it("makes the desk's own moves: a mark, a walk's start or its end, and the marks beside it that stood there", () => {
+    const { brief: b, ids } = brief();
+    // Sammy stands at (1, 0) in S1, then walks from there to (3, 0) in S2; Rosie stands at (-1, 0) in S1
+    const made = blockingFromAnswer(
+      {
+        shots: [
+          {
+            shot: 'S1',
+            marks: [
+              { name: 'Rosie', x: -1, z: 0, facingDeg: 90, pose: 'stand' },
+              { name: 'Sammy', x: 1, z: 0, facingDeg: -90, pose: 'stand' },
+            ],
+          },
+          { shot: 'S2', marks: [{ name: 'Sammy', x: 1, z: 0, facingDeg: 90, pose: 'walk', toX: 3, toZ: 0 }] },
+        ],
+      },
+      b,
+      set,
+    );
+    const at = (
+      m: NonNullable<ReturnType<typeof movedBlocking>> | typeof made,
+      shot: string,
+      who: string,
+    ) => {
+      const mark = m.blocking.shots[shot]![who]!;
+      const stored = m.marks.find((x) => x.shotId === shot)!.marks.find((x) => x.castId === who)!;
+      // what the desk stages and what is stored move together
+      expect([stored.x, stored.z, stored.toX, stored.toZ]).toEqual([mark.x, mark.z, mark.toX, mark.toZ]);
+      return [mark.x, mark.z, mark.toX, mark.toZ];
+    };
+    // all of S1's mark: S2's walk, which started there, starts there now and ends where it did
+    const all = movedBlocking(
+      made,
+      [{ shotId: ids.s1, fix: { castId: ids.sammy, dx: 0.5, dz: -0.2, part: 'all' } }],
+      b,
+    )!;
+    expect(at(all, ids.s1, ids.sammy)).toEqual([1.5, -0.2, null, null]);
+    expect(at(all, ids.s2, ids.sammy)).toEqual([1.5, -0.2, 3, 0]);
+    expect(at(all, ids.s1, ids.rosie)).toEqual([-1, 0, null, null]);
+    expect(all.blocking.actors[ids.sammy]).toMatchObject({ x: 1.5, z: -0.2 });
+    expect(all.warnings).toContain("S1: Sammy moved 0.54 m as the desk's check of the staging asked");
+    // S2's walk's start: S1's mark, where it started, with it; its end: the end alone
+    const start = movedBlocking(
+      made,
+      [{ shotId: ids.s2, fix: { castId: ids.sammy, dx: -0.4, dz: 0, part: 'start' } }],
+      b,
+    )!;
+    expect(at(start, ids.s2, ids.sammy)).toEqual([0.6, 0, 3, 0]);
+    expect(at(start, ids.s1, ids.sammy)).toEqual([0.6, 0, null, null]);
+    const end = movedBlocking(
+      made,
+      [{ shotId: ids.s2, fix: { castId: ids.sammy, dx: 0.5, dz: 0, part: 'end' } }],
+      b,
+    )!;
+    expect(at(end, ids.s2, ids.sammy)).toEqual([1, 0, 3.5, 0]);
+    expect(at(end, ids.s1, ids.sammy)).toEqual([1, 0, null, null]);
+    // a shot kept as it was blocked stays, and the moves beside it stop at it; a move of no mark: none
+    const kept = movedBlocking(
+      { ...made, kept: [ids.s1] },
+      [
+        { shotId: ids.s1, fix: { castId: ids.rosie, dx: 1, dz: 0, part: 'all' } },
+        { shotId: ids.s2, fix: { castId: ids.sammy, dx: -0.4, dz: 0, part: 'start' } },
+      ],
+      b,
+    )!;
+    expect(at(kept, ids.s1, ids.rosie)).toEqual([-1, 0, null, null]);
+    expect(at(kept, ids.s1, ids.sammy)).toEqual([1, 0, null, null]);
+    expect(at(kept, ids.s2, ids.sammy)).toEqual([0.6, 0, 3, 0]);
+    expect(
+      movedBlocking(made, [{ shotId: ids.s2, fix: { castId: ids.rosie, dx: 1, dz: 0, part: 'all' } }], b),
+    ).toBeNull();
+  });
+
+  it("reads the moves of the desk's checks a blocking can answer", () => {
+    const fix = { castId: 'chr_1', dx: 0.31, dz: 0, part: 'all' };
+    expect(
+      blockingFixes(
+        [
+          {
+            shotId: 's1',
+            issues: [
+              { code: 'plan_mismatch', severity: 'warning', message: 'air', fix },
+              { code: 'line_crossed', severity: 'error', message: 'line', fix: { ...fix, dz: 0.1 } },
+              // a check the blocking does not answer, a move that does not read, a check without one
+              { code: 'jump_cut', severity: 'warning', message: 'cut', fix },
+              { code: 'plan_mismatch', severity: 'warning', message: 'odd', fix: { ...fix, part: 'middle' } },
+              { code: 'plan_mismatch', severity: 'warning', message: 'none' },
+            ],
+          },
+          { shotId: 's2', issues: [{ code: 'plan_mismatch', severity: 'warning', message: 'kept', fix }] },
+        ],
+        new Set(['s2']),
+      ),
+    ).toEqual([
+      { shotId: 's1', fix },
+      { shotId: 's1', fix: { ...fix, dz: 0.1 } },
+    ]);
+  });
+
   it('stands a helping hand off the lap of one who sits, in reach of the chest above it', () => {
     const { brief: b, ids } = brief();
     const offered = (x: number) =>

@@ -80,7 +80,8 @@ export interface DeskShotResult {
   /** Who walks where (null: nobody moves). */
   moves: string | null;
   planAgrees: boolean | null;
-  issues: { code: string; severity: 'error' | 'warning'; message: string }[];
+  /** The desk's checks; one measured on the floor may carry the move that answers it (read with DeskIssueFixSchema). */
+  issues: { code: string; severity: 'error' | 'warning'; message: string; fix?: unknown }[];
 }
 
 /** What `desk_stage_brief` answers (the parts rideo keeps). */

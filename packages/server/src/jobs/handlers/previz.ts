@@ -2,6 +2,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import {
+  blockingFixes,
   blockingFromAnswer,
   blockingProblems,
   type Clip,
@@ -12,6 +13,7 @@ import {
   DeskMoveSchema,
   deskBrief,
   docPath,
+  movedBlocking,
   PREVIZ_BLOCKING_CHECKS,
   PREVIZ_MODELS,
   type PrevizBlockInput,
@@ -424,6 +426,8 @@ export async function previzStage(deps: HandlerDeps, ctx: JobContext) {
               type Pass = { made: ReturnType<typeof blockingFromAnswer>; problems: string[] };
               let best: Pass | null = null;
               let last: Pass | null = null;
+              // the pass the desk's project holds staged
+              let held: Pass | null = null;
               let previous: PreviousBlocking | null | undefined;
               // told when its notes change a blocking made in another set (docs/design/previz.md#shot-scoped-re-blocking);
               // the passes after it change their own, made in this one
@@ -438,6 +442,7 @@ export async function previzStage(deps: HandlerDeps, ctx: JobContext) {
                   );
                 let made: Pass['made'];
                 let problems: string[];
+                let fixes: ReturnType<typeof blockingFixes>;
                 try {
                   const answer = await deps.llm.blockScene(
                     previzBlockInput(docs, clip, brief, set, kinds, passNotes, previous, locked),
@@ -456,9 +461,11 @@ export async function previzStage(deps: HandlerDeps, ctx: JobContext) {
                   report = await desk.stageBrief(deskProject, brief, made.blocking as DeskBriefBlocking);
                   // the kept shots' checks stay as they were: only the shots blocked again are blocked again for them
                   const kept = new Set(made.kept.map((id) => labels.get(id)));
-                  problems = blockingProblems(await desk.shotResults(deskProject), labels).filter(
+                  const results = await desk.shotResults(deskProject);
+                  problems = blockingProblems(results, labels).filter(
                     (p) => !kept.has(p.slice(0, p.indexOf(':'))),
                   );
+                  fixes = blockingFixes(results, new Set(made.kept));
                 } catch (err) {
                   // the first blocking failing stages the brief alone (below); a later one keeps the best so far
                   if (!pass || ctx.signal.aborted) throw err;
@@ -472,9 +479,50 @@ export async function previzStage(deps: HandlerDeps, ctx: JobContext) {
                   );
                   // the project may hold nothing staged now: the best pass is staged again below
                   last = null;
+                  held = null;
                   break;
                 }
                 last = { made, problems };
+                held = last;
+                // the desk's own moves (docs/design/previz.md#the-desks-own-moves): staged as they are, without a
+                // model call, and the pass's blocking when its checks then say less
+                const moved = problems.length && fixes.length ? movedBlocking(made, fixes, brief) : null;
+                if (moved) {
+                  try {
+                    await desk.deleteProject(deskProject);
+                    await desk.createProject(deskProject);
+                    const movedReport = await desk.stageBrief(
+                      deskProject,
+                      brief,
+                      moved.blocking as DeskBriefBlocking,
+                    );
+                    const kept = new Set(moved.kept.map((id) => labels.get(id)));
+                    const movedProblems = blockingProblems(
+                      await desk.shotResults(deskProject),
+                      labels,
+                    ).filter((p) => !kept.has(p.slice(0, p.indexOf(':'))));
+                    held = { made: moved, problems: movedProblems };
+                    ctx.log.info(
+                      { ...log, pass, moves: fixes.length, problems: movedProblems.length },
+                      "previz blocking moved as the desk's checks asked",
+                    );
+                    if (movedProblems.length < problems.length) {
+                      last = held;
+                      made = moved;
+                      problems = movedProblems;
+                      report = movedReport;
+                    }
+                  } catch (err) {
+                    if (ctx.signal.aborted) throw err;
+                    const e = toAppError(err);
+                    ctx.log.warn(
+                      { ...log, pass, code: e.code, err: e.message.slice(0, 300) },
+                      "previz blocking moved as the desk's checks asked failed to stage: the pass's own is kept",
+                    );
+                    // the project may hold nothing staged now: the best pass is staged again below
+                    held = null;
+                  }
+                }
                 if (keptNow.size && !made.kept.length) {
                   // the answer changed a kept piece: the passes after it block the whole scene from it
                   ctx.log.info(
@@ -494,8 +542,8 @@ export async function previzStage(deps: HandlerDeps, ctx: JobContext) {
                   ...problems.map((p) => `The desk's check of your last blocking: ${p}`),
                 ].slice(0, 20);
               }
-              if (best !== last) {
-                // the best pass is staged again: the last one is what the project holds
+              if (best !== held) {
+                // the best pass is staged again: the project holds another
                 await desk.deleteProject(deskProject);
                 await desk.createProject(deskProject);
                 report = await desk.stageBrief(deskProject, brief, best!.made.blocking as DeskBriefBlocking);

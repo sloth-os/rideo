@@ -1,7 +1,7 @@
 import { deskBrief } from '../desk/brief';
 import { shotLabel } from '../feedback';
 import type { Clip, PrevizMark, Shot } from '../schemas/clip';
-import type { DeskBrief } from '../schemas/desk';
+import { type DeskBrief, type DeskIssueFix, DeskIssueFixSchema } from '../schemas/desk';
 import { type ProjectDocs, sortedClips } from '../schemas/documents';
 import { storyboardClips, storyboardScenes } from '../storyboard';
 import { fnv1a32 } from '../util/hash';
@@ -315,6 +315,146 @@ export function blockingProblems(
         if (!out.includes(note)) out.push(note);
       }
   return out;
+}
+
+/**
+ * The moves the desk's checks of a staging give as data (DeskIssueFix: docs/design/previz.md#the-desks-own-moves), of
+ * the checks a blocking can fix (blockingProblems'), by rideo's shot id, those of the shots in `skip` (kept as they
+ * were blocked) left out; a move that does not read is left out.
+ */
+export function blockingFixes(
+  results: readonly {
+    shotId: string;
+    issues: readonly { code: string; severity: string; message: string; fix?: unknown }[];
+  }[],
+  skip: ReadonlySet<string> = new Set(),
+): { shotId: string; fix: DeskIssueFix }[] {
+  const out: { shotId: string; fix: DeskIssueFix }[] = [];
+  for (const r of results) {
+    if (skip.has(r.shotId)) continue;
+    for (const i of r.issues) {
+      if (i.fix === undefined || !(i.severity === 'error' || BLOCKING_WARNINGS.has(i.code))) continue;
+      const fix = DeskIssueFixSchema.safeParse(i.fix);
+      if (fix.success) out.push({ shotId: r.shotId, fix: fix.data });
+    }
+  }
+  return out;
+}
+
+/** How near (m) a mark of the shots beside a moved one stands to where the moved part stood, to move with it. */
+export const PREVIZ_SAME_MARK_M = 0.05;
+
+/**
+ * A blocking (blockingFromAnswer's) with the desk's own moves made (docs/design/previz.md#the-desks-own-moves): each
+ * fix shifts its cast member's mark in its shot by its dx and dz, all of it (its mark and where its walk ends), its
+ * walk's start or its end (a mark that does not walk moves whole); the member's marks in the shots before it that
+ * ended where the moved start stood (within PREVIZ_SAME_MARK_M) end where it starts now, and those after it that stood
+ * where the moved end stood stand where it ends now, each way to the first that walks; the shots kept as they were
+ * blocked (`made.kept`) stay. Its warnings say who moved where. Null when no fix names a mark the blocking has.
+ */
+export function movedBlocking<
+  M extends {
+    blocking: DeskBriefBlocking;
+    marks: { shotId: string; marks: PrevizMark[] }[];
+    kept: string[];
+    warnings: string[];
+  },
+>(
+  made: M,
+  fixes: readonly { shotId: string; fix: DeskIssueFix }[],
+  brief: Pick<DeskBrief, 'shots' | 'cast'>,
+): M | null {
+  const order = brief.shots.map((s) => s.id);
+  const kept = new Set(made.kept);
+  const names = new Map(brief.cast.map((c) => [c.id, c.name]));
+  const shots: DeskBriefBlocking['shots'] = Object.fromEntries(
+    Object.entries(made.blocking.shots).map(([id, marks]) => [
+      id,
+      Object.fromEntries(Object.entries(marks).map(([c, m]) => [c, { ...m }])),
+    ]),
+  );
+  const touched = new Set<string>();
+  const warnings: string[] = [];
+  const near = (x: number, z: number, px: number, pz: number) =>
+    Math.hypot(x - px, z - pz) <= PREVIZ_SAME_MARK_M;
+  for (const { shotId, fix } of fixes) {
+    const m = shots[shotId]?.[fix.castId];
+    const at = order.indexOf(shotId);
+    if (!m || at < 0 || kept.has(shotId)) continue;
+    const walks = m.toX !== null && m.toZ !== null;
+    const start = fix.part !== 'end' || !walks;
+    const end = walks && fix.part !== 'start';
+    const [sx, sz] = [m.x, m.z];
+    const [ex, ez] = walks ? [m.toX!, m.toZ!] : [sx, sz];
+    const [nsx, nsz] = start ? [round2(sx + fix.dx), round2(sz + fix.dz)] : [sx, sz];
+    const [nex, nez] = walks ? (end ? [round2(ex + fix.dx), round2(ez + fix.dz)] : [ex, ez]) : [nsx, nsz];
+    if (nsx === sx && nsz === sz && nex === ex && nez === ez) continue;
+    m.x = nsx;
+    m.z = nsz;
+    if (walks) {
+      m.toX = nex;
+      m.toZ = nez;
+    }
+    touched.add(shotId);
+    // the shots before it that ended where it started, ending where it starts now, back to the first that walks
+    if (nsx !== sx || nsz !== sz)
+      for (let i = at - 1; i >= 0; i--) {
+        const id = order[i]!;
+        const o = shots[id]?.[fix.castId];
+        if (!o) continue;
+        const ow = o.toX !== null && o.toZ !== null;
+        if (kept.has(id) || !near(ow ? o.toX! : o.x, ow ? o.toZ! : o.z, sx, sz)) break;
+        if (ow) {
+          o.toX = nsx;
+          o.toZ = nsz;
+        } else {
+          o.x = nsx;
+          o.z = nsz;
+        }
+        touched.add(id);
+        if (ow) break;
+      }
+    // the shots after it that stood where it ended, standing where it ends now, on to the first that walks
+    if (nex !== ex || nez !== ez)
+      for (let i = at + 1; i < order.length; i++) {
+        const id = order[i]!;
+        const o = shots[id]?.[fix.castId];
+        if (!o) continue;
+        if (kept.has(id) || !near(o.x, o.z, ex, ez)) break;
+        o.x = nex;
+        o.z = nez;
+        touched.add(id);
+        if (o.toX !== null && o.toZ !== null) break;
+      }
+    const label = `S${at + 1}`;
+    const name = names.get(fix.castId) ?? fix.castId;
+    warnings.push(
+      `${label}: ${name} moved ${Math.hypot(fix.dx, fix.dz).toFixed(2)} m as the desk's check of the staging asked`,
+    );
+  }
+  if (!touched.size) return null;
+  // the opening marks: where each first stands
+  const actors = { ...made.blocking.actors };
+  for (const castId of Object.keys(actors)) {
+    const first = order.map((id) => shots[id]?.[castId]).find((x) => !!x);
+    if (first) actors[castId] = { ...actors[castId]!, x: first.x, z: first.z };
+  }
+  return {
+    ...made,
+    blocking: { ...made.blocking, actors, shots },
+    marks: made.marks.map((s) =>
+      touched.has(s.shotId)
+        ? {
+            ...s,
+            marks: s.marks.map((m) => {
+              const o = shots[s.shotId]?.[m.castId];
+              return o ? { ...m, x: o.x, z: o.z, toX: o.toX, toZ: o.toZ } : m;
+            }),
+          }
+        : s,
+    ),
+    warnings: [...made.warnings, ...warnings],
+  };
 }
 
 /** A stored mark as the desk takes it again: a pose it does not know stands. */

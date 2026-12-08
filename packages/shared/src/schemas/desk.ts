@@ -368,6 +368,19 @@ export const DESK_RESULT_LIMITS = { shots: 200, files: 800, name: 200 } as const
 /** A file of a result, by its name. */
 const DeskFileNameSchema = z.string().min(1).max(DESK_RESULT_LIMITS.name);
 
+/**
+ * A move the desk says answers one of its checks of a staged shot, measured on the floor whatever camera stages it
+ * (docs/design/previz.md#the-desks-own-moves): the cast member's blocking in the shot shifted by dx, dz (m): all of it
+ * (its mark and where its walk ends), its walk's start alone, or its walk's end alone.
+ */
+export const DeskIssueFixSchema = z.object({
+  castId: DeskIdSchema,
+  dx: z.number().min(-50).max(50),
+  dz: z.number().min(-50).max(50),
+  part: z.enum(['all', 'start', 'end']),
+});
+export type DeskIssueFix = z.infer<typeof DeskIssueFixSchema>;
+
 /** One shot of a result (docs/design/director-desk.md#the-result). */
 export const DeskShotResultSchema = z.object({
   shotId: DeskIdSchema,
@@ -385,7 +398,12 @@ export const DeskShotResultSchema = z.object({
   moves: z.string().nullable(),
   planAgrees: z.boolean().nullable(),
   issues: z.array(
-    z.object({ code: z.string(), severity: z.enum(['error', 'warning']), message: z.string() }),
+    z.object({
+      code: z.string(),
+      severity: z.enum(['error', 'warning']),
+      message: z.string(),
+      fix: DeskIssueFixSchema.optional(),
+    }),
   ),
 });
 export type DeskShotResult = z.infer<typeof DeskShotResultSchema>;

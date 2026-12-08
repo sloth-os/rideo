@@ -91,6 +91,8 @@ export interface FakeDeskIssue {
   code: string;
   severity: 'error' | 'warning';
   message: string;
+  /** The move that answers it (docs/design/previz.md#the-desks-own-moves). */
+  fix?: { castId: string; dx: number; dz: number; part: 'all' | 'start' | 'end' };
 }
 
 const PALETTE = ['#ff8a3d', '#3d8bff', '#3dbe6b', '#a35bff', '#f2c230', '#ff5fa2', '#2ec4c4', '#e5484d'];
