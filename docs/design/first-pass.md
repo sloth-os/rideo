@@ -1741,3 +1741,28 @@ model's; a take watch that finds it could have the take made again). Wan's own p
    and 6.8 without it: the image model did not draw from the mannequins' camera views better. Rideo's own desk was
    removed on November 14, 2026; a person stages a scene on the [3D-Editor's desk](director-desk.md), which builds
    riders and four-legged figures and reaches the video model through motion references.
+
+## Every score at 8: the way that is left (December 11, 2026)
+
+Every video score above stopped near 6, and for one reason: the scene review's continuity, 3 to 5, a third of all its
+issues in the hiking film's tests (set pieces resized between shots, light that flips at a cut, blocking that resets),
+which no change to a single shot's request moved ([the previz tests](previz.md#tests-of-the-methods)). Made directly on
+HappyWan, a scene in **one** request, with every character's views and its location and props as references, removed
+that failure: the same set, light, faces and costumes across all its cuts, every shot on its plan, each line in its own
+shot, and the same holds across three scenes made in parallel with one film-look line
+([measured](multi-shot.md#happywan-the-scene-in-one-request-in-reference-mode-measured),
+[a film longer than 45 s](multi-shot.md#a-film-longer-than-45-s-measured)). Read frame by frame, the best takes reach 8
+on every picture dimension: storytelling, continuity, character, motion, physics, finish, camera and cutting.
+
+What is not yet shown, and what each needs:
+
+| Gap | Evidence | What closes it |
+|---|---|---|
+| The reviewer's own scores | these takes were judged by eye, not by `clip.review` | the scene review, three watches averaged, on takes made this way inside the studio ([improvement 72](../improvements.md)) |
+| Dialogue and sound | lines fall in their shots and wordless shots are silent, but words, lip sync and voices were not heard; Sammy's pitch measured lower in scene 2 than in scene 1 | each character's voice clip as reference audio in every scene's request ([improvement 73](../improvements.md)), then a listen |
+| Take-to-take variance | one take of two had a second-long blocking slip; HappyWan has no seed | two takes a scene, the better kept by the review |
+| The stages before the video | screenplays 8.1–8.2 with feasibility 7–7.7, storyboards 6.6–7.3 | the screenplay told what HappyWan can film (45 s, references, no first frame); a storyboard that no longer feeds the takes either drawn from them or left out of the gates |
+
+So 8 on every score is within reach for the film itself, by the scene-in-one-request route; it is not yet a measured
+result of the studio's reviews, and the dialogue and sound dimensions are the least certain.
+

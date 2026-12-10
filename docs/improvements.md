@@ -673,3 +673,11 @@ reference images named in the prompt, each shot's sides of the set pieces in its
 start; split at the cuts as now, and make two takes of a scene to keep the better. A film longer than 45 s: every
 scene so, in parallel, with one film-look line in every scene's prompt, joined and colour-matched to the first
 scene; no video passed from scene to scene ([measured](design/multi-shot.md#a-film-longer-than-45-s-measured)).
+
+**73. Voices that stay the same from scene to scene** (S) — a scene made in its own HappyWan request gets its voices
+from its prompt's words alone, so a character can sound different in the next scene: Sammy's lines measured about
+390 Hz in the hiking film's scene 1 and 270–320 Hz in scene 2, made apart (December 11, 2026; pitch read from the
+sound, not heard). *How:* each character's voice as `reference_audio` in every scene's request ("Sammy always speaks
+with the voice in Audio 1"; HappyWan takes up to 10 clips, 45 s together), from the cast's locked voice or a line cut
+from the first scene; tried on three scenes, listened to.
+
