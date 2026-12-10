@@ -106,6 +106,29 @@ references, and a shared earlier scene leaks its props. What colour drift is lef
 scene 2's chroma to scene 1's mean took its golden cast from 140° to 103°, though not the haze its prompt had asked
 for ("long soft shafts of light"), which only the prompt removes.
 
+### Remaking a clip in the middle (measured)
+
+A scene in the middle of the film is remade alone, as every scene is made: the same references and film-look
+line put the remade scene 2 between scenes 1 and 3 with its colour cast at +9° (above). A shot in the middle of a
+scene is the harder case: remaking the whole scene puts every other shot at risk again. Two real flaws were
+repaired four ways on December 11, 2026 (take G's shot 4, where Sammy never points, and take F2's shot 5, where he
+stands in front of Rosie for a second), each repair spliced back at the shot's own cuts, read frame by frame, its
+sound measured:
+
+| Repair | G's shot 4 | F2's shot 5 | Fit with the shots around it | Time and cost |
+|---|---|---|---|---|
+| The same shot cut from another take of the scene (an editor's splice, no model) | fixed, from F2 | fixed, from G | the same look and voice; nothing to match | seconds, nothing generated, given two takes of the scene |
+| The shot made again from the original's own first and last frames (frames mode; the last alone where the first held the flaw) | fixed | fixed | exact at both cuts: it starts and ends on the original's frames | 2–4 min, the shot's seconds |
+| The shot made again alone, with the scene's references | fixed | fixed | one of two drew the sign lower and framed wider than its neighbours | 5 min, the shot's seconds |
+| The whole scene edited, the change confined to the shot in words (`operation: edit`) | it points, but an unasked camera drift was added and the other shots were redrawn (SSIM 0.90–0.97 against the original) | not fixed | the other shots change too | 45–47 min, the scene's seconds twice |
+
+Every repair that landed kept the line and the level (the new shot within 3 dB of the old) and Sammy's pitch
+(411–444 Hz against 421–444 in the take's other lines). So: make two takes of every scene and cut a flawed shot
+from the other take when it is clean there; otherwise make the shot again from its own clean first and last frames
+and splice it in; never edit a whole scene to mend one shot. Editing or extending only the flawed stretch would
+need it as an input video, and HappyWan takes videos by URL only: mm-gateway neither uploads a `data:` video nor
+hosts one, so a cut-out piece cannot be sent today.
+
 ## Splitting and verification
 
 The result is analysed with the shared scene-change filter (`select='gt(scene,0.3)',showinfo`, parsed by

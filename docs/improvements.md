@@ -673,6 +673,9 @@ reference images named in the prompt, each shot's sides of the set pieces in its
 start; split at the cuts as now, and make two takes of a scene to keep the better. A film longer than 45 s: every
 scene so, in parallel, with one film-look line in every scene's prompt, joined and colour-matched to the first
 scene; no video passed from scene to scene ([measured](design/multi-shot.md#a-film-longer-than-45-s-measured)).
+A flawed shot in the middle: the same shot cut from the scene's other take, else made again from its own first and
+last frames and spliced at its cuts; never the whole scene edited
+([measured](design/multi-shot.md#remaking-a-clip-in-the-middle-measured)).
 
 **73. Voices that stay the same from scene to scene** (S) — a scene made in its own HappyWan request gets its voices
 from its prompt's words alone, so a character can sound different in the next scene: Sammy's lines measured about
