@@ -111,23 +111,27 @@ for ("long soft shafts of light"), which only the prompt removes.
 A scene in the middle of the film is remade alone, as every scene is made: the same references and film-look
 line put the remade scene 2 between scenes 1 and 3 with its colour cast at +9° (above). A shot in the middle of a
 scene is the harder case: remaking the whole scene puts every other shot at risk again. Two real flaws were
-repaired four ways on December 11, 2026 (take G's shot 4, where Sammy never points, and take F2's shot 5, where he
+repaired six ways on December 11, 2026 (take G's shot 4, where Sammy never points, and take F2's shot 5, where he
 stands in front of Rosie for a second), each repair spliced back at the shot's own cuts, read frame by frame, its
-sound measured:
+sound measured. HappyWan takes a video by URL only, so the cut-out pieces were served from the demo server's public
+address (a static route of its Caddy):
 
 | Repair | G's shot 4 | F2's shot 5 | Fit with the shots around it | Time and cost |
 |---|---|---|---|---|
 | The same shot cut from another take of the scene (an editor's splice, no model) | fixed, from F2 | fixed, from G | the same look and voice; nothing to match | seconds, nothing generated, given two takes of the scene |
 | The shot made again from the original's own first and last frames (frames mode; the last alone where the first held the flaw) | fixed | fixed | exact at both cuts: it starts and ends on the original's frames | 2–4 min, the shot's seconds |
+| The take up to the flaw extended by the shot (`operation: extend`, the piece by URL) | fixed, framed as the original | fixed, framed a little wider | continues the take's place, light and characters | 9 min, the shot's seconds and the piece's (12–16 s) |
 | The shot made again alone, with the scene's references | fixed | fixed | one of two drew the sign lower and framed wider than its neighbours | 5 min, the shot's seconds |
-| The whole scene edited, the change confined to the shot in words (`operation: edit`) | it points, but an unasked camera drift was added and the other shots were redrawn (SSIM 0.90–0.97 against the original) | not fixed | the other shots change too | 45–47 min, the scene's seconds twice |
+| The flawed shot alone edited (`operation: edit`, the piece by URL) | it points, but an unasked camera drift was added | not fixed: an edit keeps its input's motion | 3 dB quieter than its neighbours | 4.5 min, the shot's seconds twice |
+| The whole scene edited, the change confined to the shot in words | it points, with the same drift, and the other shots redrawn (SSIM 0.90–0.97 against the original) | not fixed | the other shots change too | 45–47 min, the scene's seconds twice |
 
 Every repair that landed kept the line and the level (the new shot within 3 dB of the old) and Sammy's pitch
-(411–444 Hz against 421–444 in the take's other lines). So: make two takes of every scene and cut a flawed shot
+(390–444 Hz against 421–444 in the take's other lines). So: make two takes of every scene and cut a flawed shot
 from the other take when it is clean there; otherwise make the shot again from its own clean first and last frames
-and splice it in; never edit a whole scene to mend one shot. Editing or extending only the flawed stretch would
-need it as an input video, and HappyWan takes videos by URL only: mm-gateway neither uploads a `data:` video nor
-hosts one, so a cut-out piece cannot be sent today.
+and splice it in, or, when the rest of the scene from the flaw on is wrong, extend the take up to the flaw. An edit
+changes what things look like, not where they move: it mends neither a gesture cleanly nor a blocking, so a flaw of
+motion is never sent to one. The extension and the edit need the piece at a public URL; mm-gateway neither uploads
+a `data:` video nor hosts one, so the studio has to serve it ([improvement 72](../improvements.md)).
 
 ## Splitting and verification
 

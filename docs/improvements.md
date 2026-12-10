@@ -674,8 +674,9 @@ start; split at the cuts as now, and make two takes of a scene to keep the bette
 scene so, in parallel, with one film-look line in every scene's prompt, joined and colour-matched to the first
 scene; no video passed from scene to scene ([measured](design/multi-shot.md#a-film-longer-than-45-s-measured)).
 A flawed shot in the middle: the same shot cut from the scene's other take, else made again from its own first and
-last frames and spliced at its cuts; never the whole scene edited
-([measured](design/multi-shot.md#remaking-a-clip-in-the-middle-measured)).
+last frames and spliced at its cuts, or the take up to the flaw extended; never an edit for a flaw of motion
+([measured](design/multi-shot.md#remaking-a-clip-in-the-middle-measured)). An extension takes the piece by URL:
+the studio serves it at a short-lived public address of its own (`RIDEO_PUBLIC_URL`).
 
 **73. Voices that stay the same from scene to scene** (S) — a scene made in its own HappyWan request gets its voices
 from its prompt's words alone, so a character can sound different in the next scene: Sammy's lines measured about
