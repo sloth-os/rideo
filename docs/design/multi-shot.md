@@ -84,6 +84,28 @@ scene is best made twice and the better take kept. This is the opposite of the s
 `exclusive_frames_and_references`, which keep the first shot's frame and drop the references: on HappyWan that is
 the request that drifted ([improvement 72](../improvements.md)).
 
+### A film longer than 45 s (measured)
+
+HappyWan makes at most 45 s, so a film is made scene by scene. Scenes 2 and 3 of the hiking film (24 and 28 s, the
+film 79 s with scene 1 above) were made five ways on December 10–11, 2026, every take read frame by frame and its
+colour measured (`signalstats` hue, scene 1 at 116°):
+
+| How scenes 2 and 3 were made | Characters | Locations | Colour cast against scene 1 | Wall time | Seconds billed |
+|---|---|---|---|---|---|
+| Each scene its own request, references only | as scene 1 | as their references | +25° and +23° (scene 2 went golden) | scenes in parallel, 9–20 min | the scene's |
+| The same, with one film-look line in every prompt ("the same clear, neutral morning daylight as every other scene … no golden or orange haze, no visible light rays") | as scene 1 | as their references | +9° (scene 2) | in parallel, 21 min | the scene's |
+| Each scene an extension of the one before (`operation: extend`, the video alone: HappyWan takes nothing else) | as scene 1, from the video | invented: a winding forest brook for the planned glade stream | +9° and +16° | one after another, 43–45 min a scene | the scene's and the one before's |
+| Each scene with the one before as Video 1, plus its references | as scene 1 | as their references | +13° and +13° | one after another, 15–35 min a scene | the scene's and the one before's |
+| Each scene with scene 1 as Video 1, plus its references | as scene 1 | as references, but scene 1's trail sign stood at the bridge | +13° and +17° | in parallel, 15–54 min | the scene's and scene 1's |
+
+Every way kept the characters and cut each scene on its plan. The best is the cheapest: every scene in parallel,
+each one request in reference mode with its own location and prop references and the same film-look line, then
+joined. A video passed on from scene to scene carries the look but costs time (scenes wait for each other, each
+request reading a reference video takes longer) and the input's seconds; an extension cannot take a location's
+references, and a shared earlier scene leaks its props. What colour drift is left is matched afterwards: shifting
+scene 2's chroma to scene 1's mean took its golden cast from 140° to 103°, though not the haze its prompt had asked
+for ("long soft shafts of light"), which only the prompt removes.
+
 ## Splitting and verification
 
 The result is analysed with the shared scene-change filter (`select='gt(scene,0.3)',showinfo`, parsed by

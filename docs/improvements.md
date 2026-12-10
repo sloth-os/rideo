@@ -670,4 +670,6 @@ for `exclusive_frames_and_references` models do the drifting thing: the first sh
 at most 5 s. *How:* for a model whose limits allow a scene's length (`max_duration_seconds`, `max_shots`), plan and
 generate the scene as one group in reference mode: every character's views, the location and the props as
 reference images named in the prompt, each shot's sides of the set pieces in its line, no storyboard frame as the
-start; split at the cuts as now, and make two takes of a scene to keep the better.
+start; split at the cuts as now, and make two takes of a scene to keep the better. A film longer than 45 s: every
+scene so, in parallel, with one film-look line in every scene's prompt, joined and colour-matched to the first
+scene; no video passed from scene to scene ([measured](design/multi-shot.md#a-film-longer-than-45-s-measured)).
