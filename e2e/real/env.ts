@@ -6,7 +6,7 @@ import { z } from 'zod';
  */
 
 /** The gateway image the suite runs; MM_GATEWAY_IMAGE overrides it. */
-export const DEFAULT_GATEWAY_IMAGE = 'ghcr.io/sloth-os/mm-gateway:sha-bca5bd9';
+export const DEFAULT_GATEWAY_IMAGE = 'ghcr.io/sloth-os/mm-gateway:sha-f386ad6';
 
 /** The tag on everything the suite configures in the gateway, and the only one its key may use. */
 export const SUITE_TAG = 'rideo-real';

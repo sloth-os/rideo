@@ -102,6 +102,26 @@ const task = await client.generateMusic(req, { idempotencyKey, signal, metadata,
   ([first-pass](first-pass.md#the-image-model-never-saw-its-references)): run f3ff138 or later. The video route forwards them
   either way.
 
+### Video models
+
+mm-gateway `f386ad6` on knows HappyWan (`happywan`, and `happywan-prime`, its faster version), the provider's model
+after Wan 3.0 and HappyHorse 1.1; the ctaigw aggregator serves `happywan`. For the studio it is Wan 3.0
+(`wan3.0-video-prime`) with more room, and three differences:
+
+- **The same requests.** HappyWan takes Wan 3.x's native body: text, a first and last frame, or reference images,
+  videos and audio to video, with sound unless it is switched off, from 2 to 45 s at 24 fps and up to 1080P, up to 50
+  reference images. Frames and references are exclusive as for Wan 3.0, so a take animated from its frame and a
+  [previz re-render](director-desk.md#previz-the-take-re-renders-the-staged-shot) are asked for the same way.
+- **No seed, no negative prompt.** The gateway drops a take's seed, so a shot's variations are not reproducible, and
+  merges a negative prompt into the prompt.
+- **No price.** Model Studio prices it in CNY and the gateway has none for it: give one in `RIDEO_PRICES` (Settings →
+  Jobs → Model prices), or its takes add nothing to a project's cost.
+
+The gateway offers a model only when it is on its backend's model list (`models.video` in its management
+configuration). A project chooses HappyWan with `settings.models.video: "happywan"`; a project on `auto` is routed to
+whichever model on the list ranks first (`balanced`: live health first), so its takes could change models mid-film. Pin
+the projects that must stay on Wan 3.0 before adding HappyWan to the list.
+
 ## Proxy usage (LLM, vision, STT, embeddings)
 
 ```ts
