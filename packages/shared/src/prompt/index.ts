@@ -371,6 +371,12 @@ export interface ShotContext {
    * last attempt got wrong, said as what the picture must show.
    */
   correction?: string | null;
+  /**
+   * The desk's facts for a shot its previz staged, with `settings.previz.facts` on
+   * (docs/design/previz.md#what-the-previz-carries-into-frames-and-takes): its blocking line ("Blocking: … Light: …")
+   * and its moves sentence.
+   */
+  deskFacts?: { line: string; moves: string | null } | null;
 }
 
 /**
@@ -593,8 +599,47 @@ export function shotBodyV2(
     lines.push(`Continues from the previous shot: ${previous}.`);
   if (!opts.cameraSaid) lines.push(cameraLine(ctx, mode));
   if (mode === 'video' && opts.motionReference && shot.motionReference)
-    lines.push(motionReferencePhrase(shot.motionReference.mode, !!ctx.previzColours?.length));
+    lines.push(
+      motionReferencePhrase(
+        shot.motionReference.mode,
+        !!ctx.previzColours?.length,
+        ctx.settings.previz?.videoGuide ?? 'blueprint',
+      ),
+    );
+  lines.push(...deskFactLines(ctx, mode, mode === 'video' && !!opts.motionReference && isPrevizShot(shot)));
   return lines;
+}
+
+/** The light of a desk blocking line: its "Light: …" sentence, or null (docs/design/previz.md#what-the-previz-carries-into-frames-and-takes). */
+export function deskLightSentence(line: string): string | null {
+  const at = line.indexOf('Light:');
+  if (at < 0) return null;
+  const light = clean(line.slice(at));
+  return light.length > 'Light:'.length ? asSentence(light) : null;
+}
+
+/** A text ending as a sentence ends. */
+function asSentence(t: string): string {
+  return /[.!?]$/.test(t) ? t : `${t}.`;
+}
+
+/**
+ * The desk's facts a shot's prompt carries (docs/design/previz.md#what-the-previz-carries-into-frames-and-takes): a frame
+ * its blocking line (blocking and light), a take that re-renders its previz the line and its moves, any other take the
+ * light and the moves (its first frame already shows the blocking).
+ */
+export function deskFactLines(
+  ctx: Pick<ShotContext, 'deskFacts'>,
+  mode: 'keyframe' | 'video',
+  rerendered: boolean,
+): string[] {
+  const facts = ctx.deskFacts;
+  const line = clean(facts?.line ?? '');
+  if (!facts || !line) return [];
+  const moves = clean(facts.moves ?? '');
+  if (mode === 'keyframe') return [asSentence(line)];
+  const light = rerendered ? asSentence(line) : deskLightSentence(line);
+  return [...(light ? [light] : []), ...(moves ? [asSentence(moves)] : [])];
 }
 
 /**
@@ -689,7 +734,13 @@ function compileShotPromptV2(
   if (mode === 'keyframe') {
     if (clean(ctx.correction ?? '')) lines.push(`Make sure: ${clean(ctx.correction!)}.`);
     if (ctx.previzFrame) {
-      lines.push(previzFramePhrase(promptVersionOf(settings), !!ctx.previzColours?.length));
+      lines.push(
+        previzFramePhrase(
+          promptVersionOf(settings),
+          !!ctx.previzColours?.length,
+          settings.previz?.frameGuide === 'loose',
+        ),
+      );
       // a colour previz: who each figure is, and that its colours are stand-ins (docs/design/previz.md#the-render)
       const who = previzColoursWho(ctx.previzColours, 'the previz');
       if (who) lines.push(who, previzColoursNote('the previz'));
@@ -717,6 +768,43 @@ function compileShotPromptV2(
 /** A shot whose take re-renders the desk's clay previz (docs/design/director-desk.md#previz-the-take-re-renders-the-staged-shot). */
 export function isPrevizShot(shot: Pick<Shot, 'motionReference'>): boolean {
   return shot.motionReference?.mode === 'previz';
+}
+
+/**
+ * A storyboard frame of a previz shot is drawn on its poster unless `settings.previz.frameGuide` is `off`
+ * (docs/design/previz.md#what-the-previz-carries-into-frames-and-takes).
+ */
+export function drawsOnPreviz(
+  shot: Pick<Shot, 'motionReference'>,
+  settings: Pick<ProjectSettings, 'previz'>,
+): boolean {
+  return isPrevizShot(shot) && settings.previz?.frameGuide !== 'off';
+}
+
+/** Framings a routed previz shot is never re-rendered in: close shots, over-the-shoulders and inserts. */
+export const FRAME_ROUTED_FRAMINGS: readonly Shot['camera']['framing'][] = [
+  ...CLOSE_FRAMINGS,
+  'over_shoulder',
+  'insert',
+];
+
+/**
+ * Whether a take of a shot re-renders its previz clip (docs/design/previz.md#what-the-previz-carries-into-frames-and-takes):
+ * always with `settings.previz.takes` `previz`, never with `frame`; with `route`, only a shot without lines whose
+ * staging moves someone (`moves`, the desk's moves sentence for it), framed outside FRAME_ROUTED_FRAMINGS. False for
+ * a shot that does not follow its previz.
+ */
+export function rendersPreviz(
+  shot: Pick<Shot, 'motionReference' | 'dialogue' | 'camera'>,
+  settings: Pick<ProjectSettings, 'previz'>,
+  moves: string | null | undefined,
+): boolean {
+  if (!isPrevizShot(shot)) return false;
+  const takes = settings.previz?.takes ?? 'previz';
+  if (takes === 'previz') return true;
+  if (takes === 'frame') return false;
+  const speaks = (shot.dialogue ?? []).some((d) => clean(d.line));
+  return !speaks && !!clean(moves ?? '') && !FRAME_ROUTED_FRAMINGS.includes(shot.camera.framing);
 }
 
 const SIDE_WORDS = { left: 'on the left', centre: 'in the centre', right: 'on the right' } as const;

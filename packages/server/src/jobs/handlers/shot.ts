@@ -10,6 +10,7 @@ import {
   type ConsistencyReport,
   compileKeyframeRequest,
   compileVideoRequest,
+  deskMovesOf,
   docPath,
   headCropped,
   isAcceptable,
@@ -19,6 +20,7 @@ import {
   orderedShotElements,
   type ProjectDocs,
   promptVersionOf,
+  rendersPreviz,
   type Shot,
   type ShotContext,
   shotContextOf,
@@ -183,10 +185,11 @@ export async function shotGenerate(deps: HandlerDeps, ctx: JobContext) {
       // A previz take re-renders the desk's clay clip from references alone, on a model that takes reference videos
       // (docs/design/director-desk.md#previz-the-take-re-renders-the-staged-shot): its images are sized for the video
       // model and named in its prompt, and no frame is drawn, chained or read for it.
+      // `settings.previz.takes` may animate its frame instead, or route by the shot
+      // (docs/design/previz.md#what-the-previz-carries-into-frames-and-takes)
+      const rerendered = rendersPreviz(shot, settings, deskMovesOf(shot, clip));
       const previz =
-        isPrevizShot(shot) &&
-        !!shot.motionReference &&
-        videoLimits.limits?.supports_reference_video !== false;
+        rerendered && !!shot.motionReference && videoLimits.limits?.supports_reference_video !== false;
       const previzRefs = previz
         ? await prepareShotReferences(deps, ctx, {
             shot,
@@ -417,9 +420,11 @@ export async function shotGenerate(deps: HandlerDeps, ctx: JobContext) {
         : frameSeen
           ? { ...shotCtx, frameSeen }
           : shotCtx;
-      // The motion reference, when the model accepts reference videos.
+      // The motion reference, when the model accepts reference videos; a previz clip only for a take that re-renders it.
       const motionReference =
-        shot.motionReference && videoLimits.limits?.supports_reference_video !== false
+        shot.motionReference &&
+        videoLimits.limits?.supports_reference_video !== false &&
+        (!isPrevizShot(shot) || rerendered)
           ? shot.motionReference
           : null;
       // A performance is normalized and trimmed to the shot; the performer speaks the lines (no dialogue voices).

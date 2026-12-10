@@ -6,6 +6,11 @@ import {
   compileKeyframeRequest,
   compileShotPrompt,
   compileVideoRequest,
+  deskFactLines,
+  deskFactsOf,
+  deskLightSentence,
+  deskMovesOf,
+  drawsOnPreviz,
   isPrevizShot,
   lensFragment,
   MotionReferenceSchema,
@@ -13,12 +18,16 @@ import {
   PREVIZ_COLOUR_VIDEO_PHRASE,
   PREVIZ_FRAME_LABEL,
   PREVIZ_FRAME_LABEL_COLOUR,
+  PREVIZ_FRAME_LABEL_LOOSE,
   PREVIZ_FRAME_LABEL_V5,
   PREVIZ_FRAME_PHRASE,
   PREVIZ_FRAME_PHRASE_COLOUR,
+  PREVIZ_FRAME_PHRASE_LOOSE,
   PREVIZ_FRAME_PHRASE_V5,
+  PREVIZ_MOTION_VIDEO_PHRASE,
   ProjectSettingsSchema,
   previzFrameLabel,
+  rendersPreviz,
   ShotSchema,
   shotContextOf,
   shotSeed,
@@ -315,6 +324,166 @@ describe('previz (docs/design/director-desk.md#previz-the-take-re-renders-the-st
     expect(MotionReferenceSchema.parse({ resourceId: 'res_0000000000aaaaaa', mode: 'previz' }).mode).toBe(
       'previz',
     );
+  });
+});
+
+describe('what the previz carries (docs/design/previz.md#what-the-previz-carries-into-frames-and-takes)', () => {
+  const sammy = f.character({ id: 'chr_00000000000000s1', name: 'Sammy' });
+  const rosie = f.character({ id: 'chr_00000000000000r1', name: 'Rosie' });
+  const ref = { resourceId: 'res_0000000000aaaaaa', mode: 'previz' as const };
+  const previz = f.shot({ characterIds: [sammy.id, rosie.id], motionReference: ref });
+  const with_ = (previzSettings: Record<string, unknown> = {}) =>
+    ProjectSettingsSchema.parse({ generation: { promptVersion: 5 }, previz: previzSettings });
+  const vctx = (shot = previz, settings = with_()) => ({
+    shot,
+    characters: [sammy, rosie],
+    screenplay: null,
+    settings,
+  });
+  const wan = {
+    modality: 'video' as const,
+    supports_first_frame: true,
+    supports_last_frame: true,
+    supports_reference_image: true,
+    supports_reference_video: true,
+    exclusive_frames_and_references: true,
+    max_input_images: 2,
+  };
+  const line =
+    'Blocking: Sammy is left of frame in the foreground, facing right; Rosie is right of frame, facing the camera. Behind them: pine wall. Light: the sun comes from the right.';
+  const moves = 'Sammy walks from left of frame to the centre.';
+  const textOf = (req: { input: unknown[] }) => (req.input[0] as { text: string }).text;
+
+  it("tells a frame the desk's blocking and light, a take from a frame its light and moves, a re-render all of them", () => {
+    expect(deskLightSentence(line)).toBe('Light: the sun comes from the right.');
+    expect(deskLightSentence('Blocking: Sammy is left of frame.')).toBeNull();
+    expect(deskFactLines({ deskFacts: null }, 'keyframe', false)).toEqual([]);
+    expect(deskFactLines({ deskFacts: { line, moves: null } }, 'video', false)).toEqual([
+      'Light: the sun comes from the right.',
+    ]);
+    const plain = f.shot({ characterIds: [sammy.id, rosie.id] });
+    const frame = compileShotPrompt({ ...vctx(plain), deskFacts: { line, moves } }, 'keyframe');
+    expect(frame).toContain(line);
+    expect(frame).not.toContain(moves);
+    const take = textOf(
+      compileVideoRequest(
+        { ...vctx(plain), deskFacts: { line, moves } },
+        { referenceUris: [], attempt: 0, limits: wan, firstFrameUri: 'data:board' },
+      ),
+    );
+    expect(take).toContain(`Light: the sun comes from the right. ${moves}`);
+    expect(take).not.toContain('Blocking:');
+    const rerendered = textOf(
+      compileVideoRequest(
+        { ...vctx(), deskFacts: { line, moves } },
+        { referenceUris: ['data:sammy'], attempt: 0, limits: wan, referenceVideoUri: 'data:previz' },
+      ),
+    );
+    expect(rerendered).toContain(`${line} ${moves}`);
+    // without facts the prompts are as before
+    expect(compileShotPrompt(vctx(plain), 'keyframe')).not.toContain('Blocking:');
+  });
+
+  it('draws a loose frame on the poster, or none, and outdates frames drawn under another guide', () => {
+    const loose = compileShotPrompt(
+      { ...vctx(previz, with_({ frameGuide: 'loose' })), previzFrame: true },
+      'keyframe',
+    );
+    expect(loose).toContain(PREVIZ_FRAME_PHRASE_LOOSE);
+    expect(loose).not.toContain(PREVIZ_FRAME_PHRASE_V5);
+    expect(previzFrameLabel(5, true, true)).toBe(PREVIZ_FRAME_LABEL_LOOSE);
+    expect(previzFrameLabel(5, true)).toBe(PREVIZ_FRAME_LABEL_V5);
+    expect(drawsOnPreviz(previz, with_())).toBe(true);
+    expect(drawsOnPreviz(previz, with_({ frameGuide: 'loose' }))).toBe(true);
+    expect(drawsOnPreviz(previz, with_({ frameGuide: 'off' }))).toBe(false);
+    expect(drawsOnPreviz(f.shot(), with_())).toBe(false);
+    const hash = (shot: typeof previz, settings = with_()) =>
+      boardPromptHash({ ...vctx(shot, settings), referenceLabels: [] });
+    const plain = { ...previz, motionReference: null };
+    // exact keeps the frames drawn before current; loose and off do not; off is drawn as a shot without a previz
+    expect(hash(previz, with_({ frameGuide: 'loose' }))).not.toBe(hash(previz));
+    expect(hash(previz, with_({ frameGuide: 'off' }))).toBe(hash(plain));
+    expect(hash(previz)).not.toBe(hash(plain));
+  });
+
+  it("keeps only a clip's camera, paths and timing when a re-render follows it for its motion", () => {
+    const colours = [
+      { name: 'Sammy', colour: 'orange' },
+      { name: 'Rosie', colour: 'blue' },
+    ];
+    const text = textOf(
+      compileVideoRequest(
+        { ...vctx(previz, with_({ videoGuide: 'motion' })), previzColours: colours },
+        { referenceUris: ['data:sammy'], attempt: 0, limits: wan, referenceVideoUri: 'data:previz' },
+      ),
+    );
+    expect(text).toContain(PREVIZ_MOTION_VIDEO_PHRASE);
+    expect(text).not.toContain(PREVIZ_COLOUR_VIDEO_PHRASE);
+    expect(text).not.toContain('Change nothing except materials and colors');
+    // who each figure is still holds
+    expect(text).toContain("Video 1's figure colours only tell the figures apart");
+  });
+
+  it('re-renders a previz shot, animates its frame, or routes it: wordless moves re-render, the rest animate', () => {
+    const wide = f.shot({
+      motionReference: ref,
+      camera: { framing: 'wide', movement: 'static' },
+      dialogue: [],
+    });
+    const speaks = { ...wide, dialogue: [{ characterId: sammy.id, line: 'Look, the trail!' }] };
+    const close = { ...wide, camera: { ...wide.camera, framing: 'close_up' as const } };
+    const ots = { ...wide, camera: { ...wide.camera, framing: 'over_shoulder' as const } };
+    for (const [takes, expected] of [
+      ['previz', true],
+      ['frame', false],
+      ['route', true],
+    ] as const)
+      expect(rendersPreviz(wide, with_({ takes }), moves)).toBe(expected);
+    const route = with_({ takes: 'route' });
+    expect(rendersPreviz(wide, route, null)).toBe(false);
+    expect(rendersPreviz(wide, route, '  ')).toBe(false);
+    expect(rendersPreviz(speaks, route, moves)).toBe(false);
+    expect(rendersPreviz(close, route, moves)).toBe(false);
+    expect(rendersPreviz(ots, route, moves)).toBe(false);
+    expect(rendersPreviz({ ...wide, motionReference: null }, with_(), moves)).toBe(false);
+  });
+
+  it("gives a shot its staged facts only with the setting on and its clip's previz ready", () => {
+    const shot = f.shot({ characterIds: [sammy.id, rosie.id] });
+    const clipOf = (status: 'ready' | 'staging', staged = [shot.id]) =>
+      f.clip({
+        shots: [shot],
+        previz: {
+          status,
+          jobId: null,
+          deskProject: 'p',
+          source: 'brief',
+          look: 'colour',
+          subject: 's',
+          stateHash: null,
+          blocking: null,
+          cast: [],
+          shots: staged.map((shotId) => ({ shotId, line, moves, planAgrees: true })),
+          issues: [],
+          warnings: [],
+          notes: [],
+          stagedAt: null,
+          error: null,
+        },
+      });
+    const docs = (clip: ReturnType<typeof f.clip>, previzSettings: Record<string, unknown>) =>
+      f.docs({
+        characters: f.byId([sammy, rosie]),
+        clips: f.byId([clip]),
+        project: f.project({ settings: with_(previzSettings) }),
+      });
+    const ready = clipOf('ready');
+    expect(shotContextOf(shot, docs(ready, { facts: true }), ready).deskFacts).toEqual({ line, moves });
+    expect(shotContextOf(shot, docs(ready, {}), ready)).not.toHaveProperty('deskFacts');
+    expect(deskFactsOf(shot, clipOf('staging'), with_({ facts: true }))).toBeNull();
+    expect(deskFactsOf(shot, clipOf('ready', []), with_({ facts: true }))).toBeNull();
+    expect(deskMovesOf(shot, ready)).toBe(moves);
+    expect(deskMovesOf(shot, clipOf('staging'))).toBeNull();
   });
 });
 

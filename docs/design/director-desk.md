@@ -346,7 +346,13 @@ video as "the sole blueprint", the prompt saying to "change nothing except mater
 
 Wan 3.0 takes reference videos only without a first or last frame (`exclusive_frames_and_references`), so a previz
 take never starts from its storyboard frame; the frame is drawn from the clip's first frame, so the board and the take show
-the same staging. The same rule holds on models that would take both: the clip is the blueprint, a first frame would
+the same staging.
+
+**Which shots re-render, and how.** `settings.previz.takes` decides whether a shot that follows its previz is
+re-rendered (`previz`, the default), animated from its approved frame like any other shot (`frame`), or routed by the
+shot (`route`: only wordless shots in which someone walks or turns are re-rendered); `settings.previz.videoGuide`
+`motion` replaces the previz line with one that keeps only the clip's camera, paths and timing
+([what the previz carries](previz.md#what-the-previz-carries-into-frames-and-takes)). The same rule holds on models that would take both: the clip is the blueprint, a first frame would
 be a second one. The provider takes the clip inline (a `data:` URI) as it does images; its documented limits are five
 clips of 1–15 s, 15 s together, and at most 30 s of input and output video, so a previz shot lasts at most 15 s.
 

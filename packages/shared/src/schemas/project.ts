@@ -102,6 +102,21 @@ export const PrevizModelIdSchema = z
 /** The look of the previz clips (docs/design/previz.md#the-render). */
 export const PrevizLookSchema = z.enum(['colour', 'clay']);
 export type PrevizLook = z.infer<typeof PrevizLookSchema>;
+/**
+ * How a frame whose shot follows its previz uses the poster (docs/design/previz.md#what-the-previz-carries-into-frames-and-takes):
+ * `exact` keeps everything of it, `loose` its sides, places, facings and light, `off` sends none.
+ */
+export const PrevizFrameGuideSchema = z.enum(['exact', 'loose', 'off']);
+export type PrevizFrameGuide = z.infer<typeof PrevizFrameGuideSchema>;
+/**
+ * How a take of a shot that follows its previz is made: re-rendered from the clip (`previz`), animated from its frame
+ * (`frame`), or by the shot (`route`: wordless shots in which someone moves are re-rendered).
+ */
+export const PrevizTakesSchema = z.enum(['previz', 'frame', 'route']);
+export type PrevizTakes = z.infer<typeof PrevizTakesSchema>;
+/** What a re-rendered take keeps of its clip: all of it but the looks (`blueprint`), or its camera, paths and timing (`motion`). */
+export const PrevizVideoGuideSchema = z.enum(['blueprint', 'motion']);
+export type PrevizVideoGuide = z.infer<typeof PrevizVideoGuideSchema>;
 
 export const PrevizSettingsSchema = z.object({
   /** Stage every storyboarded scene in 3D and review its previz before the storyboard: off in the schema, on for new projects with a 3D-Editor. */
@@ -115,6 +130,11 @@ export const PrevizSettingsSchema = z.object({
   model: PrevizModelIdSchema.default('auto'),
   /** How the previz clips are rendered: `colour`, each cast member and thing in its own plain colour; `clay`, grey. */
   look: PrevizLookSchema.default('colour'),
+  /** Frames and takes of a staged shot are told the desk's facts: its blocking, light and moves. */
+  facts: z.boolean().default(false),
+  frameGuide: PrevizFrameGuideSchema.default('exact'),
+  takes: PrevizTakesSchema.default('previz'),
+  videoGuide: PrevizVideoGuideSchema.default('blueprint'),
 });
 export type PrevizSettings = z.infer<typeof PrevizSettingsSchema>;
 
@@ -186,7 +206,16 @@ export const ProjectSettingsSchema = z.object({
     sheet: false,
     sheetPixels: 4_600_000,
   }),
-  previz: PrevizSettingsSchema.default({ enabled: false, blocking: true, model: 'auto', look: 'colour' }),
+  previz: PrevizSettingsSchema.default({
+    enabled: false,
+    blocking: true,
+    model: 'auto',
+    look: 'colour',
+    facts: false,
+    frameGuide: 'exact',
+    takes: 'previz',
+    videoGuide: 'blueprint',
+  }),
   generation: z
     .object({
       includeAudio: z.boolean().default(false),

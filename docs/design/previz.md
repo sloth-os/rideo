@@ -44,7 +44,8 @@ one job: the look.
   it, recording its gate as approved by the system with `skipped: true` (no tag). The desk stage is skipped while
   `settings.previz.enabled` is off, so a project without previz goes Resources → Storyboard as before. Reopening the
   stage stays possible: turn the previz on, then reopen the Director's desk.
-- **The setting.** `settings.previz` is `{ enabled, blocking, model, look }` (Overview → Settings → Director's desk):
+- **The setting.** `settings.previz` is `{ enabled, blocking, model, look, facts, frameGuide, takes, videoGuide }`
+  (Overview → Settings → Director's desk; the last four: [what the previz carries](#what-the-previz-carries-into-frames-and-takes)):
   `enabled` is off in the schema (stored projects keep their workflow) and on for new projects when the server has a
   3D-Editor ([configuration](#configuration)); `blocking` (on) lets a model [block](#the-blocking) each scene, else the
   3D-Editor's brief staging alone places the cast (no one moves); `model` is the model that blocks (`auto`, the
@@ -389,7 +390,8 @@ never the look (the figures are mannequins, each in its cast member's colour or 
 ## The storyboard after the desk
 
 From [prompt version 5](continuity.md#prompt-version) a frame whose shot follows its previz is drawn on it as the
-finished keyframe: the previz poster is the first image ("the approved previz of this frame (its structure only)"),
+finished keyframe (with `settings.previz.frameGuide` `exact`, the default; `loose` and `off`:
+[what the previz carries](#what-the-previz-carries-into-frames-and-takes)): the previz poster is the first image ("the approved previz of this frame (its structure only)"),
 and the request says to keep its composition, camera, lens and framing and every figure's and object's position,
 size, pose and facing exactly, and to finish it: clean line art, full colour, richer lighting, rendering and
 post-processing in the film's look, every figure and place as its references show it, no clay, grey or untextured
@@ -398,6 +400,85 @@ opening frame is not given (the previz holds the layout, version 4's rule). Vers
 for byte.
 
 The storyboard review is unchanged: it reviews the frames as frames.
+
+## What the previz carries into frames and takes
+
+The previz settles structure: who stands where, which way each one faces, the camera's side of the line, the order of
+events and where the sun is. It settles nothing of the look. The research reviewed in December 2026 and the hiking
+film's own tests agree:
+
+- **Proxies help structure and cost finish.** Animated blockouts lifted cross-shot spatial consistency from 0.833 to
+  0.952 on hosted models, Wan 3.0 among them ([ProxyGenBench](https://arxiv.org/html/2611.34457v1)). Clay references
+  raised the staging checks of every model tested and lowered the "finished appearance" of two of three
+  ([ClayBench](https://arxiv.org/html/2611.40848)). Both are preprints judged by models.
+- **A re-rendered clip loses speech and finish.** The hiking film's scene 1 (December 10, 2026, one review each):
+  takes re-rendered from the colour previz scored 4.7, takes animated from frames drawn without it 5.8; dialogue 3
+  against 9, physics and realism 4 against 6.
+- **Light does not carry by itself.** Continuity scored 3 in both: every frame and take lit its shot its own way
+  ("Golden-hour backlight replaces the morning front light"). The desk's clips already shade with one sun fixed in the
+  world (from the scene's time of day, with cast shadows), but no prompt says where it is, and a frame drawn on its
+  previz is asked for "richer lighting".
+- **Strict control costs naturalness.** Seven of ten professionals chose PrevizWhiz's "Faithful" setting over
+  "Strict" ([PrevizWhiz](https://arxiv.org/html/2602.03838v1)); ProxyGenBench limits its proxy video to motion,
+  camera placement and timing.
+
+Four settings choose what the previz carries (`settings.previz`, Overview → Settings → Director's desk). Each keeps
+today's behaviour by default until the [tests](#tests-of-the-methods) decide:
+
+| Setting | Values | What it does |
+|---|---|---|
+| `facts` | `false` (default), `true` | Every frame and take of a shot the desk staged is told the desk's facts for it: a frame its blocking and light ("Blocking: Sammy is left of frame in the foreground, facing right; Rosie is right of frame, facing the camera. Behind them: pine wall. Light: the sun comes from the right."), a take its light and its moves ("Sammy walks from left of frame to the centre.") |
+| `frameGuide` | `exact` (default), `loose`, `off` | How a frame whose shot follows its previz uses the poster: `exact`, prompt version 5's request (keep the composition, camera, framing and every position, size, pose and facing exactly); `loose`, keep who is on which side, where each one stands, which way each one faces and where the light comes from, and frame, pose and draw freely within that; `off`, no poster: the frame is drawn from its words and references, as without a desk |
+| `takes` | `previz` (default), `frame`, `route` | How a take of a shot that follows its previz is made: `previz`, [re-rendered from the clip](director-desk.md#previz-the-take-re-renders-the-staged-shot) (no first frame); `frame`, animated from its approved frame, as a shot without a previz; `route`, by the shot: one with no lines whose staging moves someone, framed wider than a medium close-up and not over a shoulder or as an insert, is re-rendered, every other one animated from its frame |
+| `videoGuide` | `blueprint` (default), `motion` | What a re-rendered take keeps of the clip: `blueprint`, Wan's clay re-render (the clip as "the sole blueprint", changing "nothing except materials and colors"); `motion`, only the camera's placement and movement and the characters' paths and timing, every look from the references, with natural faces, speech and gestures |
+
+- **The facts** are the desk's own sentences for the shot ([the blocking line](director-desk.md), stored as the clip
+  previz's `shots[].line` and `moves`): the blocking at the shot's first frame and the light said from the shot's
+  camera, so a reverse angle that turns a front light into a backlight says so, where a frame left to itself picks a
+  light of its own. A take that starts from a frame sees its blocking, so it is told only the light and the moves; a
+  re-rendered take is told all three. A shot without a ready previz, or one its staging left out, has no facts.
+- **A loose frame** is asked: "The first image is this shot's previz, a rough 3D blocking with stand-in figures: keep
+  who is on which side of the frame, where each one stands, which way each one faces and where the light comes from;
+  frame, pose and draw freely within that, as the finished keyframe in the film's look, every figure and place as the
+  other reference images show them, with nothing of the previz's mannequins, flat colours or untextured surfaces." Its
+  label is "the previz of this frame (its blocking only)".
+- **The motion guide** replaces the previz line of a re-rendered take with: "Video 1 is a rough previz of this shot
+  with stand-in figures: use it only for the camera's placement and movement and the characters' paths and timing.
+  Draw every character and place as the reference images show them, with natural faces, speech and gestures, and keep
+  nothing of the previz's mannequins, flat colours or untextured surfaces."
+- **Routing** follows the research's split: a still keeps an on-model face and speech, so dialogue, reactions and
+  close shots are animated from their frames; a clip carries choreography, so a wordless shot in which someone walks
+  or turns is re-rendered (13 of the hiking film's 85 shots).
+- `facts` and `frameGuide` change a frame's request, so the frames drawn before are outdated, as after a change of
+  prompt version; `takes` and `videoGuide` change only the takes made after them.
+
+### Clipping and contact
+
+A take re-renders the clip's collisions with it, and a take animated from a frame brings its own. The desk keeps gross
+collisions out of its clips with its checks (`stands_inside`, `actors_overlap`, `walks_on_water`, `camera_inside`)
+and its contact rules (a hug's arms round what it holds, a brace's hands a hand's thickness off the surface, a sitter
+on its seat). They have limits, listed in the 3D-Editor's `docs/director-desk.md` (*Limits and known gaps*): a body in
+a set piece is looked for at a shot's first, middle and last frames, two actors in one place at its first frame, an
+arm or a leg nowhere, and a walk goes straight between its points. Testing arm and leg points every second frame
+against the same geometry found 48 runs of a limb inside a set piece or another body in 8 of the film's 11 staged
+scenes, none reported by the desk's checks and 13 of them between the frames it checks (December 10, 2026; 18 s of
+CPU for all eleven).
+
+Measured on the hiking film: 25 previz review rounds (rounds 49–73) raised about 21 contact problems among 644 issues
+(8 of 102 criticals). A third were bodies in set pieces or in each other ("sunk through the deck", "the far arm passes
+through the bark", "legs inside Sammy's"), two thirds missing contact (floating braces, seats on air, clasps that never
+happen). Scene 1's takes animated from frames showed no clipping; their physics issues were the video model's own (a
+weightless walk, a mushy paw, a hop with a jump in scale). A clean previz helps the takes that re-render it; the scene
+review and a new take fix the rest.
+
+### Tests of the methods
+
+Each method is tried on whole scenes of the hiking film (`prj_01m8kpnkh8r5rcg2`, branch `agile`), arm by arm on the
+same staging, plan and cast: the scene's frames drawn (the storyboard review, three judge answers averaged), approved,
+each shot's take made from them, and the scene watched by `clip.review` without fixes, three times for each arm, every
+watch reported and their mean compared. Arms: **A** frames from words and references, takes from frames (the 5.8
+route); **B** A with `facts`; **C** B with frames drawn on the previz, `frameGuide: loose`; **D** C with `takes: route`
+and `videoGuide: motion` (only the routed shots get new takes).
 
 ## Configuration
 
@@ -436,8 +517,10 @@ One 3D-Editor container serves the desk page to browsers (`RIDEO_DESK_URL`) and 
   (`previz.test.ts`), shot-scoped re-blocking (the notes' shots, the plans, the kept marks and pieces:
   `previz.test.ts`), the colour legend of the frame and video prompts and the framing a description leads with
   (`prompt.test.ts`), the settings and their patch
-  (`settings.test.ts`), the blocking's input and model (`packages/server/test/unit/previz-input.test.ts`,
-  `llm-tasks.test.ts`), a waiting job's params (`queue.test.ts`).
+  (`settings.test.ts`; what the previz carries: `previz.test.ts`), the blocking's input and model
+  (`packages/server/test/unit/previz-input.test.ts`, `llm-tasks.test.ts`), a waiting job's params (`queue.test.ts`),
+  the desk's facts in frames and takes, the loose and motion phrases, the routing and the frames a guide outdates
+  (`directing.test.ts`).
 - Integration (`packages/server/test/integration/previz.test.ts`, the fake 3D-Editor of
   `packages/mock-gateway/src/desk.ts`, which renders with ffmpeg): staging every scene, attaching clips and the desk
   state, the checked blocking, set pieces and beats, a scene's staging requests merged, a failed staging, a review
@@ -445,7 +528,10 @@ One 3D-Editor container serves the desk page to browsers (`RIDEO_DESK_URL`) and 
   rewrites the words only) or, when it leaves them, the framing the shot's own words lead with, either on the
   locked-off camera the words say (a tracking or dolly camera made static on `locked_off`), a restaging that keeps the shots its notes do not name, the blocking model and the look a
   project sets, rendering a person's desk state, the gate and autopilot, and the stage skipped with the previz off;
-  the 3D-Editor client against the fake MCP server (`desk-api.test.ts`).
+  the 3D-Editor client against the fake MCP server (`desk-api.test.ts`); a previz used as the settings say: a loose
+  poster or none, takes from the approved frame, routed, or re-rendered for the clip's motion alone
+  (`directing.test.ts`).
 - E2E (`e2e/previz.spec.ts`, desktop and mobile; the fake 3D-Editor served beside the mock desk page): the section,
-  staging, the clips, the review, the gate, the blocking model and look set in the settings dialog; the desk opened
+  staging, the clips, the review, the gate, the blocking model and look and what the previz carries set in the
+  settings dialog; the desk opened
   from the section (`e2e/director-desk.spec.ts`).

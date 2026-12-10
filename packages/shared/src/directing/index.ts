@@ -105,11 +105,24 @@ export const MOTION_REFERENCE_PHRASES = {
 export const PREVIZ_COLOUR_VIDEO_PHRASE =
   "Video 1 is a previz render of this shot, each figure a plain mannequin of one colour: use it as the sole blueprint for the layout, the camera position and movement, the shot size, every object's position and the characters' paths, poses, motion and timing. Change nothing except materials and colors, and render it as the finished shot with the looks of the reference images.";
 
-/** The phrase of a shot's motion reference; a previz rendered in colour has its own (docs/design/previz.md#the-render). */
+/**
+ * A previz take that keeps only its clip's camera, paths and timing (`settings.previz.videoGuide: 'motion'`,
+ * docs/design/previz.md#what-the-previz-carries-into-frames-and-takes): ProxyGenBench's limit of a proxy video to motion,
+ * camera placement and timing, in place of the clay re-render's "change nothing except materials and colors".
+ */
+export const PREVIZ_MOTION_VIDEO_PHRASE =
+  "Video 1 is a rough previz of this shot with stand-in figures: use it only for the camera's placement and movement and the characters' paths and timing. Draw every character and place as the reference images show them, with natural faces, speech and gestures, and keep nothing of the previz's mannequins, flat colours or untextured surfaces.";
+
+/**
+ * The phrase of a shot's motion reference; a previz rendered in colour has its own (docs/design/previz.md#the-render),
+ * and a previz followed for its motion alone another (docs/design/previz.md#what-the-previz-carries-into-frames-and-takes).
+ */
 export function motionReferencePhrase(
   mode: keyof typeof MOTION_REFERENCE_PHRASES,
   colourPreviz = false,
+  videoGuide: 'blueprint' | 'motion' = 'blueprint',
 ): string {
+  if (mode === 'previz' && videoGuide === 'motion') return PREVIZ_MOTION_VIDEO_PHRASE;
   return mode === 'previz' && colourPreviz ? PREVIZ_COLOUR_VIDEO_PHRASE : MOTION_REFERENCE_PHRASES[mode];
 }
 
@@ -145,13 +158,28 @@ export const PREVIZ_FRAME_PHRASE_V5 =
 /** Prompt version 5's label of the previz poster in a frame's list of reference images. */
 export const PREVIZ_FRAME_LABEL_V5 = 'the approved previz of this frame (its structure only)';
 
-/** The previz frame's phrase at a prompt version, for a previz rendered in clay or in colour. */
-export function previzFramePhrase(version: number, colour = false): string {
+/**
+ * A frame drawn on its previz as a loose guide (`settings.previz.frameGuide: 'loose'`,
+ * docs/design/previz.md#what-the-previz-carries-into-frames-and-takes): what the desk guarantees (sides, places,
+ * facings, light) is kept, the framing, poses and drawing left free.
+ */
+export const PREVIZ_FRAME_PHRASE_LOOSE =
+  "The first image is this shot's previz, a rough 3D blocking with stand-in figures: keep who is on which side of the frame, where each one stands, which way each one faces and where the light comes from; frame, pose and draw freely within that, as the finished keyframe in the film's look, every figure and place as the other reference images show them, with nothing of the previz's mannequins, flat colours or untextured surfaces.";
+/** The loose previz poster's label in a frame's list of reference images. */
+export const PREVIZ_FRAME_LABEL_LOOSE = 'the previz of this frame (its blocking only)';
+
+/**
+ * The previz frame's phrase at a prompt version, for a previz rendered in clay or in colour; `loose`, the poster as a
+ * loose guide at any version.
+ */
+export function previzFramePhrase(version: number, colour = false, loose = false): string {
+  if (loose) return PREVIZ_FRAME_PHRASE_LOOSE;
   return version >= 5 ? PREVIZ_FRAME_PHRASE_V5 : colour ? PREVIZ_FRAME_PHRASE_COLOUR : PREVIZ_FRAME_PHRASE;
 }
 
-/** The previz poster's label at a prompt version, for a previz rendered in clay or in colour. */
-export function previzFrameLabel(version: number, colour = false): string {
+/** The previz poster's label at a prompt version, for a previz rendered in clay or in colour, or as a loose guide. */
+export function previzFrameLabel(version: number, colour = false, loose = false): string {
+  if (loose) return PREVIZ_FRAME_LABEL_LOOSE;
   return version >= 5 ? PREVIZ_FRAME_LABEL_V5 : colour ? PREVIZ_FRAME_LABEL_COLOUR : PREVIZ_FRAME_LABEL;
 }
 

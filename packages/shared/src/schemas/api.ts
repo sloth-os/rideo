@@ -31,8 +31,11 @@ import {
   DialogueLevelSchema,
   DialogueModeSchema,
   DisclosurePositionSchema,
+  PrevizFrameGuideSchema,
   PrevizLookSchema,
   PrevizModelIdSchema,
+  PrevizTakesSchema,
+  PrevizVideoGuideSchema,
   ProjectKindSchema,
   PromptVersionSchema,
 } from './project';
@@ -97,6 +100,11 @@ export const ProjectSettingsPatchSchema = z
         blocking: z.boolean(),
         model: PrevizModelIdSchema,
         look: PrevizLookSchema,
+        /** docs/design/previz.md#what-the-previz-carries-into-frames-and-takes */
+        facts: z.boolean(),
+        frameGuide: PrevizFrameGuideSchema,
+        takes: PrevizTakesSchema,
+        videoGuide: PrevizVideoGuideSchema,
       })
       .partial(),
     /** The storyboard stage (docs/design/storyboard.md). */

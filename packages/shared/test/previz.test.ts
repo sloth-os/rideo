@@ -1840,6 +1840,10 @@ describe('the previz settings', () => {
       blocking: true,
       model: 'auto',
       look: 'colour',
+      facts: false,
+      frameGuide: 'exact',
+      takes: 'previz',
+      videoGuide: 'blueprint',
     });
     expect(ProjectSettingsSchema.parse({ previz: { enabled: true } }).previz.look).toBe('colour');
     expect(ProjectSettingsPatchSchema.parse({ previz: { model: 'kimi-k3.1-pro' } }).previz).toEqual({
@@ -1852,6 +1856,21 @@ describe('the previz settings', () => {
     for (const model of ['', 'kimi k3', 'a'.repeat(121), 'x;rm'])
       expect(() => ProjectSettingsPatchSchema.parse({ previz: { model } })).toThrow();
     expect(() => ProjectSettingsPatchSchema.parse({ previz: { look: 'solid' } })).toThrow();
+  });
+
+  it('carry what the previz gives frames and takes, each alone in a patch (docs/design/previz.md#what-the-previz-carries-into-frames-and-takes)', () => {
+    const all = { facts: true, frameGuide: 'loose', takes: 'route', videoGuide: 'motion' } as const;
+    expect(ProjectSettingsPatchSchema.parse({ previz: all }).previz).toEqual(all);
+    expect(ProjectSettingsPatchSchema.parse({ previz: { takes: 'frame' } }).previz).toEqual({
+      takes: 'frame',
+    });
+    expect(ProjectSettingsSchema.parse({ previz: { frameGuide: 'off' } }).previz).toMatchObject({
+      frameGuide: 'off',
+      facts: false,
+      takes: 'previz',
+    });
+    for (const bad of [{ frameGuide: 'tight' }, { takes: 'video' }, { videoGuide: 'all' }, { facts: 'yes' }])
+      expect(() => ProjectSettingsPatchSchema.parse({ previz: bad })).toThrow();
   });
 });
 

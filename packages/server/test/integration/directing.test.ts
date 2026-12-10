@@ -3,9 +3,12 @@ import {
   type Clip,
   type Job,
   PREVIZ_FRAME_LABEL,
+  PREVIZ_FRAME_LABEL_LOOSE,
   PREVIZ_FRAME_LABEL_V5,
   PREVIZ_FRAME_PHRASE,
+  PREVIZ_FRAME_PHRASE_LOOSE,
   PREVIZ_FRAME_PHRASE_V5,
+  PREVIZ_MOTION_VIDEO_PHRASE,
   type Shot,
   type Take,
 } from '@rideo/shared';
@@ -245,6 +248,78 @@ describe('directing controls', () => {
       motionReference: { resourceId: again.id, mode: 'previz' },
     });
     expect(boardState(await shotOf(), await stateOf())).toBe('outdated');
+  }, 300_000);
+
+  it("uses a previz as the project's settings say: a loose or no poster, takes from the frame, the clip's motion alone", async () => {
+    // docs/design/previz.md#what-the-previz-carries-into-frames-and-takes
+    const { pid, clip, shot } = await planned({ models: { video: 'mock-wan3-v1' } });
+    const clay = await uploadReady(stack, pid, await makeFootage(stack.dataDir), {
+      mime: 'video/mp4',
+      name: 'desk-c1-s1-previz.mp4',
+      role: 'reference',
+    });
+    const stateOf = async () => (await stack.api<any>('GET', `/projects/${pid}/state`)).docs;
+    const shotOf = async () =>
+      ((await stateOf()).clips[clip.id] as Clip).shots.find((s) => s.id === shot.id)!;
+    const previz = (settings: Record<string, unknown>) =>
+      stack.api('PATCH', `/projects/${pid}`, { settings: { previz: settings } });
+    const draw = async () => {
+      const job = await stack.api<Job>(
+        'POST',
+        `/projects/${pid}/clips/${clip.id}/shots/${shot.id}/board/generate`,
+      );
+      expectSucceeded(await stack.waitJob(pid, job.id));
+      const board = (await shotOf()).board!;
+      return requestOf(board.gatewayTaskIds[0]!) as {
+        input: { type: string; text?: string; uri?: string }[];
+      };
+    };
+    await stack.api('PATCH', `/projects/${pid}/clips/${clip.id}/shots/${shot.id}`, {
+      motionReference: { resourceId: clay.id, mode: 'previz' },
+    });
+    // loose: the poster first, kept for its sides, places, facings and light
+    await previz({ frameGuide: 'loose' });
+    expect((await stateOf()).project.settings.previz).toMatchObject({ frameGuide: 'loose', takes: 'previz' });
+    const loose = await draw();
+    expect(loose.input[0]!.text).toContain(PREVIZ_FRAME_PHRASE_LOOSE);
+    expect(loose.input[0]!.text).toContain(`1 ${PREVIZ_FRAME_LABEL_LOOSE}`);
+    expect(loose.input[0]!.text).not.toContain(PREVIZ_FRAME_PHRASE_V5);
+    expect(loose.input[1]!.uri).toMatch(/^data:image\/png;base64,/);
+    // the guide is part of what the frame was drawn from: another one outdates it
+    await previz({ frameGuide: 'off' });
+    expect(boardState(await shotOf(), await stateOf())).toBe('outdated');
+    // off: the frame is drawn from its words and references, without the poster
+    const off = await draw();
+    expect(off.input[0]!.text).not.toContain(PREVIZ_FRAME_PHRASE_LOOSE);
+    expect(off.input[0]!.text).not.toContain(PREVIZ_FRAME_PHRASE_V5);
+    expect(off.input[0]!.text).not.toContain('previz');
+    await stack.api('POST', `/projects/${pid}/clips/${clip.id}/shots/${shot.id}/board/approve`, {
+      approved: true,
+    });
+    expect(boardState(await shotOf(), await stateOf())).toBe('approved');
+    // takes from the frame: the approved frame starts the take, no clip is sent
+    await previz({ takes: 'frame' });
+    const framed = await generate(pid, clip, shot);
+    expect(framed.request.firstFrameSource).toBe('storyboard');
+    expect(framed.request.motionReference).toBeNull();
+    const framedVideo = requestOf(framed.gatewayTaskIds.find((id) => id.startsWith('vid_'))!);
+    const framedRoles = framedVideo.input.map((p: { role?: string }) => p.role);
+    expect(framedRoles).toContain('first_frame');
+    expect(framedRoles).not.toContain('reference_video');
+    expect(framedVideo.input[0].text).not.toContain('Video 1');
+    // routed: a shot no staging moves anyone in is animated from its frame
+    await previz({ takes: 'route' });
+    const routed = await generate(pid, clip, shot);
+    expect(routed.request.motionReference).toBeNull();
+    // re-rendered for its motion alone: the clip, and the line that keeps only its camera, paths and timing
+    await previz({ takes: 'previz', videoGuide: 'motion' });
+    const moved = await generate(pid, clip, shot);
+    expect(moved.request.firstFrameSource).toBe('none');
+    expect(moved.request.motionReference).toEqual({ resourceId: clay.id, mode: 'previz' });
+    const movedVideo = requestOf(moved.gatewayTaskIds.find((id) => id.startsWith('vid_'))!);
+    expect(movedVideo.input.map((p: { role?: string }) => p.role)).toContain('reference_video');
+    expect(movedVideo.input[0].text).toContain(PREVIZ_MOTION_VIDEO_PHRASE);
+    expect(movedVideo.input[0].text).not.toContain('Video 1 is a white clay previz render of this shot');
   }, 300_000);
 
   it('generates variations with offset seeds to compare', async () => {

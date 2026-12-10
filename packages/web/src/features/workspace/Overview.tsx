@@ -5,7 +5,10 @@ import {
   formatDuration,
   isTerminalJob,
   LATEST_PROMPT_VERSION,
+  type PrevizFrameGuide,
   type PrevizLook,
+  type PrevizTakes,
+  type PrevizVideoGuide,
   type ProjectSettings,
   withSettingsDefaults,
   workflowFor,
@@ -431,11 +434,56 @@ function SettingsDialog({
                 <option value="clay">Clay: every figure and thing grey</option>
               </Select>
             </Field>
+            {toggle(
+              'Tell frames and takes the desk’s facts: who stands where, the light, the moves',
+              s.previz.facts,
+              (v) => setS({ ...s, previz: { ...s.previz, facts: v } }),
+              'previzFacts',
+            )}
+            <Field label="Frames and their previz">
+              <Select
+                value={s.previz.frameGuide}
+                onChange={(e) =>
+                  setS({ ...s, previz: { ...s.previz, frameGuide: e.target.value as PrevizFrameGuide } })
+                }
+                data-testid="previz-frame-guide"
+              >
+                <option value="exact">Exact: keep its composition, framing, poses and positions</option>
+                <option value="loose">Loose: keep sides, places, facings and light; frame freely</option>
+                <option value="off">Off: draw frames from their words and references</option>
+              </Select>
+            </Field>
+            <Field label="Takes of previz shots">
+              <Select
+                value={s.previz.takes}
+                onChange={(e) =>
+                  setS({ ...s, previz: { ...s.previz, takes: e.target.value as PrevizTakes } })
+                }
+                data-testid="previz-takes"
+              >
+                <option value="previz">Re-render the previz clip</option>
+                <option value="frame">Animate the approved frame</option>
+                <option value="route">By shot: re-render wordless moves, animate the rest</option>
+              </Select>
+            </Field>
+            <Field label="A re-rendered take keeps">
+              <Select
+                value={s.previz.videoGuide}
+                onChange={(e) =>
+                  setS({ ...s, previz: { ...s.previz, videoGuide: e.target.value as PrevizVideoGuide } })
+                }
+                data-testid="previz-video-guide"
+              >
+                <option value="blueprint">Everything but the looks</option>
+                <option value="motion">Only the camera, paths and timing</option>
+              </Select>
+            </Field>
           </div>
           <p className="mt-2 text-[12px] text-muted">
             Off: the project goes from Resources to the Storyboard, which draws its frames without a previz.
             The blocking model is any model the text model’s endpoint serves; a new model or look applies from
-            the next staging.
+            the next staging. Facts and the frames’ previz change the frames’ requests: frames drawn before
+            are outdated.
           </p>
         </div>
         <div className="rounded-[var(--radius-control)] border border-border p-3">

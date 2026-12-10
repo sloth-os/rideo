@@ -9,8 +9,8 @@ import {
   type Clip,
   docPath,
   drawnOnSheet,
+  drawsOnPreviz,
   headCropped,
-  isPrevizShot,
   type Job,
   type MediaRef,
   orderedShotCharacters,
@@ -127,7 +127,8 @@ async function previzFrameUri(
   docs: ProjectDocs,
   dir: string,
 ): Promise<string | null> {
-  if (!isPrevizShot(shot) || !shot.motionReference) return null;
+  // not with `settings.previz.frameGuide: 'off'` (docs/design/previz.md#what-the-previz-carries-into-frames-and-takes)
+  if (!drawsOnPreviz(shot, docs.project.settings) || !shot.motionReference) return null;
   const resource = docs.resources[shot.motionReference.resourceId];
   if (resource?.kind !== 'video') return null;
   try {
@@ -179,7 +180,7 @@ export async function shotBoard(deps: HandlerDeps, ctx: JobContext) {
     // The scene's first frame as one more image, as for the video pass's keyframes (docs/design/storyboard.md#jobs);
     // with version 4 never for a frame drawn from its previz, whose clay gives every position
     // (docs/design/director-desk.md#previz-the-take-re-renders-the-staged-shot)
-    const fromPreviz = isPrevizShot(shot) && promptVersionOf(settings) >= 4;
+    const fromPreviz = drawsOnPreviz(shot, settings) && promptVersionOf(settings) >= 4;
     const sceneFrame =
       promptVersionOf(settings) >= 2 && !fromPreviz ? boardSceneReference(clip, shot, docs) : null;
     const maxImages = imageLimits.limits?.max_input_images;
@@ -195,8 +196,12 @@ export async function shotBoard(deps: HandlerDeps, ctx: JobContext) {
     const refs = withPrevizFrame(
       view.refs,
       previzFrame,
-      // a colour previz is labelled as one (docs/design/previz.md#the-render)
-      previzFrameLabel(promptVersionOf(settings), !!baseCtx.previzColours?.length),
+      // a colour previz is labelled as one (docs/design/previz.md#the-render), a loose guide as one
+      previzFrameLabel(
+        promptVersionOf(settings),
+        !!baseCtx.previzColours?.length,
+        settings.previz?.frameGuide === 'loose',
+      ),
     );
     const shotCtx: ShotContext = {
       ...baseCtx,

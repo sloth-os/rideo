@@ -2,7 +2,7 @@ import { isStale, takeState } from '../consistency';
 import { figureColourName } from '../previz/colours';
 import {
   compileShotPrompt,
-  isPrevizShot,
+  drawsOnPreviz,
   orderedShotCharacters,
   orderedShotElements,
   promptVersionOf,
@@ -43,12 +43,37 @@ export function previzColoursOf(
 }
 
 /**
+ * The desk's facts for a shot its clip's previz staged (docs/design/previz.md#what-the-previz-carries-into-frames-and-takes):
+ * the blocking line and the moves the staging stored, with `settings.previz.facts` on and the previz ready; null
+ * otherwise, or for a shot the staging left out.
+ */
+export function deskFactsOf(
+  shot: Pick<Shot, 'id'>,
+  clip: Pick<Clip, 'previz'> | undefined,
+  settings: Pick<ProjectDocs['project']['settings'], 'previz'>,
+): { line: string; moves: string | null } | null {
+  if (settings.previz?.facts !== true) return null;
+  const previz = clip?.previz;
+  if (previz?.status !== 'ready') return null;
+  const staged = previz.shots.find((s) => s.shotId === shot.id);
+  return staged?.line.trim() ? { line: staged.line, moves: staged.moves } : null;
+}
+
+/** The moves the desk staged for a shot (its moves sentence), or null: what `rendersPreviz` routes by. */
+export function deskMovesOf(shot: Pick<Shot, 'id'>, clip: Pick<Clip, 'previz'> | undefined): string | null {
+  const previz = clip?.previz;
+  if (previz?.status !== 'ready') return null;
+  return previz.shots.find((s) => s.shotId === shot.id)?.moves ?? null;
+}
+
+/**
  * What a shot's prompts are compiled from. With prompt version 2 that includes its scene and the end state of the shot
  * before it (docs/design/continuity.md#prompts-version-2); `clip` saves looking the shot's clip up.
  */
 export function shotContextOf(shot: Shot, docs: BoardDocs, clip?: Clip): ShotContext {
   const owner = clip ?? Object.values(docs.clips ?? {}).find((c) => c.shots.some((s) => s.id === shot.id));
   const colours = previzColoursOf(shot, docs, owner);
+  const facts = deskFactsOf(shot, owner, docs.project.settings);
   const ctx: ShotContext = {
     shot,
     characters: orderedShotCharacters(shot, docs.characters),
@@ -56,6 +81,7 @@ export function shotContextOf(shot: Shot, docs: BoardDocs, clip?: Clip): ShotCon
     screenplay: docs.screenplay,
     settings: docs.project.settings,
     ...(colours.length ? { previzColours: colours } : {}),
+    ...(facts ? { deskFacts: facts } : {}),
   };
   if (promptVersionOf(docs.project.settings) < 2) return ctx;
   const scene = owner?.sceneId ? docs.screenplay?.scenes.find((x) => x.id === owner.sceneId) : undefined;
@@ -102,8 +128,12 @@ export function shotContextOf(shot: Shot, docs: BoardDocs, clip?: Clip): ShotCon
  */
 export function boardPromptHash(ctx: ShotContext): string {
   // A frame drawn from a previz is outdated when the previz is attached, replaced or removed
-  // (docs/design/director-desk.md#previz-the-take-re-renders-the-staged-shot)
-  const previz = isPrevizShot(ctx.shot) ? `\nprevi:${ctx.shot.motionReference!.resourceId}` : '';
+  // (docs/design/director-desk.md#previz-the-take-re-renders-the-staged-shot), or used another way
+  // (docs/design/previz.md#what-the-previz-carries-into-frames-and-takes); `exact` keeps the hashes made before
+  const guide = ctx.settings.previz?.frameGuide ?? 'exact';
+  const previz = drawsOnPreviz(ctx.shot, ctx.settings)
+    ? `\nprevi:${ctx.shot.motionReference!.resourceId}${guide === 'exact' ? '' : `:${guide}`}`
+    : '';
   return fnv1a32(
     `${compileShotPrompt({ ...ctx, sceneReference: false, previousEndState: null, offscreen: [], referenceLabels: [], previzFrame: false }, 'keyframe')}\n${ctx.shot.negativePrompt ?? ''}${previz}`,
   ).toString(16);
