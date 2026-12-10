@@ -619,3 +619,33 @@ contradicted the shots' planned framing and screen positions, and the frames fol
 on, 7.1–7.3 off). The desk stayed off for new projects and was
 [removed](design/director-desk.md#what-happened-to-the-blocking) on November 14, 2026: the 3D-Editor's desk stages a
 scene from rideo's brief, the planned layouts included, and says for each shot whether its camera shows the plan.
+
+## The hiking film's previz (December 2026)
+
+Seventy-three rounds staged the hiking film (*Sammy and Rosie go hiking*, 11 scenes) on the director's desk and held
+the previz review near 6/10; one scene's takes re-rendered from the previz scored 4.7 against 5.8 for takes animated
+from frames drawn without it. A research review and the tests it asked for
+([what the previz carries](design/previz.md#what-the-previz-carries-into-frames-and-takes)) left these open:
+
+**68. A scene review that decides on one watch** (S) — the same seven takes, watched twice, scored 5.8 and 5.8 with
+dimensions up to two points apart (continuity 3 and 4, dialogue 9 and 7), and the fix round after it (three shots
+rewritten and made again) scored 5.0, with nothing to tell the fixes from the noise. The vision model watched the
+strips, not the video (`watched: frames`).
+*How:* `clip.review` averaging `review.judgeSamples` watches as the other reviews do, and a fix kept only when a
+second, paired watch prefers the scene with it.
+
+**69. Light the takes are not told** (S) — continuity scored 3 in both routes: each frame and take lit its shot its own
+way, while the desk knew where the sun stood and wrote it per shot ("Light: the sun comes from the right."). `facts`
+now passes it on. *Still:* a light gate: a take whose key light disagrees with the desk's side made again, and the
+scene review told each shot's expected light, since a reverse angle rightly turns a front light into a backlight.
+
+**70. Clipping the desk does not look for** (S–M, the 3D-Editor) — about 21 of 644 previz review issues over 25 rounds
+(8 of 102 criticals) were bodies in set pieces or each other, or contact that never happens. The desk's checks read
+bodies at three frames a shot and never limbs, and walks are not routed
+([the 3D-Editor's limits](design/director-desk.md)). A probe on the film's eleven staged scenes (December 10, 2026:
+arm and leg points every second frame against the set pieces' geometry, `stand.ts pointInside`, and against the other
+actors' torsos) found 48 runs of a limb inside a set piece or another body in 8 scenes, none reported by the desk's
+checks and 13 of them between the frames it checks, in 18 s of CPU: a forearm propped into the summit rock, shins stretched along a log and into it, a
+shin through the arched footbridge's deck mid-step. *How:* that test in `desk.check` (every few frames, limbs
+included), a capsule per bone against the other actors, and walks routed round set pieces and each other before they
+are keyed; no physics simulation of the figures.
