@@ -52,6 +52,16 @@
 | [roadmap.md](roadmap.md) | Market research (Sept 2026) and the prioritized list of features to build next |
 | [improvements.md](improvements.md) | What the ten-minute demo on slow remote storage taught us: measurements, and what can still improve in storage, the editor, AI calls and observability |
 
+## Research
+
+Deep-research reports behind the design, each with its sources' notes in `research_notes/<report title>/`. They cite
+the web as it read on the day; the design docs say what the measurements kept of them.
+
+| Report | What it answers |
+|---|---|
+| [Raising AI film first pass scores](../reports/Raising%20AI%20film%20first%20pass%20scores.md) (November 2026) | What lifts each step's first result toward the gate of 8: judge noise and sampling, scenes drawn together, Wan's fragile props, the screenplay and cast sheets; measured in [design/first-pass.md](design/first-pass.md) |
+| [3D previz for AI video generation](../reports/3D%20previz%20for%20AI%20video%20generation.md) (December 2026) | What a 3D previz solves for video models and how to carry it (signals, models, clipping and physics), with the tests on the hiking film; measured in [design/previz.md](design/previz.md#tests-of-the-methods) |
+
 ## Glossary
 
 | Term | Meaning |
