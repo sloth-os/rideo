@@ -104,9 +104,9 @@ Engines do not stop characters clipping by simulating bodies. They move a simple
 - **The 3D-Editor's rigid-body engine:**
   - A sequential-impulse solver with a sweep-and-prune broad phase, a GJK/EPA narrow phase, persistent contact manifolds and sleeping. It is deterministic and cached.
   - Shapes: Box, Sphere, Capsule, Cylinder, Cone, Convex Hull, Mesh.
-  - Missing: constraints (hinge, slider, spring), cloth and soft body. Collision shapes come from the base mesh at the start frame (no deforming shapes). — [features.md](/home/ubuntu/3D-Editor/docs/features.md)
-  - Armature IK is FABRIK with pole targets. — [architecture.md](/home/ubuntu/3D-Editor/docs/architecture.md)
-- **Mannequins:** rigged, with "one low-poly mesh part per bone". The quadrupeds are horse, pony, donkey, cow, dog, small dog, cat, sheep, pig, deer and bear. No primate kind is listed. — [director-desk.md](/home/ubuntu/3D-Editor/docs/director-desk.md)
+  - Missing: constraints (hinge, slider, spring), cloth and soft body. Collision shapes come from the base mesh at the start frame (no deforming shapes). — [features.md](https://github.com/sloth-os/3D-Editor/blob/main/docs/features.md)
+  - Armature IK is FABRIK with pole targets. — [architecture.md](https://github.com/sloth-os/3D-Editor/blob/main/docs/architecture.md)
+- **Mannequins:** rigged, with "one low-poly mesh part per bone". The quadrupeds are horse, pony, donkey, cow, dog, small dog, cat, sheep, pig, deer and bear. No primate kind is listed. — [director-desk.md](https://github.com/sloth-os/3D-Editor/blob/main/docs/director-desk.md)
 - **The desk's limits:**
   - `stands_inside` reads only a shot's first, middle and last frames, along upright lines through the feet and round the hips and chest. `actors_overlap` reads the feet at the first frame only.
   - "An arm through a trunk, legs through another actor's, or a walk through a rock or another walker between the samples goes unreported."
@@ -114,12 +114,12 @@ Engines do not stop characters clipping by simulating bodies. They move a simple
   - "Actors are keyed, not simulated: the rigid body world moves props only, and has no joints for a ragdoll."
   - Gaits key about 17 keys per channel per cycle ("fewer keys let planted feet slide"), and planted feet drift 1–2 cm.
   - There is no reach before a grab: a prop glides into the hand over 6 frames.
-  - — [director-desk.md, Limits and known gaps](/home/ubuntu/3D-Editor/docs/director-desk.md)
+  - — [director-desk.md, Limits and known gaps](https://github.com/sloth-os/3D-Editor/blob/main/docs/director-desk.md)
 - **Measured on the hiking film:** 25 previz review rounds (49–73) raised about 21 contact problems among 644 issues (8 of 102 criticals).
   - A third were bodies in set pieces or in each other ("sunk through the deck", "the far arm passes through the bark", "legs inside Sammy's").
   - Two thirds were missing contact (floating braces, seats on air, clasps that never happen).
   - Scene 1's takes animated from frames showed no clipping: their physics issues were the video model's own.
-  - — [rideo previz.md, Clipping and contact](/home/ubuntu/rideo/docs/design/previz.md)
+  - — [rideo previz.md, Clipping and contact](../../docs/design/previz.md)
 
 ### Inferences
 - The industry pattern separates three layers that rideo's desk currently merges into "keyed poses plus three sampled checks":
@@ -223,7 +223,7 @@ These methods are practical for neither the desk's mannequins nor its quadrupeds
 #### Active ragdolls in engines, and the desk's engine
 - **Unreal Physics Control** (`UPhysicsControlComponent`) drives bodies toward targets with spring and damper controls. `FAnimNode_RigidBodyWithControl` simulates from the skeletal mesh's Physics Asset. — [Epic API](https://dev.epicgames.com/documentation/unreal-engine/API/Plugins/PhysicsControl/UPhysicsControlComponent?lang=en-US)
 - Practitioner reports describe weeks of tuning for a GTA- or RDR2-style active ragdoll, and controls that "seemed to have no effect". This is anecdotal. — [UE forum write-up, Nov 2026](https://forums.unrealengine.com/t/how-i-spent-weeks-fighting-ue5-physics-to-create-a-gta-4-rdr2-style-active-ragdoll-and-the-exact-blueprint-to-do-it/2851065); [UE forum thread](https://forums.unrealengine.com/t/physics-control-component-goes-fully-into-ragdoll/2660026)
-- The 3D-Editor's rigid-body world "has no joints for a ragdoll", and actors are keyed, not simulated. — [director-desk.md](/home/ubuntu/3D-Editor/docs/director-desk.md)
+- The 3D-Editor's rigid-body world "has no joints for a ragdoll", and actors are keyed, not simulated. — [director-desk.md](https://github.com/sloth-os/3D-Editor/blob/main/docs/director-desk.md)
 
 #### Physics as a judge or reward for generated human video
 - **PhyMotion** (arXiv 2605.14269, v2 20 Nov 2026; preprint) lifts generated clips to SMPL-X (GVHMR), retargets them to a MuJoCo humanoid and scores three axes:
@@ -377,7 +377,7 @@ A physically valid previz therefore removes errors the previz would import, but 
 
 #### Errors in the conditioning signal: carried, ignored or repaired (new evidence beyond ClayBench, PAM, Uni3C)
 - **Carried:**
-  - rideo's own design notes state that a take re-rendered from the previz "re-renders the clip's collisions with it". — [rideo previz.md](/home/ubuntu/rideo/docs/design/previz.md)
+  - rideo's own design notes state that a take re-rendered from the previz "re-renders the clip's collisions with it". — [rideo previz.md](../../docs/design/previz.md)
   - PhysCtrl's model follows the tracks but may ignore those that clash with appearance cues. — [PhysCtrl](https://arxiv.org/html/2509.20358v2)
 - **Dropped:** KineMask conditions only on initial velocity and leaves collisions to the model. It reports that low objects may ignore others "so no collision forms": contact the signal does not spell out is not reliably produced. — [KineMask](https://arxiv.org/html/2510.02284v2)
 - **Repaired:**
@@ -432,7 +432,7 @@ A physically valid previz therefore removes errors the previz would import, but 
   - — [arXiv 2603.19607](https://arxiv.org/html/2603.19607)
 - **PhyMotion** shows a hand passing through the hip that VideoPhy still scored highly. Contact (sliding, sinking, floating, balance) is the weakest axis for all six Wan-family models tested. — [PhyMotion](https://arxiv.org/html/2605.14269)
 - **New 2026 benchmarks add interpenetration checks:** CodeV's "Body Integrity" (limbs keep shape; bodies do not pass through objects) and FORGE-Bench deductions for interpenetration and floating objects. — [CodeV arXiv 2612.07890](https://arxiv.org/html/2612.07890); [FORGE-Bench arXiv 2612.13637](https://arxiv.org/pdf/2612.13637) (search excerpts)
-- **In rideo's hiking film,** takes animated from frames showed no clipping. Their physics faults were the model's own: "a weightless walk, a mushy paw, a hop with a jump in scale". — [rideo previz.md](/home/ubuntu/rideo/docs/design/previz.md)
+- **In rideo's hiking film,** takes animated from frames showed no clipping. Their physics faults were the model's own: "a weightless walk, a mushy paw, a hop with a jump in scale". — [rideo previz.md](../../docs/design/previz.md)
 
 ### Inferences
 - The evidence that a physically valid simulation improves plausibility is real but narrow. It comes from:
@@ -471,9 +471,9 @@ These keep the previz from exporting its own errors into re-rendered takes, whic
   - Straight-line walks with no routing.
   - Keyed, unsimulated actors.
   - 1–2 cm planted-foot drift.
-  - Props that glide into hands. — [director-desk.md](/home/ubuntu/3D-Editor/docs/director-desk.md)
-- **What the editor already has:** GJK/EPA, sweep-and-prune, convex-hull and capsule shapes, deterministic simulation, FABRIK IK with pole targets, and rigged mannequins with one mesh part per bone. — [features.md](/home/ubuntu/3D-Editor/docs/features.md); [architecture.md](/home/ubuntu/3D-Editor/docs/architecture.md); [director-desk.md](/home/ubuntu/3D-Editor/docs/director-desk.md)
-- **Measured on the hiking film:** about 21 contact issues among 644 previz review issues (8 of 102 criticals), a third penetration and two thirds missing contact. Takes from frames showed no clipping, while re-rendered takes carry the clip's collisions. — [rideo previz.md](/home/ubuntu/rideo/docs/design/previz.md)
+  - Props that glide into hands. — [director-desk.md](https://github.com/sloth-os/3D-Editor/blob/main/docs/director-desk.md)
+- **What the editor already has:** GJK/EPA, sweep-and-prune, convex-hull and capsule shapes, deterministic simulation, FABRIK IK with pole targets, and rigged mannequins with one mesh part per bone. — [features.md](https://github.com/sloth-os/3D-Editor/blob/main/docs/features.md); [architecture.md](https://github.com/sloth-os/3D-Editor/blob/main/docs/architecture.md); [director-desk.md](https://github.com/sloth-os/3D-Editor/blob/main/docs/director-desk.md)
+- **Measured on the hiking film:** about 21 contact issues among 644 previz review issues (8 of 102 criticals), a third penetration and two thirds missing contact. Takes from frames showed no clipping, while re-rendered takes carry the clip's collisions. — [rideo previz.md](../../docs/design/previz.md)
 - **Off-the-shelf primitives that could serve:**
   - swept-shape TOI with start-overlap detection (Rapier `castShape`, TOI 0 = already penetrating);
   - point-inside tests (Rapier `projectPoint` `isInside`);

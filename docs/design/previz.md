@@ -411,19 +411,20 @@ film's own tests agree:
   0.952 on hosted models, Wan 3.0 among them ([ProxyGenBench](https://arxiv.org/html/2611.34457v1)). Clay references
   raised the staging checks of every model tested and lowered the "finished appearance" of two of three
   ([ClayBench](https://arxiv.org/html/2611.40848)). Both are preprints judged by models.
-- **A re-rendered clip loses speech and finish.** The hiking film's scene 1 (December 10, 2026, one review each):
-  takes re-rendered from the colour previz scored 4.7, takes animated from frames drawn without it 5.8; dialogue 3
-  against 9, physics and realism 4 against 6.
+- **A re-rendered clip costs physics.** One review of the hiking film's scene 1 (December 10, 2026) scored takes
+  re-rendered from the colour previz 4.7 and takes animated from frames drawn without it 5.8, dialogue 3 against 9.
+  Three watches each on scenes 1–3 put the routes level ([tests](#tests-of-the-methods)): the re-render had the lowest
+  physics score, and its dialogue scored 8 on two scenes of three.
 - **Light does not carry by itself.** Continuity scored 3 in both: every frame and take lit its shot its own way
   ("Golden-hour backlight replaces the morning front light"). The desk's clips already shade with one sun fixed in the
-  world (from the scene's time of day, with cast shadows), but no prompt says where it is, and a frame drawn on its
-  previz is asked for "richer lighting".
+  world (from the scene's time of day, with cast shadows), but no prompt said where it is, and a frame drawn on its
+  previz is asked for "richer lighting". Saying it in every prompt did not stop the flips either.
 - **Strict control costs naturalness.** Seven of ten professionals chose PrevizWhiz's "Faithful" setting over
   "Strict" ([PrevizWhiz](https://arxiv.org/html/2602.03838v1)); ProxyGenBench limits its proxy video to motion,
   camera placement and timing.
 
 Four settings choose what the previz carries (`settings.previz`, Overview → Settings → Director's desk). Each keeps
-today's behaviour by default until the [tests](#tests-of-the-methods) decide:
+today's behaviour by default; the [tests](#tests-of-the-methods) found none that scores better than it:
 
 | Setting | Values | What it does |
 |---|---|---|
@@ -473,12 +474,46 @@ review and a new take fix the rest.
 
 ### Tests of the methods
 
-Each method is tried on whole scenes of the hiking film (`prj_01m8kpnkh8r5rcg2`, branch `agile`), arm by arm on the
-same staging, plan and cast: the scene's frames drawn (the storyboard review, three judge answers averaged), approved,
-each shot's take made from them, and the scene watched by `clip.review` without fixes, three times for each arm, every
-watch reported and their mean compared. Arms: **A** frames from words and references, takes from frames (the 5.8
-route); **B** A with `facts`; **C** B with frames drawn on the previz, `frameGuide: loose`; **D** C with `takes: route`
-and `videoGuide: motion` (only the routed shots get new takes).
+Each method was tried on scenes 1–3 of the hiking film (`prj_01m8kpnkh8r5rcg2`, branch `agile`, December 10, 2026),
+arm by arm on the same staging, plan and cast: the scene's frames drawn where the arm needs them (the storyboard
+review, three judge answers averaged) and approved, one take made for each shot, and the scene watched by
+`clip.review` without fixes three times, every watch kept and their mean compared. Arms: **V** the defaults, every take
+re-rendered from the previz (the newest such take of each shot, the missing ones made); **A** frames from words and
+references, takes from frames (the 5.8 route; scene 1 only, its takes already made); **B** A's route with `facts`;
+**C** B with frames drawn on the previz, `frameGuide: loose`; **D** C with `takes: route` and `videoGuide: motion`
+(only the routed shots get new takes).
+
+| Arm | Scene 1 | Scene 2 | Scene 3 | Mean | Storyboard review | Cost |
+|---|---|---|---|---|---|---|
+| V, re-rendered (defaults) | 5.17 (5.3, 4.6, 5.6) | 6.27 | 5.93 | 5.79 | | $6.78 (2 new takes) |
+| A, frames from words | 5.77 (5.7, 5.9, 5.7) | | | | | $0.02 (the watches) |
+| B, A with `facts` | 5.33 | 5.90 | 6.03 | 5.75 | 6.4, 5.2, 6.4 | $40.66 |
+| C, B with `frameGuide: loose` | 5.90 | 5.73 | 5.77 | 5.80 | 6.8, 5.9, 6.6 | $44.02 |
+| D, C with `takes: route`, `videoGuide: motion` | 5.13 | 5.97 | 5.60 | 5.57 | C's | $15.74 (6 new takes) |
+
+- **No method moved the scene.** Paired with V on the same scene, B averaged −0.04, C +0.01 and D −0.22, each
+  difference changing sign or size from scene to scene; the scenes themselves spread from 5.1 to 6.3, and three
+  watches of one cut up to 1.0.
+- **Drawing on the previz helps the boards, not the takes.** Loose previz frames beat frames from words on all three
+  storyboard reviews (6.43 against 6.00 on average), and their takes scored the same (5.80 against 5.75). Their
+  takes' reviews named fewer set pieces changing size or shape (0.7–0.8 a watch against 1.2).
+- **The facts did not carry the light.** Reviews named a light that changes between shots 0.9–1.8 times a watch with
+  the light sentence (B, C, D) and 1.0–1.3 times without it (V, A): "Sun jumps from frame left to frame right at the
+  cut".
+- **The re-render's cost is physics, not speech.** V had the lowest physics score (5.11 against 5.44–6.0) and the most
+  physics issues (2.6 a watch against 0.7–1.7), while its dialogue scored 8 and 8.3 on scenes 2 and 3; scene 1's
+  (5.7 against A's 8.3) did not repeat, and three watches put that scene's gap at 0.6, not one review's 1.1.
+- **The motion guide let a stand-in through.** One routed take walked "two humanoid mannequins" through the trail
+  (critical), and D's two routed shots took scene 1 down 0.8 against C's takes of the same shots.
+- **Continuity is a third of every arm's issues** (163 of 544): set pieces that change size or shape between shots
+  ("Sign changes size and points the wrong way"), light that flips at a cut, blocking that resets, a character drawn
+  twice in an over-the-shoulder shot. Every method here shapes one shot at a time; none hands a shot's set, light or
+  blocking to the next.
+- Every take cost $0.28 a second of video, so a scene's full set of new takes (about 50 s) cost $12.6–15.7; the
+  frames' images are not metered. Contact and clipping issues ran 0.6–1.7 a watch in every arm.
+
+The defaults stay. The next tests go after continuity between shots (one location plate every shot of a scene sees,
+set pieces drawn from one reference each) and are judged the same way: paired, three watches an arm.
 
 ## Configuration
 

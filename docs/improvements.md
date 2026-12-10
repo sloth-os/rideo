@@ -624,8 +624,9 @@ scene from rideo's brief, the planned layouts included, and says for each shot w
 
 Seventy-three rounds staged the hiking film (*Sammy and Rosie go hiking*, 11 scenes) on the director's desk and held
 the previz review near 6/10; one scene's takes re-rendered from the previz scored 4.7 against 5.8 for takes animated
-from frames drawn without it. A research review and the tests it asked for
-([what the previz carries](design/previz.md#what-the-previz-carries-into-frames-and-takes)) left these open:
+from frames drawn without it in one review, level with them in three watches on three scenes. A research review and
+the tests it asked for ([what the previz carries](design/previz.md#what-the-previz-carries-into-frames-and-takes),
+[the tests](design/previz.md#tests-of-the-methods)) left these open:
 
 **68. A scene review that decides on one watch** (S) — the same seven takes, watched twice, scored 5.8 and 5.8 with
 dimensions up to two points apart (continuity 3 and 4, dialogue 9 and 7), and the fix round after it (three shots
@@ -636,8 +637,10 @@ second, paired watch prefers the scene with it.
 
 **69. Light the takes are not told** (S) — continuity scored 3 in both routes: each frame and take lit its shot its own
 way, while the desk knew where the sun stood and wrote it per shot ("Light: the sun comes from the right."). `facts`
-now passes it on. *Still:* a light gate: a take whose key light disagrees with the desk's side made again, and the
-scene review told each shot's expected light, since a reverse angle rightly turns a front light into a backlight.
+now passes it on, and that alone did not help: with it, reviews named a light that changes between shots 0.9–1.8
+times a watch, without it 1.0–1.3. *Still:* a light gate: a take whose key light disagrees with the desk's side made
+again, and the scene review told each shot's expected light, since a reverse angle rightly turns a front light into a
+backlight.
 
 **70. Clipping the desk does not look for** (S–M, the 3D-Editor) — about 21 of 644 previz review issues over 25 rounds
 (8 of 102 criticals) were bodies in set pieces or each other, or contact that never happens. The desk's checks read
@@ -645,7 +648,15 @@ bodies at three frames a shot and never limbs, and walks are not routed
 ([the 3D-Editor's limits](design/director-desk.md)). A probe on the film's eleven staged scenes (December 10, 2026:
 arm and leg points every second frame against the set pieces' geometry, `stand.ts pointInside`, and against the other
 actors' torsos) found 48 runs of a limb inside a set piece or another body in 8 scenes, none reported by the desk's
-checks and 13 of them between the frames it checks, in 18 s of CPU: a forearm propped into the summit rock, shins stretched along a log and into it, a
-shin through the arched footbridge's deck mid-step. *How:* that test in `desk.check` (every few frames, limbs
-included), a capsule per bone against the other actors, and walks routed round set pieces and each other before they
-are keyed; no physics simulation of the figures.
+checks and 13 of them between the frames it checks, in 18 s of CPU: a forearm propped into the summit rock, shins
+stretched along a log and into it, a shin through the arched footbridge's deck mid-step. *How:* that test in
+`desk.check` (every few frames, limbs included), a capsule per bone against the other actors, and walks routed round
+set pieces and each other before they are keyed; no physics simulation of the figures.
+
+**71. Continuity between shots** (M) — the largest category of issues in every route tested, 163 of 544 in 39 watches
+of scenes 1–3: set pieces that change size or shape from shot to shot ("Sign changes size and points the wrong
+way"), light that flips at a cut, blocking that resets, a character drawn twice in an over-the-shoulder shot. Facts in
+the prompts, frames drawn on the previz and re-rendered takes all left it at 3.3–4.2/10: each shapes one shot, and no
+shot is made from the one before. *How:* one location plate a scene's shots all see (the desk's set rendered lit,
+restyled once), set pieces drawn from one reference each, and a shot that continues an action started from the end
+of the last; each tried as the arms were, paired, three watches an arm.

@@ -99,8 +99,8 @@ Light reaches a generator in two ways. The first is a physically structured sign
   - **Not documented:** a lighting parameter, and multi-shot output.
   - **Cost:** Prime is 8, 16 and 31 credits per second at 480p, 720p and 1080p, and reference seconds count toward the bill.
 - Comfy's hub lists a Prime image-to-video model (first frame plus an optional last frame) and a separate Prime reference-to-video model. Comfy's Japanese reference says an audio URL can't be combined with `reference_video_urls`. Lighting appears only as prompt text (search summary). — [Comfy hub](https://comfy.org/hub/models/wan-3-0-prime-image-to-video.md); [Comfy JP reference](https://docs.comfy.org/ja/development/comfy-router/models/wan/wan3-0-video-prime/code); [Runware schema](https://runware.ai/docs/models/alibaba-wan3-0-prime)
-- Rideo's own test on November 29, 2026: `wan3.0-video-prime` re-rendered one staged shot (two figures walking a forest trail toward a tracking camera, 5 s, 1280×720) from two reference images and the previz line. The take kept "every tree, bush and rock, the camera's move, both walkers' paths and gait and the light of the clay render", and drew the two pandas of the references. — [docs/design/director-desk.md](/home/ubuntu/rideo/docs/design/director-desk.md) (lines 352–357)
-  - The prompt that worked asked to change "nothing except materials and colors". — [project memory, previz-clay-rerender.md](/home/ubuntu/.claude/projects/-home-ubuntu-rideo/memory/previz-clay-rerender.md)
+- Rideo's own test on November 29, 2026: `wan3.0-video-prime` re-rendered one staged shot (two figures walking a forest trail toward a tracking camera, 5 s, 1280×720) from two reference images and the previz line. The take kept "every tree, bush and rock, the camera's move, both walkers' paths and gait and the light of the clay render", and drew the two pandas of the references. — [docs/design/director-desk.md](../../docs/design/director-desk.md) (lines 352–357)
+  - The prompt that worked asked to change "nothing except materials and colors". — project memory, previz-clay-rerender.md
 
 ### Inferences
 - Hosted Wan 3.0 sees light only as pixels and words. That leaves four ways to carry light into it:
@@ -161,23 +161,23 @@ In rideo the cause is specific. Storyboard frames drawn on a previz (prompt vers
   - Vendor FAQs and practitioner posts suggest anchoring on an establishing shot or the previous clip and writing a lighting plan first. — [invideo FAQ](https://invideo.io/faq/how-do-you-maintain-consistent-lighting-across-multiple/)
 
 **Why light flips: rideo's own evidence**
-- Generating a whole scene in one multi-shot request "keeps the light, the set and the faces continuous across cuts". — [docs/design/multi-shot.md](/home/ubuntu/rideo/docs/design/multi-shot.md)
+- Generating a whole scene in one multi-shot request "keeps the light, the set and the faces continuous across cuts". — [docs/design/multi-shot.md](../../docs/design/multi-shot.md)
   - Two remakes of scene 7 made from new keyframes "came back at sunset and among rocks that the sequence did not have".
   - Remakes started from the sequence segment's own first frame keep "the sequence's light, water and props".
-- Prompt words leak light even when a first frame is given. The swimming film's style said "a warm orange sunset glow in the final scenes", and 4 of the 8 morning takes of its pilot ended at sunset. Since then, frame-started video prompts leave out the style's palette and lighting, and the time of day is kept out of the style. — [docs/design/continuity.md](/home/ubuntu/rideo/docs/design/continuity.md) (lines 174–178)
-- Storyboard frames drawn without a scene reference drift. The swimming demo drew 16 frames of two scenes with no reference; the storyboard review scored their continuity 5 in all three rounds, and "the shoreline and the sun swapped sides". — [docs/design/storyboard.md](/home/ubuntu/rideo/docs/design/storyboard.md) (lines 85–90)
-- The keyframe path has a scene reference frame. Each later shot's keyframe gets the first shot's keyframe as one more image, with: "The last image is the scene reference: match its place, light, weather and colours, not its composition or people." Video requests do not get it, because their keyframe is already the first frame. — [docs/design/continuity.md](/home/ubuntu/rideo/docs/design/continuity.md) (lines 236–246)
-- Prompt version 4, which new projects get as part of version 5, removes it for the previz path: "frames drawn from a previz are drawn without the scene's opening frame". — [docs/design/continuity.md](/home/ubuntu/rideo/docs/design/continuity.md) (line 19)
+- Prompt words leak light even when a first frame is given. The swimming film's style said "a warm orange sunset glow in the final scenes", and 4 of the 8 morning takes of its pilot ended at sunset. Since then, frame-started video prompts leave out the style's palette and lighting, and the time of day is kept out of the style. — [docs/design/continuity.md](../../docs/design/continuity.md) (lines 174–178)
+- Storyboard frames drawn without a scene reference drift. The swimming demo drew 16 frames of two scenes with no reference; the storyboard review scored their continuity 5 in all three rounds, and "the shoreline and the sun swapped sides". — [docs/design/storyboard.md](../../docs/design/storyboard.md) (lines 85–90)
+- The keyframe path has a scene reference frame. Each later shot's keyframe gets the first shot's keyframe as one more image, with: "The last image is the scene reference: match its place, light, weather and colours, not its composition or people." Video requests do not get it, because their keyframe is already the first frame. — [docs/design/continuity.md](../../docs/design/continuity.md) (lines 236–246)
+- Prompt version 4, which new projects get as part of version 5, removes it for the previz path: "frames drawn from a previz are drawn without the scene's opening frame". — [docs/design/continuity.md](../../docs/design/continuity.md) (line 19)
   - A previz-path frame gets the previz poster as "the approved previz of this frame (its structure only)".
-  - It is asked to "finish it: clean line art, full colour, richer lighting, rendering and post-processing in the film's look … no clay, grey or untextured surface left". — [docs/design/previz.md](/home/ubuntu/rideo/docs/design/previz.md) (lines 390–397)
-- The previz's default `colour` look renders "the clay's matte surfaces and plain light". — [docs/design/previz.md](/home/ubuntu/rideo/docs/design/previz.md) (line 315)
-  - The desk's stage brief carries "the set, its sun and landmarks". — [docs/design/previz.md](/home/ubuntu/rideo/docs/design/previz.md) (line 89)
-  - `set.timeOfDay` maps the scene's words to a desk setting. Dawn, sunrise and early morning map to `dawn`; golden or magic hour to `golden_hour`; dusk, sunset and evening to `dusk`; morning to `morning`; and so on. Anything else, such as "day", becomes null, which means "the desk's daylight". — [docs/design/director-desk.md](/home/ubuntu/rideo/docs/design/director-desk.md) (line 166)
-  - Every written scene records continuity including "the light (where the sun is)". — [docs/design/continuity.md](/home/ubuntu/rideo/docs/design/continuity.md) (lines 42–43)
+  - It is asked to "finish it: clean line art, full colour, richer lighting, rendering and post-processing in the film's look … no clay, grey or untextured surface left". — [docs/design/previz.md](../../docs/design/previz.md) (lines 390–397)
+- The previz's default `colour` look renders "the clay's matte surfaces and plain light". — [docs/design/previz.md](../../docs/design/previz.md) (line 315)
+  - The desk's stage brief carries "the set, its sun and landmarks". — [docs/design/previz.md](../../docs/design/previz.md) (line 89)
+  - `set.timeOfDay` maps the scene's words to a desk setting. Dawn, sunrise and early morning map to `dawn`; golden or magic hour to `golden_hour`; dusk, sunset and evening to `dusk`; morning to `morning`; and so on. Anything else, such as "day", becomes null, which means "the desk's daylight". — [docs/design/director-desk.md](../../docs/design/director-desk.md) (line 166)
+  - Every written scene records continuity including "the light (where the sun is)". — [docs/design/continuity.md](../../docs/design/continuity.md) (lines 42–43)
 - Rideo's gate checks:
   - The continuity check, which compares a take with the scene reference frame on place, light, weather and palette, is advisory: it "never" fails an attempt.
-  - The temporal check fails a take whose ffmpeg scene score inside the shot reaches 0.45. — [docs/design/continuity.md](/home/ubuntu/rideo/docs/design/continuity.md) (line 257)
-- In rideo's clay re-render work, each redraw brought new random faults, including "a sun glow" where the sky drew a sun. — [project memory, previz-clay-rerender.md](/home/ubuntu/.claude/projects/-home-ubuntu-rideo/memory/previz-clay-rerender.md)
+  - The temporal check fails a take whose ffmpeg scene score inside the shot reaches 0.45. — [docs/design/continuity.md](../../docs/design/continuity.md) (line 257)
+- In rideo's clay re-render work, each redraw brought new random faults, including "a sun glow" where the sky drew a sun. — project memory, previz-clay-rerender.md
 
 **Practices that fix it: external sources**
 - The same practitioner post (untested) recommends:
@@ -254,8 +254,8 @@ Each of these needs its own trained conditioning branch, and hosted Wan 3.0 has 
   - An intralogistics benchmark reports that blur at weight 0.1 plus edges at 0.4 anchors the layout and general look while leaving lighting and surface detail open. — [arXiv 2610.28432](https://arxiv.org/pdf/2610.28432)
   - NVIDIA's blog pairs vis with edges for day-to-night relighting (search summary). — [NVIDIA blog](https://developer.nvidia.com/blog/how-to-scale-data-generation-for-physical-ai-with-the-nvidia-cosmos-cookbook)
   - NVIDIA's VSS 3.2.0 docs name Cosmos 3 as Transfer 2.5's successor, with blur among its Generator controls (search summary). — [NVIDIA VSS docs](https://docs.nvidia.com/vss/3.2.0/warehouse-docs/Sim2Real-Data-Transfer.html)
-- Rideo: Wan 3.0 Prime, given the clay previz, two reference images and "nothing except materials and colors", kept the light and drew the pandas. — [docs/design/director-desk.md](/home/ubuntu/rideo/docs/design/director-desk.md); [project memory](/home/ubuntu/.claude/projects/-home-ubuntu-rideo/memory/previz-clay-rerender.md)
-- Rideo's colour previz look is "the clay's matte surfaces and plain light". — [docs/design/previz.md](/home/ubuntu/rideo/docs/design/previz.md)
+- Rideo: Wan 3.0 Prime, given the clay previz, two reference images and "nothing except materials and colors", kept the light and drew the pandas. — [docs/design/director-desk.md](../../docs/design/director-desk.md); project memory
+- Rideo's colour previz look is "the clay's matte surfaces and plain light". — [docs/design/previz.md](../../docs/design/previz.md)
 
 ### Inferences
 - For rideo's reference-video path, the previz already is the light pass; it just carries plain light. Rendering a directional sun with cast shadows into the colour previz should transfer the sun's direction and the shadows' direction the same way "the light of the clay render" transferred, with no new model.
