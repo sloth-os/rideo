@@ -122,6 +122,13 @@ configuration). A project chooses HappyWan with `settings.models.video: "happywa
 whichever model on the list ranks first (`balanced`: live health first), so its takes could change models mid-film. Pin
 the projects that must stay on Wan 3.0 before adding HappyWan to the list.
 
+mm-gateway `0c45eeb` on, `parameters.operation` asks a model to `edit` the request's first video (as the prompt
+says) or `extend` it (before or after, as the prompt says): HappyWan's `reference_task_type`. Only models whose
+limits say `supports_video_edit` or `supports_video_extension` get one. A poll then reports the seconds made as
+`usage.duration_seconds` and the seconds of input video read as `usage.input_duration_seconds`; HappyWan bills both.
+Before it, a Wan 3.x or HappyWan task reported no duration at all. What one request per scene does for HappyWan's
+continuity is in [multi-shot.md](multi-shot.md#happywan-the-scene-in-one-request-in-reference-mode-measured).
+
 ## Proxy usage (LLM, vision, STT, embeddings)
 
 ```ts

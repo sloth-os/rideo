@@ -660,3 +660,14 @@ the prompts, frames drawn on the previz and re-rendered takes all left it at 3.3
 shot is made from the one before. *How:* one location plate a scene's shots all see (the desk's set rendered lit,
 restyled once), set pieces drawn from one reference each, and a shot that continues an action started from the end
 of the last; each tried as the arms were, paired, three watches an arm.
+
+**72. A scene in one HappyWan request, in reference mode** (M) — made directly on HappyWan (December 10, 2026), the
+hiking film's scene 1 in one request with two views of each character and the location and prop as references
+cut on plan and kept its set, light, faces and costumes across all seven cuts in both takes made; the same scene
+as seven requests broke at the cuts, and one request from a first frame drifted
+([measured](design/multi-shot.md#happywan-the-scene-in-one-request-in-reference-mode-measured)). Rideo's sequences
+for `exclusive_frames_and_references` models do the drifting thing: the first shot's frame, no references, shots of
+at most 5 s. *How:* for a model whose limits allow a scene's length (`max_duration_seconds`, `max_shots`), plan and
+generate the scene as one group in reference mode: every character's views, the location and the props as
+reference images named in the prompt, each shot's sides of the set pieces in its line, no storyboard frame as the
+start; split at the cuts as now, and make two takes of a scene to keep the better.

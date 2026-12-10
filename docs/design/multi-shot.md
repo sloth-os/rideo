@@ -62,6 +62,28 @@ bright voice: "…" Lip sync.`), and the sound line follows the cast ("No BGM, n
 sequence is silent and each shot's lines are spoken by TTS (below). One voiced Wan 3.0 sequence of five shots and five
 lines put every line, word for word and in the right voice, inside its own shot ([improvement 50](../improvements.md)).
 
+## HappyWan: the scene in one request, in reference mode (measured)
+
+Tested directly against mm-gateway on December 10, 2026 (no studio jobs; scene 1 of the hiking film, 7 shots and 4
+lines in 27 s; every frame read by eye, no vision model), HappyWan held a scene together only when the whole
+scene went in one request **with references and no frame**:
+
+| How the scene was asked for | What the cuts kept |
+|---|---|
+| One request, two views of each character, the location and the prop as reference images (Image 1–6) | every shot on plan (cuts within 0.2–0.5 s of their times), the same sign, trail, pines, light, faces and costumes across all seven cuts, each line in its own shot and the wordless shots silent; of two takes of the same request, one clean and one with a second-long crossing at the start of a walk |
+| The same with one view of each character | as above, but a walk crossed in front of the other panda |
+| One request from a first frame (a Seedream still of the scene), no references | the look drifted to another plush style by the third shot, the sign grew a second plank, clouds came and went |
+| The same references plus the still as Image 5 | the still's mistake (a sign at waist height) in every shot |
+| Seven requests, one a shot, the same references | each shot good alone; across cuts the sign changed sides, a sun flare came and went and the blocking reset |
+
+The request that worked: the style, the place and its light, who is in which image ("Sammy is the panda in Image
+1 and Image 2"), the voices, "Only the panda who has a line in a shot speaks" and the sound (no music), then the
+shots as `Shot N [start-end s]:` lines, each with its framing, every character's side of the set piece, the action
+and the line (`says: "…"`); 1080P, sound on. Two takes of it took 10 and 22 minutes; HappyWan has no seed, so a
+scene is best made twice and the better take kept. This is the opposite of the sequences above for models with
+`exclusive_frames_and_references`, which keep the first shot's frame and drop the references: on HappyWan that is
+the request that drifted ([improvement 72](../improvements.md)).
+
 ## Splitting and verification
 
 The result is analysed with the shared scene-change filter (`select='gt(scene,0.3)',showinfo`, parsed by
