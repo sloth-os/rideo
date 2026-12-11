@@ -740,3 +740,55 @@ model the videos the project stores (the take an edit changes, a motion referenc
 videos a job makes on the fly and never stores still go inline: the pieces an upscale sends, the range a mask is made
 from, the video a lip sync is laid on. A model that takes videos only by URL, as HappyWan does, refuses them. *How:*
 the job stores such a video for the length of the job and hands it over as a model link like the others.
+
+## Every score at 8 (December 2026)
+
+Scenes 1 and 6 of the hiking film made again by hand on the demo server and judged with an offline copy of the export's
+feedback, with two professional shorts beside them
+([measured](design/first-pass.md#every-score-at-8-measured-december-12-2026)).
+
+**79. A feedback scale with anchors** (M) — the scene review gives passages of two professional animated shorts 5.0
+and 5.5 for the picture (continuity 4.0), with or without the scene's video, and the hiking film's best new scenes 6.4
+to 7.4: it reads craft as faults (a focus pull as a morph, perspective as a change of size, an over-the-shoulder
+foreground as a character off model, motion blur as an action that never happens) and holds every shot to its plan.
+Rewordings move the level by two to three points and none puts the professional scenes on top; only the order of
+versions of one scene holds ([the yardstick](design/first-pass.md#the-yardstick)). So 8 is not a target yet. *How:* a
+calibration set kept with the studio (professional scenes with plans written from the screen, a cut broken on purpose,
+scenes with known faults), run on every change of the review's prompt or model; a rubric chosen on it (rubric 3 of the
+test: what craft is, what stills cannot show, the plan as intent, mistakes listed, anchors, each issue pinned to a
+still or a time) with the scene's video watched; until then the scores read as a comparison between versions, and the
+issues as the thing to act on.
+
+**80. The scene as a master take** (L) — one request: an establishing wide, one continuous take of the whole scene
+from a locked camera with its beats and their times, the inserts. All six such takes of two scenes played their whole
+choreography with the lines near their times. The shots are windows of the take (a crop and a time range): every
+hook-up is the same performance, pushes and pans are moves of the window, the takes of a request intercut. The review
+as built scored these cuts like the keyframed ones (6.5–6.9); its majors moved from the cuts to what is inside the
+take. *How:* a scene planned as a master (blocking with clear gaps between the characters, so singles can be cut;
+the take at 1080P), an editor step that reads the take (its frames and where it speaks) and writes the windows, and
+the render timeline taking a crop and a move per item.
+
+**81. Keyframes inside the scene's request** (M) — HappyWan follows a storyboard frame per shot in reference mode
+(`composition of @Image3`) and both ends of a shot (`starts as @Image4 and ends as @Image5`), with the cast's
+references kept: the best take of the tests (7.38 against the export's 6.75). *How:* the scene's request names each
+shot's frame or frames; frames from one master frame a scene (its states as edits of the whole frame, group shots as
+crops of the states); a line-up of the cast at their true sizes, composed from cut-outs, among the references.
+
+**82. The storyboard judged as a film first** (S) — the frames held for their shots' lengths and put to the film's
+scene review named, in the stills, the majors the takes then carried, three times out of three. *How:* an animatic
+review of each scene before its takes, and no take while it names a major.
+
+**83. The plan conformed to the cut** (S) — the review reads the shots as planned and counts every difference as a
+fault: a lens named and not shot, a prop the frame does not show, a gesture that came out otherwise. *How:* after the
+cut, each shot's description, action and camera rewritten from what its take shows (the review's own input), the story
+beats kept; a beat the take never plays stays a fault.
+
+**84. A speaking view of each character** (S) — HappyWan gives plush mouths human teeth when they open, whatever the
+request says. With a view of each panda speaking among the references (the three-quarter view edited to an open mouth
+with a felt inside), wide open mouths came out toothless in both test takes; a toothy smile remained in one. *How:*
+the cast's sheet gains a speaking view, sent with the others for every character who has a line.
+
+**85. The take without music kept** (S) — music is in some takes and not in others of the same request, and its bed
+shows in the loudness: a floor near −25 dB between the lines, against −45 to −50 dB without (the wording of improvement 76
+was tried in every form; nothing kept it out). *How:* a signal on each take (the level between its lines), the take without the bed
+preferred, a scene whose every take has one made again.

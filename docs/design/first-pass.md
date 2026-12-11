@@ -1752,7 +1752,9 @@ that failure: the same set, light, faces and costumes across all its cuts, every
 shot, and the same holds across three scenes made in parallel with one film-look line
 ([measured](multi-shot.md#happywan-the-scene-in-one-request-in-reference-mode-measured),
 [a film longer than 45 s](multi-shot.md#a-film-longer-than-45-s-measured)). Read frame by frame, the best takes reach 8
-on every picture dimension: storytelling, continuity, character, motion, physics, finish, camera and cutting.
+on every picture dimension: storytelling, continuity, character, motion, physics, finish, camera and cutting. That
+was the eye's reading: the film's own judge, run on the same takes the next day, scored them 6.0 to 6.3
+([measured](#every-score-at-8-measured-december-12-2026)).
 
 What is not yet shown, and what each needs:
 
@@ -1764,7 +1766,9 @@ What is not yet shown, and what each needs:
 | The stages before the video | screenplays 8.1–8.2 with feasibility 7–7.7, storyboards 6.6–7.3 | the screenplay told what HappyWan can film (45 s, references, no first frame); storyboards drawn as [below](#storyboards-at-8-december-11-2026): short prompts with one light, only the cast in frame, a plate of the empty set, a plan with one geography ([improvement 74](../improvements.md)) |
 
 So 8 on every score is within reach for the film itself, by the scene-in-one-request route; it is not yet a measured
-result of the studio's reviews, and the dialogue and sound dimensions are the least certain.
+result of the studio's reviews, and the dialogue and sound dimensions are the least certain. Measured since: dialogue and
+sound reach 8, and no picture score does on the judge as it stands, for these takes or for a professional film
+([below](#every-score-at-8-measured-december-12-2026)).
 
 
 ## Storyboards at 8 (December 11, 2026)
@@ -1935,3 +1939,118 @@ What it showed:
   cast and its place from shot to shot, as the tests above found by eye, but it follows each shot's plan loosely, and
   the reviews hold every shot to its plan: what is left between these scores and 8 is the take keeping to its shot's
   plan inside the scene's render, which another render does not buy.
+
+
+## Every score at 8, measured (December 12, 2026)
+
+The export's feedback gave the hiking film 5.5, with only dialogue and sound at 8
+([above](#the-hiking-film-in-the-studio-december-11-2026)). What follows was measured on the demo server, through
+mm-gateway, with an offline copy of that feedback run on one scene at a time: the same `feedback.scene` and
+`feedback.listen` prompts and models (`qwen4-max` on three 384 px stills a shot, `qwen3.8-omni-flash` on the scene's
+480p video), three watches averaged. It reproduced the stored review of scene 1 (6.0 against 6.2). A storyboard
+judged twice, one frame apart, gave 6.83 and 6.62: a difference under 0.3 on a scene's picture score (the mean of its eight picture
+dimensions) is noise. Two scenes were worked on: scene 6 (the copy game: four characters, one of them tiny) and scene
+1 (the two pandas at the trail sign). 30 HappyWan requests ($47) and 149 Seedream images ($11.50); the judge's own
+calls are not counted. Takes are 480P unless said.
+
+### What moved a scene
+
+| Route | Scene | Picture | Dialogue | Sound |
+|---|---|---|---|---|
+| The export: the scene in one request from references, no frames | 6 | 6.75 (stored) | | |
+| | 1 | 6.0 | 9.0 | 6.0 |
+| The direct takes of December 10, called 8 by eye | 1 | 6.0–6.3 | 8.3–9.0 | 6.0–8.3 |
+| Storyboard handed over as one grid image / a frame a shot / not at all | 6 | 6.54 / 6.42 / 6.54 | 9.0 / 8.3 / 8.3 | 8.0 / 7.0 / 6.7 |
+| A frame a shot, each drawn alone on the set's plate; two takes | 6 | 6.92, 6.83 | 8.3, 8.7 | 6.7, 7.3 |
+| … the better shot of the two takes, shot by shot | 6 | 7.00 | 9.0 | 8.3 |
+| Keyframes without the cast's references; two takes | 6 | 6.71, 6.50 | | |
+| A start and an end keyframe on the shots that move; two takes | 6 | 6.67, **7.38** | 8.7 | 7.0 |
+| One master frame, its states as edits, the shots as crops; two takes | 6 | 7.21, 6.67 | 7.7, 8.3 | 6.0, 6.3 |
+| A master take, the coverage cut from it (720P); three edits | 6 | 6.83, 6.67, 6.63 | 8.3, 7.7, 8.0 | 8.7, 8.7, 8.3 |
+| … eight edits of three takes | 1 | 6.50–6.92 | 8.3–8.7 | 6.3–7.3 |
+
+The best take (7.38: storytelling 7.3, continuity 6.7, character 8.0, temporal 8.0, physics 7.7, realism 7.3,
+cinematography 7.0, editing 7.0) is 0.6 above the export's scene. Character, temporal and realism reached 8 in some
+take, storytelling only at the still stage; continuity never passed 7.0, and cinematography and editing never passed
+7 in any single watch.
+
+- **Keyframes inside the scene's request.** HappyWan's reference mode takes a storyboard frame per shot
+  (`Shot 3 (0:07–0:11), hard cut, composition of @Image3`): the take keeps the frame's set, light, places and sizes and
+  still acts. Two frames pin a shot's ends (`starts as @Image4 and ends as @Image5`): the action is seen, faces no
+  longer morph at the head of a shot, wides move. The cast's references stay in the request: without them shots open
+  already posed (6.5–6.7). One grid image of the whole storyboard did no better than a frame a shot.
+- **The storyboard judged before any video.** The frames held for their shots' lengths (start 35%, end 65%), put to
+  the film judge as if they were the scene, found in the stills the faults the takes then carried. Three times takes
+  were made from frames it had faulted (one arm of a pose hidden, a stray figure, a paw at a crop's edge); each time
+  those were the takes' majors. The storyboard it scored lowest (5.67, a wrong crop) gave the lowest takes (6.1 and
+  6.5); the storyboards went from 5.71 to 7.04 at the still stage before a frame of video was paid for.
+- **One master frame a scene.** A 4K wide drawn once (the set's plate, the cast, and a line-up of the cast at their
+  true sizes, composed from cut-outs: a redrawn line-up changes the sizes), then each pose as an edit of the whole
+  frame ("Image 1 is this exact frame before the change … change only …"), the group shots as crops of those states,
+  the singles drawn and their end frames edited from their start. Continuity at the still stage rose from 5.0 to 7.0.
+  What the edits get wrong, each seen: "wings" drew feathers; two arms raised in profile read as one; "arms straight
+  up" stretched plush arms; a first master always drew the mother monkey panda-sized; a crop redrawn drifts in light
+  and set, a pure crop does not.
+- **The master take.** One request: an establishing wide, then one continuous take of the whole scene from a locked
+  camera (20 s, its beats written with their times, "no cut inside it"), then any insert. All six such takes of the
+  two scenes played the whole choreography with every line near its time. The scene's shots are then windows of that
+  take (a crop and a time range), so poses, places, set and light hook up at every cut by construction; pushes and
+  pans are moves of the window; the takes of one request intercut; and the plan is written from the cut (what each
+  window shows), not the other way round. Its scores sit in the same band (6.5–6.9): the judge's majors moved from
+  the cuts (poses that reset) to what is inside the take (teeth in an open plush mouth, a finger on a mitten paw, a
+  march with no weight) and to the wides. A window twice as close needs a 1080P take.
+- **Music.** No wording kept it out (once, in every shot, at the head, as a prohibition, with an ambience clip as
+  reference audio), and HappyWan's own edit that removes it cost the dialogue (sound 8.0, dialogue 6.0: stray words).
+  It is in some takes and not in others of the same request: scene 6's first master take has none (sound 8.7), its
+  second has a bed from 10.5 s. The loudness shows it: −45 to −50 dB between lines without music, a floor near −25 dB
+  with it.
+- **Teeth.** "No teeth" in the request changed nothing (teeth in Rosie's mouth on both of her lines). With a speaking
+  view of each panda among the references (the three-quarter view edited to an open mouth with a felt inside), wide
+  open mouths came out toothless in both test takes; a toothy smile remained in one of the two (looked at, not
+  judged).
+- **What did not help.** Picking the better take shot by shot (+0.1); trimming every shot to its action and adding
+  digital push-ins blindly (−0.4); a push-in asked of HappyWan on a three-shot (it pushed the third out of frame);
+  more words about light or sizes.
+
+### The yardstick
+
+Two professional animated shorts were put to the same judge, exactly as a scene of the hiking film is: a passage of
+*Caminandes 3: Llamigos* (28 s, 10 shots) and of *Big Buck Bunny* (44 s, 8 shots), both Blender Foundation, CC BY, each
+with a plan written from what is on screen. Beside them: a cut broken on purpose (lines on the wrong faces, cuts inside
+shots), two scenes of the export, and the three best new cuts (N: the 7.38 take; D, C: master-take edits of scenes 1
+and 6; A: an earlier edit of C's take). Picture score, three watches:
+
+| Judge | Caminandes 3 | Big Buck Bunny | Broken cut | Export s1, s6 | New N, D, C |
+|---|---|---|---|---|---|
+| As built: three stills a shot | 5.00 | 5.46 | 4.54 | 6.0, 6.75 | 7.38, 6.92, 6.63 |
+| As built, watching the scene's video too | 5.29 | 5.21 | 4.75 | 5.92, 6.54 | 6.67, 6.38, 7.00 |
+| Rubric 2 (lenient: no major issue is 8 or more), stills | 7.63 | 7.88 | 6.67 | 7.87, 7.71 | 8.29, 8.29, 8.17 (A) |
+| Rubric 2, watching | 6.96 | 7.67 | 7.21 | 7.87, 8.17 | 8.29, 8.08, 8.21 (A) |
+| Rubric 3 (anchored, craft and mistakes listed), watching | 6.75 | 7.42 | 6.88 | 7.46, 8.04 | 8.21, 7.50, **8.29** |
+
+- **The judge as built gives a professional film 5.** Continuity 4.0 for both shorts. It reads a focus pull as
+  blossoms that morph, a butterfly nearer the lens as a butterfly that changes size, the soft foreground figure of an
+  over-the-shoulder shot as a character off model, motion blur and smear frames as a rescue that never makes contact,
+  grass over feet as a body that floats, and it infers from three stills that an action never happened. Watching the
+  video does not change it. The hiking film's 5.5 is the score of those two films; its best new scenes already score
+  above them. On this scale 8 is not a film a studio could deliver either.
+- **The level is the rubric's.** The same pictures move two to three points with the wording. A rubric that says what
+  craft is and scores from an audience's view (rubrics 2 and 3) lifts the shorts to 7–7.9 and everything else with
+  them; an auditor asked to check each issue of the judge against the picture struck all 49 issues of *Big Buck Bunny*
+  and three in four of the broken cut's as well (9.8). None of the four puts the professional scenes on top. What holds
+  under one rubric is the order of versions of the same scene: the instrument compares, it does not grade.
+- **Under rubric 3 with the video, scene 6's edit C is at 8 on every score**: storytelling 8.0, continuity 8.0,
+  character 8.7, temporal 8.7, physics 8.3, realism 8.7, cinematography 8.0, editing 8.0, and heard on the stock
+  listen: dialogue 8.0, sound 8.3. Scene 1's edits stop at character 6.0–6.3 there: the teeth, which that judge sees
+  at 8.2 s and 18.2 s of the video and the stills judge did not.
+
+### What this leaves
+
+1. The feedback's scale needs anchors before 8 is a target: a calibration set (professional scenes, a broken cut,
+   scenes with known faults) that every change of its prompt or model is run on, and a rubric chosen on it
+   ([improvement 79](../improvements.md)). On the judge as built, no change to the film reaches 8.
+2. The film: the scene as a master take with its coverage cut from it, or keyframed shot by shot, from a storyboard
+   judged first; the plan conformed to the cut; a speaking view of each character; the take without music kept
+   ([improvements 80–84](../improvements.md)). Measured gain on the judge as built: about half a point a scene.
+3. Not shown: a whole film made this way (cross-scene continuity, the film-level review), 1080P takes for the crops,
+   and an editor that chooses the windows itself: they were chosen by hand here, from each take's frames and loudness.

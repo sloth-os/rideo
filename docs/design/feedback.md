@@ -82,6 +82,27 @@ succeeds with the others; without a gateway only signals, `sound` and the retros
 Cost: one vision call per clip plus one text call (a 118-shot film: 21 calls, 118 strips). Listening adds one
 audio-visual call per clip: the panda demo's nine minutes were about 300,000 input tokens, 2–8 minutes a scene.
 
+## What a score is worth
+
+Measured on December 12, 2026 with an offline copy of the scene reviews
+([first pass](first-pass.md#the-yardstick)):
+
+- **The scale has no anchor.** Passages of two professional animated shorts (*Caminandes 3*, *Big Buck Bunny*), each
+  with a plan written from the screen, were reviewed like any scene: 5.0 and 5.5 for the picture, continuity 4.0, the
+  same with the scene's video watched. The review took a focus pull for a morph, a nearer butterfly for a change of
+  size, an over-the-shoulder foreground for a character off model, motion blur for an action that never happens. The
+  hiking film's best new scenes score 6.4 to 7.4 on the same review, above those films: on this scale 8 marks nothing
+  a production can reach.
+- **The level moves with the wording, the order of versions holds.** Rewordings of `feedback.scene` (what craft is,
+  what a still cannot show, the plan as intent, anchors) moved the same pictures by two to three points and none put
+  the professional scenes on top. Under any one wording, versions of the same scene keep their order, within 0.3 of
+  noise at three watches. A scene's scores compare its versions; they do not grade it.
+- **The vision model takes the scene's video** (`watching`), and with it pins faults to a time that three stills
+  miss (teeth in an open plush mouth at 8.2 s and 18.2 s).
+
+What is left to build is a calibration set and a rubric chosen on it
+([improvement 79](../improvements.md)).
+
 ## The document
 
 `feedback/<id>.json`, one per export (`feedbackIdFor(exportId)`: running it again replaces it; the history keeps the
