@@ -85,6 +85,12 @@ With links on, these go as model links:
 Images and audio stay inline. Videos made on the fly and never stored stay inline too: the pieces an upscale sends,
 the range a mask is made from, the video a lip sync is laid on ([improvements](../improvements.md)).
 
+**Measured** (the demo server, December 11, 2026, `auto` on its `https` public URL): a 2 s take of the hiking film
+relit by HappyWan (`take.edit`, `models.edit: happywan`). The job made its model link, the provider fetched the take
+through it four times (each `200`, from the studio's cache), the task took 6 minutes 40 seconds, the take came back
+the same shot in warmer light and passed its check, and the link was revoked when the job ended. Before, the take went
+inline and HappyWan refused it.
+
 ## Surfaces
 
 | Surface | REST | MCP |
