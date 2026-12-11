@@ -104,7 +104,11 @@ light from one side in all of them ([measured](first-pass.md#storyboards-at-8-de
   any of its frames, and a frame drawn on its own (`shot.board`) waits for its scene's plate the same way (one job a
   scene, `plate:<clipId>`).
 - **The plate.** `plateContextOf`: the scene's first shot's scene line, with no sentence naming a character
-  (`sceneLine` with the cast), the place and props of every shot of the scene, nobody. `platePrompt`: the still's
+  (`sceneLine` with the cast), the place and props of every shot of the scene, nobody. Nothing in its words names the
+  cast by kind either (`castKinds`: the last word of a non-human character's kind and its plural, `panda`, `pandas`;
+  people give none, their ethnicity's words colour a set too), and the style keeps none of its clauses that draws a
+  body (fur, ears, a step): the hiking film's first plate, whose scene line spoke of "the pandas' boots" and whose
+  palette of "panda fur", drew two pandas in the empty set. `platePrompt`: the still's
   style, *The scene's set alone, empty: a wide establishing frame at eye height that shows every set piece of the scene
   where it stands. No people, animals or characters anywhere in the picture.*, the scene line, the place and props with
   their descriptions, their reference images in order, and the still's exclusions with people, animals and characters.

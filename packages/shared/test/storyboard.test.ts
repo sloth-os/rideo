@@ -7,6 +7,7 @@ import {
   boardPromptHash,
   boardState,
   type Clip,
+  castKinds,
   checkRequirement,
   chunkGraph,
   compilePlateRequest,
@@ -458,6 +459,53 @@ describe('set plates (docs/design/storyboard.md#set-plates)', () => {
     expect(req.parameters).toMatchObject({ dimensions: { width: 1280, height: 720 }, output_count: 1 });
     // a scene with no place or prop has no set to draw
     expect(plateContextOf(f.clip({ shots: [f.shot()] }), docs)).toBeNull();
+  });
+
+  it('names no one, by name or by kind, and draws no body: a scene about "the pandas\' boots" drew two pandas', () => {
+    const { docs, clip } = plateSetup();
+    const panda = (c: (typeof docs.characters)[string]) => ({
+      ...c,
+      identity: {
+        ...c.identity,
+        gender: '',
+        ethnicity: 'giant panda (stylised plush cartoon, no human features)',
+      },
+    });
+    const pandas = {
+      ...docs,
+      characters: Object.fromEntries(Object.entries(docs.characters).map(([id, c]) => [id, panda(c)])),
+      screenplay: f.screenplay({
+        style: {
+          visual:
+            'High-end animated-feature 3D render with a premium plush-toy finish: dense velvety short fur with soft edges, subtle subsurface scattering in ears and cheeks, rounded shapes, no text anywhere',
+          palette: 'warm cream-white and deep charcoal panda fur, sky blue and khaki, pine green',
+          camera: '',
+          lighting:
+            'soft global illumination, warm skin-and-fur subsurface glow, believable single sun direction',
+        },
+        scenes: [
+          {
+            ...docs.screenplay!.scenes[0]!,
+            continuity:
+              "The sun is low behind the camera. The meadow grass reaches just above the pandas' boots. One trail sign stands where the grass meets the pines. In every walking shot the pandas travel from left to right.",
+          },
+        ],
+      }),
+    };
+    const ctx = plateContextOf(clip, pandas)!;
+    expect(ctx.castKinds).toEqual(['panda', 'pandas']);
+    // people give no kind: "no people" covers them, and an ethnicity's words colour a set too (white daisies)
+    expect(plateContextOf(clip, docs)!.castKinds).toEqual([]);
+    expect(castKinds([{ identity: { ...f.character().identity, gender: '', ethnicity: 'White' } }])).toEqual(
+      [],
+    );
+    const text = platePrompt(ctx);
+    expect(text).not.toMatch(/panda|Sammy|Rosie|\bfur\b|\bears\b/i);
+    // what holds for the place stays: the light, the sign, the look and the palette's other colours
+    expect(text).toContain('The sun is low behind the camera.');
+    expect(text).toContain('One trail sign stands where the grass meets the pines.');
+    expect(text).toContain('High-end animated-feature 3D render with a premium plush-toy finish');
+    expect(text).toContain('palette: sky blue and khaki, pine green');
   });
 
   it('is current while its scene is as it was drawn, and drawn again when the scene or a place changes', () => {

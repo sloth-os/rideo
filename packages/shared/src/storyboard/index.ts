@@ -12,6 +12,7 @@ import {
   sceneLine,
   styleHeader,
 } from '../prompt';
+import type { Character } from '../schemas/character';
 import type { Clip, Shot } from '../schemas/clip';
 import { type ProjectDocs, sortedClips } from '../schemas/documents';
 import type { GatewayImageRequest } from '../schemas/gateway';
@@ -317,18 +318,94 @@ export function plateContextOf(clip: Clip, docs: BoardDocs): ShotContext | null 
     deskFacts: undefined,
     previzColours: undefined,
     castNames: Object.values(docs.characters).map((c) => c.name),
+    castKinds: castKinds(Object.values(docs.characters)),
   };
 }
 
-/** The words of a set plate's request (docs/design/storyboard.md#set-plates). */
+/** A person's gender in an identity: a person is never named by kind (the plate says "no people"). */
+const HUMAN_GENDER =
+  /\b(?:man|woman|men|women|boy|girl|male|female|non-?binary|person|child|teen(?:ager)?)\b/i;
+/** Words an ethnicity ends on that a set is drawn with too (white daisies, a black rock): never a kind. */
+const NOT_KINDS = new Set([
+  'white',
+  'black',
+  'brown',
+  'asian',
+  'african',
+  'european',
+  'american',
+  'hispanic',
+  'latino',
+  'latina',
+  'latinx',
+  'caucasian',
+  'indian',
+  'arab',
+  'eastern',
+  'western',
+  'mixed',
+  'indigenous',
+  'islander',
+  'native',
+  'nordic',
+]);
+
+/**
+ * What a non-human cast is besides their names, as a scene's text calls them (`giant panda (stylised …)` → `panda`,
+ * `pandas`): the last word of each such character's kind (their identity's `ethnicity`, before any bracket), and its
+ * plural. People give none: the plate's "no people" covers them, and their ethnicity's words colour a set too.
+ */
+export function castKinds(characters: Pick<Character, 'identity'>[]): string[] {
+  const kinds = new Set<string>();
+  for (const c of characters) {
+    if (HUMAN_GENDER.test(c.identity.gender ?? '')) continue;
+    const kind = (c.identity.ethnicity ?? '').replace(/\(.*$/, '').trim().split(/\s+/).at(-1)?.toLowerCase();
+    if (kind && /^[a-z-]{3,}$/.test(kind) && !NOT_KINDS.has(kind)) kinds.add(kind).add(`${kind}s`);
+  }
+  return [...kinds];
+}
+
+/** Words that draw a body: a plate's style keeps none of its clauses that has one (fur, ears, a step). */
+const BODY_WORDS =
+  /\b(?:fur|skin|hair|ears?|cheeks?|eyes?|faces?|paws?|hands?|limbs?|steps?|settles?|walks?|poses?)\b/i;
+
+/** A text without its clauses (between commas, semicolons and colons) that name one of these words or a body. */
+function withoutClausesNaming(text: string, words: readonly string[]): string {
+  const named = words.map((w) => new RegExp(`\\b${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i'));
+  const pieces = text.replace(/\.\s*$/, '').split(/([,;:]\s+)/);
+  const out: string[] = [];
+  // the separator after the last clause kept, so `palette: panda fur, sky blue` keeps its colon
+  let pending: string | null = null;
+  for (let i = 0; i < pieces.length; i += 2) {
+    const clause = pieces[i] ?? '';
+    const before = pieces[i - 1] ?? ', ';
+    if (BODY_WORDS.test(clause) || named.some((r) => r.test(clause))) {
+      if (out.length && pending === null) pending = before;
+      continue;
+    }
+    if (out.length) out.push(pending ?? before);
+    pending = null;
+    out.push(clause);
+  }
+  return `${out.join('').replace(/[,;:]\s*$/, '')}.`;
+}
+
+/**
+ * The words of a set plate's request (docs/design/storyboard.md#set-plates): nothing in them names the cast, by name or
+ * by kind, or draws a body, so the set comes back empty (a scene line about "the pandas' boots" drew two pandas).
+ */
 export function platePrompt(ctx: ShotContext, referenceLabels: readonly string[] = []): string {
   const location = (ctx.elements ?? []).find((e) => e.kind === 'location');
+  const kinds = ctx.castKinds ?? [];
   const lines = [
-    styleHeader(ctx.screenplay, ctx.settings, 'still'),
+    withoutClausesNaming(styleHeader(ctx.screenplay, ctx.settings, 'still'), kinds),
     "The scene's set alone, empty: a wide establishing frame at eye height that shows every set piece of the scene where it stands. No people, animals or characters anywhere in the picture.",
   ];
-  // The scene's light and the sentences that hold for its place; none that names someone
-  const scene = sceneLine(ctx.scene ?? null, location, { cast: ctx.castNames ?? [], hidden: [] });
+  // The scene's light and the sentences that hold for its place; none that names someone or their kind
+  const scene = sceneLine(ctx.scene ?? null, location, {
+    cast: [...(ctx.castNames ?? []), ...kinds],
+    hidden: [],
+  });
   if (scene) lines.push(scene);
   lines.push(...elementLines(ctx.elements ?? []));
   if (referenceLabels.length)

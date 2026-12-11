@@ -363,6 +363,8 @@ export interface ShotContext {
    * the continuity's sentences that name one (docs/design/first-pass.md#where-a-scene-starts-is-not-where-every-shot-is).
    */
   castNames?: string[];
+  /** A set plate (docs/design/storyboard.md#set-plates): what the cast is besides their names (`panda`, `pandas`). */
+  castKinds?: string[];
   /**
    * Version 2: what each reference image of a keyframe request shows, in order (docs/design/continuity.md); a previz
    * take's images too (docs/design/director-desk.md#previz-the-take-re-renders-the-staged-shot).
