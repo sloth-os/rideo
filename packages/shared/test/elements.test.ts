@@ -161,6 +161,10 @@ describe('element conditioning (E3)', () => {
     expect(crowd.perElement).toEqual([]);
     // no elements: unchanged behaviour
     expect(selectReferences([mira], f.shot(), 4)).toMatchObject({ perElement: [], elementSheet: false });
+    // with no cast (a set plate, docs/design/storyboard.md#set-plates) every slot goes to the places and props
+    const empty = selectReferences([], f.shot(), 4, 2, [lamp, key, f.element({ name: 'Gate', kind: 'prop' })]);
+    expect(empty).toMatchObject({ elementSheet: false, perCharacter: [] });
+    expect(empty.perElement).toHaveLength(3);
   });
 
   it('compiles element references anchored on the first approved view: one picture, nobody in it', () => {

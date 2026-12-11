@@ -108,7 +108,11 @@ light from one side in all of them ([measured](first-pass.md#storyboards-at-8-de
   cast by kind either (`castKinds`: the last word of a non-human character's kind and its plural, `panda`, `pandas`;
   people give none, their ethnicity's words colour a set too), and the style keeps none of its clauses that draws a
   body (fur, ears, a step): the hiking film's first plate, whose scene line spoke of "the pandas' boots" and whose
-  palette of "panda fur", drew two pandas in the empty set. `platePrompt`: the still's
+  palette of "panda fur", drew two pandas in the empty set. Its scene line keeps no sentence that speaks of someone
+  (they, both, all four: "when all four are in the clearing they are small" drew tiny figures at a log), its style no
+  palette (the costumes' pink dyed a clearing's pines pink; the scene line has the light), its exclusions are
+  `PLATE_AVOID` (people, animals, characters, figures, toys, text), and with no cast every reference slot goes to the
+  place and props, so they come as their own images rather than one sheet. `platePrompt`: the still's
   style, *The scene's set alone, empty: a wide establishing frame at eye height that shows every set piece of the scene
   where it stands. No people, animals or characters anywhere in the picture.*, the scene line, the place and props with
   their descriptions, their reference images in order, and the still's exclusions with people, animals and characters.

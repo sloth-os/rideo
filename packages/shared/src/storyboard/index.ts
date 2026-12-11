@@ -3,7 +3,6 @@ import { figureColourName } from '../previz/colours';
 import {
   compileShotPrompt,
   drawsOnPreviz,
-  EXCLUSIONS_STILL,
   elementLines,
   orderedShotCharacters,
   orderedShotElements,
@@ -398,21 +397,34 @@ export function platePrompt(ctx: ShotContext, referenceLabels: readonly string[]
   const location = (ctx.elements ?? []).find((e) => e.kind === 'location');
   const kinds = ctx.castKinds ?? [];
   const lines = [
-    withoutClausesNaming(styleHeader(ctx.screenplay, ctx.settings, 'still'), kinds),
+    // the look without the palette, whose costume colours dyed an empty set's pines pink; the scene line has the light
+    withoutClausesNaming(styleHeader(ctx.screenplay, ctx.settings, 'still', { light: false }), kinds),
     "The scene's set alone, empty: a wide establishing frame at eye height that shows every set piece of the scene where it stands. No people, animals or characters anywhere in the picture.",
   ];
-  // The scene's light and the sentences that hold for its place; none that names someone or their kind
+  // The scene's light and the sentences that hold for its place: none that names someone or their kind, or speaks of
+  // them ("when all four are in the clearing they are small", which drew tiny figures at the log)
   const scene = sceneLine(ctx.scene ?? null, location, {
     cast: [...(ctx.castNames ?? []), ...kinds],
     hidden: [],
   });
-  if (scene) lines.push(scene);
+  const empty = scene
+    ?.split(/(?<=[.!?])\s+/)
+    .filter((sentence) => !SOMEONE.test(sentence))
+    .join(' ');
+  if (empty) lines.push(/[.!?]$/.test(empty) ? empty : `${empty}.`);
   lines.push(...elementLines(ctx.elements ?? []));
   if (referenceLabels.length)
     lines.push(`Reference images, in order: ${referenceLabels.map((l, i) => `${i + 1} ${l}`).join('; ')}.`);
-  lines.push(`Avoid: ${EXCLUSIONS_STILL}, people, animals, characters.`);
+  lines.push(`Avoid: ${PLATE_AVOID}.`);
   return lines.join(' ');
 }
+
+/** Words that speak of someone: a plate's scene line keeps no sentence that has one. */
+const SOMEONE =
+  /\b(?:they|them|their|theirs|he|she|him|his|her|hers|everyone|everybody|someone|somebody|both|people|animals?|(?:all|the) (?:two|three|four|five|six))\b/i;
+
+/** A set plate's exclusions: nobody, and nothing of a body. */
+export const PLATE_AVOID = 'people, animals, characters, figures, toys, on-screen text, logos, watermark';
 
 /** The hash a plate keeps of its prompt: a scene, a place or a prop edited since draws it again. */
 export function platePromptHash(ctx: ShotContext): string {

@@ -1116,7 +1116,10 @@ export function selectReferences(
 ): ReferenceSelection {
   const total = Math.max(1, maxInputImages ?? DEFAULT_MAX_INPUT_IMAGES);
   const withRefs = elements.filter((e) => elementRef(e));
-  let elementSlots = withRefs.length ? Math.min(withRefs.length, Math.max(1, Math.floor(total / 4))) : 0;
+  // A request with no cast (a set plate, an empty shot) gives every slot to its places and props
+  let elementSlots = withRefs.length
+    ? Math.min(withRefs.length, characters.length ? Math.max(1, Math.floor(total / 4)) : total)
+    : 0;
   if (characters.length + elementSlots > total)
     elementSlots = Math.max(0, total - Math.max(1, characters.length));
   // More elements than slots: all of them go into one sheet that takes a single slot.

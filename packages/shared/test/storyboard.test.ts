@@ -16,6 +16,7 @@ import {
   fountainFromPdfLines,
   importedToScreenplayOutput,
   KEYFRAME_WORDS,
+  PLATE_AVOID,
   PLATE_PHRASE,
   ProjectSettingsSchema,
   parseFdx,
@@ -487,7 +488,7 @@ describe('set plates (docs/design/storyboard.md#set-plates)', () => {
           {
             ...docs.screenplay!.scenes[0]!,
             continuity:
-              "The sun is low behind the camera. The meadow grass reaches just above the pandas' boots. One trail sign stands where the grass meets the pines. In every walking shot the pandas travel from left to right.",
+              "The sun is low behind the camera. The meadow grass reaches just above the pandas' boots. One trail sign stands where the grass meets the pines. In every walking shot the pandas travel from left to right. The log and the boulders are far apart, so when all four are in the clearing they are small and widely separated.",
           },
         ],
       }),
@@ -505,7 +506,9 @@ describe('set plates (docs/design/storyboard.md#set-plates)', () => {
     expect(text).toContain('The sun is low behind the camera.');
     expect(text).toContain('One trail sign stands where the grass meets the pines.');
     expect(text).toContain('High-end animated-feature 3D render with a premium plush-toy finish');
-    expect(text).toContain('palette: sky blue and khaki, pine green');
+    // no sentence that speaks of someone, and no palette, whose costume colours dyed a set's pines pink
+    expect(text).not.toMatch(/all four|small and widely separated|palette|sky blue/);
+    expect(text).toContain(`Avoid: ${PLATE_AVOID}.`);
   });
 
   it('is current while its scene is as it was drawn, and drawn again when the scene or a place changes', () => {
