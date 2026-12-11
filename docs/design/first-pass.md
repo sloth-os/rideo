@@ -1950,7 +1950,7 @@ mm-gateway, with an offline copy of that feedback run on one scene at a time: th
 480p video), three watches averaged. It reproduced the stored review of scene 1 (6.0 against 6.2). A storyboard
 judged twice, one frame apart, gave 6.83 and 6.62: a difference under 0.3 on a scene's picture score (the mean of its eight picture
 dimensions) is noise. Two scenes were worked on: scene 6 (the copy game: four characters, one of them tiny) and scene
-1 (the two pandas at the trail sign). 30 HappyWan requests ($47) and 149 Seedream images ($11.50); the judge's own
+1 (the two pandas at the trail sign). 32 HappyWan requests ($51) and 149 Seedream images ($11.50); the judge's own
 calls are not counted. Takes are 480P unless said.
 
 ### What moved a scene
@@ -1967,7 +1967,7 @@ calls are not counted. Takes are 480P unless said.
 | A start and an end keyframe on the shots that move; two takes | 6 | 6.67, **7.38** | 8.7 | 7.0 |
 | One master frame, its states as edits, the shots as crops; two takes | 6 | 7.21, 6.67 | 7.7, 8.3 | 6.0, 6.3 |
 | A master take, the coverage cut from it (720P); three edits | 6 | 6.83, 6.67, 6.63 | 8.3, 7.7, 8.0 | 8.7, 8.7, 8.3 |
-| … eight edits of three takes | 1 | 6.50–6.92 | 8.3–8.7 | 6.3–7.3 |
+| … nine edits of four takes | 1 | 6.33–6.92 | 8.3–8.7 | 6.3–7.3 |
 
 The best take (7.38: storytelling 7.3, continuity 6.7, character 8.0, temporal 8.0, physics 7.7, realism 7.3,
 cinematography 7.0, editing 7.0) is 0.6 above the export's scene. Character, temporal and realism reached 8 in some
@@ -1992,7 +1992,7 @@ take, storytelling only at the still stage; continuity never passed 7.0, and cin
   up" stretched plush arms; a first master always drew the mother monkey panda-sized; a crop redrawn drifts in light
   and set, a pure crop does not.
 - **The master take.** One request: an establishing wide, then one continuous take of the whole scene from a locked
-  camera (20 s, its beats written with their times, "no cut inside it"), then any insert. All six such takes of the
+  camera (20 s, its beats written with their times, "no cut inside it"), then any insert. All eight such takes of the
   two scenes played the whole choreography with every line near its time. The scene's shots are then windows of that
   take (a crop and a time range), so poses, places, set and light hook up at every cut by construction; pushes and
   pans are moves of the window; the takes of one request intercut; and the plan is written from the cut (what each
@@ -2006,8 +2006,9 @@ take, storytelling only at the still stage; continuity never passed 7.0, and cin
   with it.
 - **Teeth.** "No teeth" in the request changed nothing (teeth in Rosie's mouth on both of her lines). With a speaking
   view of each panda among the references (the three-quarter view edited to an open mouth with a felt inside), wide
-  open mouths came out toothless in both test takes; a toothy smile remained in one of the two (looked at, not
-  judged).
+  open mouths came out toothless in two short test takes and a toothy smile remained in one (looked at); in a whole
+  take of the scene the teeth were left at one moment of one line, and the watching review's character score went
+  from 6.0–6.3 to 7.3.
 - **What did not help.** Picking the better take shot by shot (+0.1); trimming every shot to its action and adding
   digital push-ins blindly (−0.4); a push-in asked of HappyWan on a three-shot (it pushed the third out of frame);
   more words about light or sizes.
@@ -2041,8 +2042,10 @@ and 6; A: an earlier edit of C's take). Picture score, three watches:
   under one rubric is the order of versions of the same scene: the instrument compares, it does not grade.
 - **Under rubric 3 with the video, scene 6's edit C is at 8 on every score**: storytelling 8.0, continuity 8.0,
   character 8.7, temporal 8.7, physics 8.3, realism 8.7, cinematography 8.0, editing 8.0, and heard on the stock
-  listen: dialogue 8.0, sound 8.3. Scene 1's edits stop at character 6.0–6.3 there: the teeth, which that judge sees
-  at 8.2 s and 18.2 s of the video and the stills judge did not.
+  listen: dialogue 8.0, sound 8.3. Three more watches gave 8.17 with editing at 7.67 (one watch gave it 7): the
+  scene sits at the line, not clear of it. Scene 1's edits stop at character 6.0–6.3 there: the teeth, which that
+  judge sees at 8.2 s and 18.2 s of the video and the stills judge did not; with the speaking views its best edit is
+  7.88 (character 7.3, cinematography 7.7, the rest 8.0).
 
 ### What this leaves
 

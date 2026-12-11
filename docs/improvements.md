@@ -760,7 +760,7 @@ still or a time) with the scene's video watched; until then the scores read as a
 issues as the thing to act on.
 
 **80. The scene as a master take** (L) — one request: an establishing wide, one continuous take of the whole scene
-from a locked camera with its beats and their times, the inserts. All six such takes of two scenes played their whole
+from a locked camera with its beats and their times, the inserts. All eight such takes of two scenes played their whole
 choreography with the lines near their times. The shots are windows of the take (a crop and a time range): every
 hook-up is the same performance, pushes and pans are moves of the window, the takes of a request intercut. The review
 as built scored these cuts like the keyframed ones (6.5–6.9); its majors moved from the cuts to what is inside the
@@ -785,7 +785,8 @@ beats kept; a beat the take never plays stays a fault.
 
 **84. A speaking view of each character** (S) — HappyWan gives plush mouths human teeth when they open, whatever the
 request says. With a view of each panda speaking among the references (the three-quarter view edited to an open mouth
-with a felt inside), wide open mouths came out toothless in both test takes; a toothy smile remained in one. *How:*
+with a felt inside), wide open mouths came out toothless in both test takes and a toothy smile remained in one; in a
+whole take of scene 1 the teeth were left at one moment of one line. *How:*
 the cast's sheet gains a speaking view, sent with the others for every character who has a line.
 
 **85. The take without music kept** (S) — music is in some takes and not in others of the same request, and its bed
