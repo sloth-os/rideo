@@ -93,7 +93,9 @@ model's sequences start from references (`sequenceStartOf`; a model that takes b
 Measured on HappyWan; Wan 3.0 takes the same request (references, `Image N`, up to 30 s) but was not measured this
 way: a project on Wan 3.0 can keep `frame`. A scene's request is long (the hiking film's: 14,000–21,500 characters
 for 6 to 11 shots, under HappyWan's 25,000) and slow: with four at once, HappyWan took 19 to 21 minutes a scene, past
-the 1,200 s the studio used to wait for a video task, so `RIDEO_GATEWAY_TIMEOUT_VIDEO_SEC` is 3,600 by default.
+the 1,200 s the studio used to wait for a video task, so `RIDEO_GATEWAY_TIMEOUT_VIDEO_SEC` is 3,600 by default. A take
+keeps its request up to `TAKE_PROMPT_MAX` (40,000 characters): at 20,000 the 11-shot scene's takes could not be saved
+and its paid render was thrown away.
 
 ## HappyWan: the scene in one request, in reference mode (measured)
 

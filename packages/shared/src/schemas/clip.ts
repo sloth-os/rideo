@@ -7,6 +7,13 @@ import { FeedbackIssueSchema, FeedbackRecommendationSchema, FeedbackScoresSchema
 import { ContentCredentialsStampSchema } from './provenance';
 import { FocusPointSchema } from './timeline';
 
+/**
+ * The longest request a take keeps: a whole scene in one request runs past 20,000 characters (the hiking film's 11-shot
+ * scene: 21,460; HappyWan takes 25,000, the gateway 32,000), and a take that could not be saved threw its render away
+ * (docs/design/multi-shot.md#reference-mode).
+ */
+export const TAKE_PROMPT_MAX = 40_000;
+
 export const ConsistencyStatusSchema = z.enum(['passed', 'failed', 'unverified']);
 export type ConsistencyStatus = z.infer<typeof ConsistencyStatusSchema>;
 
@@ -253,7 +260,7 @@ export const TakeSchema = z.object({
   request: z.object({
     imageModel: z.string().optional(),
     videoModel: z.string().optional(),
-    prompt: z.string().max(20000),
+    prompt: z.string().max(TAKE_PROMPT_MAX),
     seed: z.number().int(),
     durationSec: z.number().positive(),
     /** `storyboard`: the shot's approved board frame (docs/design/storyboard.md#video-pass). */

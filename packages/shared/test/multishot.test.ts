@@ -13,6 +13,8 @@ import {
   referenceImagesLine,
   sequenceStartOf,
   shotRangeFor,
+  TAKE_PROMPT_MAX,
+  TakeSchema,
 } from '../src';
 import * as f from '../src/testing/fixtures';
 
@@ -252,6 +254,15 @@ describe('a scene started from its references (docs/design/multi-shot.md#referen
         .generation,
     ).toEqual({ sequenceStart: 'references', sequenceRenders: 2 });
     expect(() => ProjectSettingsPatchSchema.parse({ generation: { sequenceRenders: 4 } })).toThrow();
+  });
+
+  it('keeps the request of a whole scene on its takes: past 20,000 characters, up to TAKE_PROMPT_MAX', () => {
+    // the hiking film's 11-shot scene ran 21,460 characters, and a take that could not be saved lost its render
+    const take = f.take();
+    const long = { ...take, request: { ...take.request, prompt: 'x'.repeat(25_000) } };
+    expect(TakeSchema.safeParse(long).success).toBe(true);
+    const tooLong = { ...take, request: { ...take.request, prompt: 'x'.repeat(TAKE_PROMPT_MAX + 1) } };
+    expect(TakeSchema.safeParse(tooLong).success).toBe(false);
   });
 
   it('plans no first-frame sequence, and lets a previz clip join the scene', () => {
