@@ -249,7 +249,7 @@ export const ProjectSettingsSchema = z.object({
       sequenceStart: SequenceStartSchema.default('frame'),
       /**
        * Renders of a sequence started from references while one of its shots fails its checks; each shot keeps its
-       * best segment (docs/design/multi-shot.md#reference-mode). 1 in the schema, 2 for new projects.
+       * best segment (docs/design/multi-shot.md#reference-mode). 1: the render is kept whole.
        */
       sequenceRenders: z.number().int().min(1).max(3).default(1),
       /**

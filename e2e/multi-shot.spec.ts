@@ -29,7 +29,7 @@ test('the project settings render a sequence again when its split misses its cut
 });
 
 /**
- * A scene from its references, rendered again while a shot fails (docs/design/multi-shot.md#reference-mode), and set
+ * A scene from its references, rendered once and kept whole (docs/design/multi-shot.md#reference-mode), and set
  * plates (docs/design/storyboard.md#set-plates): on for new projects, each changed in the project settings, desktop and
  * phone.
  */
@@ -49,7 +49,7 @@ test('the project settings start a scene from its references and draw each scene
   const renders = page.locator('input[name="sequenceRenders"]');
   const plate = page.locator('input[name="storyboardPlate"]');
   await expect(start).toHaveValue('references');
-  await expect(renders).toHaveValue('2');
+  await expect(renders).toHaveValue('1');
   await expect(plate).toBeChecked();
   // the controls fit the dialog at every width
   await plate.scrollIntoViewIfNeeded();
@@ -57,10 +57,10 @@ test('the project settings start a scene from its references and draw each scene
     await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
   ).toBeLessThanOrEqual(0);
   await start.selectOption('frame');
-  await renders.fill('1');
+  await renders.fill('2');
   await plate.uncheck();
   await page.getByTestId('settings-save').click();
-  await expect.poll(settings).toEqual(['frame', 1, false]);
+  await expect.poll(settings).toEqual(['frame', 2, false]);
   await page.getByTestId('open-settings').click();
   await expect(start).toHaveValue('frame');
   await start.selectOption('references');

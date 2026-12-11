@@ -679,8 +679,10 @@ last frames and spliced at its cuts, or the take up to the flaw extended; never 
 the studio serves it at a short-lived public address of its own (`RIDEO_PUBLIC_URL`). *Built* (December 11, 2026):
 [reference mode](design/multi-shot.md#reference-mode) (`generation.sequenceStart: references`, on for new projects):
 the scene in one request from its references with no frame, the film-look line, only speakers speaking, and the scene
-rendered again while a shot fails (`generation.sequenceRenders`, 2 for new projects), each shot keeping its best
-segment; extensions by URL are not built.
+rendered again while a shot fails (`generation.sequenceRenders`), each shot keeping its best segment; extensions by URL
+are not built. In the studio (the hiking film, December 11, 2026) a second render bought nothing the scene review
+could see, so new projects render a scene once and keep it whole, and a scene from references makes no shot again
+alone ([measured](design/first-pass.md#the-hiking-film-in-the-studio-december-11-2026)).
 
 **73. Voices that stay the same from scene to scene** (S) — a scene made in its own HappyWan request gets its voices
 from its prompt's words alone, so a character can sound different in the next scene: Sammy's lines measured about

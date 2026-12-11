@@ -83,12 +83,14 @@ model's sequences start from references (`sequenceStartOf`; a model that takes b
   colours, neutral white balance, no golden haze or light rays unless the scene's light calls for them), which held
   three scenes made apart within +9° of hue where they drifted +25° without it; and, when the model voices the lines,
   `Only a character who has a line in a shot speaks, and only in that shot.` (`ONLY_SPEAKERS_LINE`).
-- **Renders.** The scene is rendered again while one of its shots fails its checks, up to
-  `settings.generation.sequenceRenders` times (1 in the schema, 2 for new projects): each shot keeps its best segment
-  over the renders, a render whose every shot passes is used whole, and a shot that failed in every render is made
-  again alone from its segment's first frame, as before. The measured repair ranks the same shot cut from the scene's
-  other take first ([remaking a clip in the middle](#remaking-a-clip-in-the-middle-measured)); HappyWan has no seed,
-  so a render made again is another take.
+- **Renders.** The scene is rendered once and kept whole: a shot whose segment fails its checks keeps it as its
+  take, with what failed on its report, and is never made again alone, which loses the scene's continuity
+  ([measured](#happywan-the-scene-in-one-request-in-reference-mode-measured)). `settings.generation.sequenceRenders`
+  (1, also for new projects; at most 3) renders it again while a shot fails, each shot keeping its best segment over
+  the renders. In the studio (the hiking film, December 11, 2026) the six scenes allowed a second render all used it,
+  and it bought nothing the scene review could see: the five scenes whose takes came from one render reviewed 6.46 on
+  average and the five put together from two or three renders 6.42, continuity 4.8 in both, for twice the renders
+  ([measured](first-pass.md#the-hiking-film-in-the-studio-december-11-2026)).
 
 Measured on HappyWan; Wan 3.0 takes the same request (references, `Image N`, up to 30 s) but was not measured this
 way: a project on Wan 3.0 can keep `frame`. A scene's request is long (the hiking film's: 14,000–21,500 characters

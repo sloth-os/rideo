@@ -148,6 +148,33 @@ describe('multi-shot generation', () => {
     expect(request.input[0].text).toContain('Only a character who has a line in a shot speaks');
   }, 300_000);
 
+  it('keeps a scene from references whole: a shot that fails keeps its segment, and no shot is made alone (docs/design/multi-shot.md#reference-mode)', async () => {
+    const { pid, clip, shots } = await threeShotClip({
+      consistency: { qualityChecks: true },
+      generation: { includeAudio: true, sequenceStart: 'references', sequenceRenders: 1 },
+      dialogue: { mode: 'off' },
+    });
+    await stack.api('PATCH', `/projects/${pid}`, { settings: { models: { video: 'mock-happywan-v1' } } });
+    // the second shot fails physics in every render: the mock judge sees its character float
+    await stack.api('PATCH', `/projects/${pid}/clips/${clip.id}/shots/${shots[1]!.id}`, {
+      description: `${shots[1]!.description} The character floats above the trail.`,
+    });
+    await generate(pid, clip.id);
+    const jobs = await jobsOf(pid);
+    const groups = jobs.filter((j) => j.kind === 'shot.group');
+    // rendered once and kept whole: a shot made alone would lose the scene's continuity
+    expect(groups[0]!.result).toMatchObject({ shots: 3, passed: 2, remade: 0, tasks: 1 });
+    expect(jobs.filter((j) => j.kind === 'shot.generate')).toHaveLength(0);
+    const done = await clipNow(pid, clip.id);
+    const floating = done.shots.find((s) => s.id === shots[1]!.id)!;
+    expect(floating.takes).toHaveLength(1);
+    const take = floating.takes.find((t) => t.id === floating.selectedTakeId)!;
+    expect(take.request).toMatchObject({ firstFrameSource: 'none', multiShot: { index: 1, of: 3 } });
+    // what failed stays on the take for the scene review and the editor
+    expect(take.consistency.quality).toMatchObject({ passed: false, physics: 0.2 });
+    expect(take.consistency.quality?.issues).toContain('the character floats above the ground');
+  }, 300_000);
+
   it('makes a segment that showed someone not in its shot again from a new keyframe, not from its own frame', async () => {
     const { pid, clip, shots } = await threeShotClip({
       consistency: { qualityChecks: true },

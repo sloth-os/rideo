@@ -501,8 +501,10 @@ export async function shotGroup(deps: HandlerDeps, ctx: JobContext) {
       }
       // A shot whose segment failed is made again alone; its new take replaces the segment only when it passes
       // (docs/design/multi-shot.md#splitting-and-verification)
+      // A scene started from references keeps its segments: a shot made alone loses the scene's continuity
+      // (docs/design/multi-shot.md#reference-mode); a failed segment stays its take, with what failed on its report
       const remake =
-        (renders === 1 || fromReferences) && maxAttempts > 1
+        renders === 1 && maxAttempts > 1 && !fromReferences
           ? shots.flatMap((shot, k) => (attemptDone(final[k]!.report) ? [] : [{ shot, segment: final[k]! }]))
           : [];
       if (remake.length) {

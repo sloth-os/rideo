@@ -93,13 +93,13 @@ export class ProjectService extends Service {
       dialogue: { mode: c.tts ? 'tts' : 'off', lipSync: true },
       // and use continuity-aware prompts with every framing spelled out (docs/design/continuity.md#prompt-version);
       // a sequence whose split missed its cuts is rendered again (docs/design/multi-shot.md#splitting-and-verification);
-      // on a model that takes a frame or references, a scene is one request from its references, rendered again while
-      // a shot fails (docs/design/multi-shot.md#reference-mode).
+      // on a model that takes a frame or references, a scene is one request from its references, kept whole
+      // (docs/design/multi-shot.md#reference-mode).
       generation: {
         promptVersion: LATEST_PROMPT_VERSION,
         rerenderMissedCuts: true,
         sequenceStart: 'references',
-        sequenceRenders: 2,
+        sequenceRenders: 1,
       },
       // Every production scene storyboarded, and every step reviewed: the cast, the extensions, every take watched
       // whole, the cut before export (docs/design/ai-review.md#autopilot-every-step-reviewed-and-approved), every score

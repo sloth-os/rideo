@@ -1844,3 +1844,55 @@ G's frames reach 8 on composition, continuity, character, storytelling and feasi
 scene that nobody crosses, positions said as relations to the set (not fractions of the frame), and the coverage
 the reviewer asks for (an establishing view, shot and reverse, reactions), which no drawing adds; pacing is in its
 lengths, not its frames ([improvement 74](../improvements.md)).
+
+
+## The hiking film in the studio (December 11, 2026)
+
+The hiking film made again in the studio with what the tests above found: rideo `3bfb9c8` to `d1b64e8` on the demo
+server, 1920×1080, HappyWan for the takes and Seedream 5.5 for the frames, [reference mode](multi-shot.md#reference-mode),
+[set plates](storyboard.md#set-plates), prompt version 6 and the previz stage off. The planner that places everyone in
+relation to the set planned the 11 scenes again: 82 shots, 306 s.
+
+**The storyboard** (82 frames, 11 plates) was reviewed 6.6: composition 7.1, continuity 5.2, character 7.0, coverage
+6.2, storytelling 6.5, feasibility 6.8, pacing 7.4. Two plates drew creatures (two pandas from a scene's "the pandas'
+boots", small animals from another), fixed in `058f68f` and `7d74d3d`. Drawing again the 29 frames its
+recommendations named, and the rest of their scenes on the new plates, gave 6.4 (continuity 4.8): the review's
+rewritten lines ask for more than Seedream draws, so the frames were not drawn again.
+
+**The takes**: one HappyWan request a scene, four at once, each 19 to 21 minutes; every scene's takes cut on plan
+(every cut detected). Reviewed by `clip.review`, one watch each:
+
+| Scene | Shots | Seconds | Takes from | Review | Continuity | Character | Physics | Dialogue | Sound |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 7 | 28 | 3 renders, a shot made alone | 6.2 | 5 | 7 | 5 | 8 | 5 |
+| 2 | 7 | 28 | 1 render | 5.9 | 4 | 7 | 5 | 7 | 4 |
+| 3 | 8 | 32 | 2 renders | 6.6 | 5 | 8 | 6 | 9 | 8 |
+| 4 | 7 | 23 | 2 renders | 6.6 | 5 | 6 | 7 | 7 | 6 |
+| 5 | 6 | 20 | 2 renders | 6.6 | 4 | 6 | 6 | 9 | 7 |
+| 6 | 8 | 26 | 2 renders | 6.1 | 5 | 7 | 6 | 4 | 5 |
+| 7 | 7 | 26 | 1 render | 6.9 | 6 | 6 | 6 | 9 | 8 |
+| 8 | 8 | 28 | 1 render | 6.9 | 5 | 8 | 7 | 9 | 6 |
+| 9 | 11 | 45 | lost (below) | | | | | | |
+| 10 | 6 | 24 | 1 render | 6.2 | 5 | 6 | 6 | 8 | 7 |
+| 11 | 7 | 26 | 1 render | 6.4 | 4 | 6 | 7 | 9 | 7 |
+
+What it showed:
+
+- **No scene reached 8, and continuity is still the lowest score** (4 to 6). Of the reviews' 155 issues, 42 are
+  continuity, then storytelling and character (20 each), sound (19) and physics (17). Most continuity issues measure
+  a take against its plan's own notes, not one shot against the next: set pieces a few metres apart that the plan
+  puts twenty steps apart, a set piece the plan names that no shot shows, a late-afternoon sun drawn at midday or on
+  the same side in a shot and its reverse. Character issues are mostly scale (a small monkey reaching a panda's
+  chest); sound issues a music bed under two scenes and impacts without weight.
+- **A second render buys nothing the review sees.** The six scenes allowed a second render (`sequenceRenders` 2) all
+  used it: a segment failed its checks in the first. The five scenes whose takes all came from one render reviewed
+  6.46 on average, the five put together from two or three renders 6.42, continuity 4.8 in both, for twice the
+  renders (about 25 minutes and $5–6 each at 1080P). New projects render a scene once and keep it whole, and a scene
+  from references makes no shot again alone ([reference mode](multi-shot.md#reference-mode)).
+- **A render outlasted the studio's wait.** At four at once a HappyWan scene took 19 to 21 minutes, past the 1,200 s
+  the studio waited for a video task; the first renders of two scenes were lost. Raising the wait in the studio's
+  settings reloaded the studio mid-job: its job history was gone and about six renders already started (about $30)
+  were billed and never collected. The wait is 3,600 s by default (`f5149f4`); change it while no job runs.
+- **A scene's request outgrew its take.** Scene 9 (11 shots, 45 s, a request of 21,460 characters) rendered and was
+  paid for, then could not be saved: a take kept at most 20,000 characters of its request. It keeps 40,000
+  (`TAKE_PROMPT_MAX`, `d1b64e8`).
