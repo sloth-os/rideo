@@ -89,7 +89,7 @@ the range a mask is made from, the video a lip sync is laid on ([improvements](.
 relit by HappyWan (`take.edit`, `models.edit: happywan`). The job made its model link, the provider fetched the take
 through it four times (each `200`, from the studio's cache), the task took 6 minutes 40 seconds, the take came back
 the same shot in warmer light and passed its check, and the link was revoked when the job ended. Before, the take went
-inline and HappyWan refused it.
+inline, which HappyWan's reference does not take for a video (only an `http(s)` or OSS URL).
 
 ## Surfaces
 
