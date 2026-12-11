@@ -73,9 +73,10 @@ test("a shot follows the desk's previz: its take re-renders the clay clip from r
   // docs/design/director-desk.md#previz-the-take-re-renders-the-staged-shot
   test.setTimeout(180_000);
   const api = new Api(request);
+  // new projects film from the shots (docs/design/previz.md#tests-of-the-methods): this one re-renders its previz
   const pid = await api.storyProject(`Previz (${testInfo.project.name})`, {
     screenplay: true,
-    settings: { storyboard: { enabled: false } },
+    settings: { storyboard: { enabled: false }, previz: { takes: 'previz' } },
   });
   await api.readyForStoryboard(pid);
   let state = await api.call<any>('GET', `/projects/${pid}/state`);

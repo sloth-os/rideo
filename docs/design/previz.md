@@ -423,14 +423,20 @@ film's own tests agree:
   "Strict" ([PrevizWhiz](https://arxiv.org/html/2602.03838v1)); ProxyGenBench limits its proxy video to motion,
   camera placement and timing.
 
-Four settings choose what the previz carries (`settings.previz`, Overview → Settings → Director's desk). Each keeps
-today's behaviour by default; the [tests](#tests-of-the-methods) found none that scores better than it:
+Four settings choose what the previz carries (`settings.previz`, Overview → Settings → Director's desk). The schema
+keeps the first behaviour for stored projects; new projects draw their frames and film their takes from the shots
+(`frameGuide: off`, `takes: frame`): frames drawn on the previz posters scored 6.0–6.3 against 6.5 without, takes
+re-rendered from the clips 4.7 against 5.8 from frames, and none of the [tests](#tests-of-the-methods) found a way of
+carrying the previz that scored better. A scene filmed as one request from its references ([reference
+mode](multi-shot.md#reference-mode)) re-renders no clip whatever `takes` says, and a frame told the facts gets two
+lights when the desk's camera and the scene's continuity disagree
+([measured](first-pass.md#storyboards-at-8-december-11-2026)):
 
 | Setting | Values | What it does |
 |---|---|---|
 | `facts` | `false` (default), `true` | Every frame and take of a shot the desk staged is told the desk's facts for it: a frame its blocking and light ("Blocking: Sammy is left of frame in the foreground, facing right; Rosie is right of frame, facing the camera. Behind them: pine wall. Light: the sun comes from the right."), a take its light and its moves ("Sammy walks from left of frame to the centre.") |
-| `frameGuide` | `exact` (default), `loose`, `off` | How a frame whose shot follows its previz uses the poster: `exact`, prompt version 5's request (keep the composition, camera, framing and every position, size, pose and facing exactly); `loose`, keep who is on which side, where each one stands, which way each one faces and where the light comes from, and frame, pose and draw freely within that; `off`, no poster: the frame is drawn from its words and references, as without a desk |
-| `takes` | `previz` (default), `frame`, `route` | How a take of a shot that follows its previz is made: `previz`, [re-rendered from the clip](director-desk.md#previz-the-take-re-renders-the-staged-shot) (no first frame); `frame`, animated from its approved frame, as a shot without a previz; `route`, by the shot: one with no lines whose staging moves someone, framed wider than a medium close-up and not over a shoulder or as an insert, is re-rendered, every other one animated from its frame |
+| `frameGuide` | `exact` (schema default), `loose`, `off` (new projects) | How a frame whose shot follows its previz uses the poster: `exact`, prompt version 5's request (keep the composition, camera, framing and every position, size, pose and facing exactly); `loose`, keep who is on which side, where each one stands, which way each one faces and where the light comes from, and frame, pose and draw freely within that; `off`, no poster: the frame is drawn from its words and references, as without a desk |
+| `takes` | `previz` (schema default), `frame` (new projects), `route` | How a take of a shot that follows its previz is made: `previz`, [re-rendered from the clip](director-desk.md#previz-the-take-re-renders-the-staged-shot) (no first frame); `frame`, animated from its approved frame, as a shot without a previz; `route`, by the shot: one with no lines whose staging moves someone, framed wider than a medium close-up and not over a shoulder or as an insert, is re-rendered, every other one animated from its frame |
 | `videoGuide` | `blueprint` (default), `motion` | What a re-rendered take keeps of the clip: `blueprint`, Wan's clay re-render (the clip as "the sole blueprint", changing "nothing except materials and colors"); `motion`, only the camera's placement and movement and the characters' paths and timing, every look from the references, with natural faces, speech and gestures |
 
 - **The facts** are the desk's own sentences for the shot ([the blocking line](director-desk.md), stored as the clip

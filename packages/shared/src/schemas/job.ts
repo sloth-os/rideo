@@ -47,6 +47,7 @@ export const JOB_KINDS = [
   'takes.watch',
   'cut.review',
   'clip.sheet',
+  'clip.plate',
   'previz.generate',
   'previz.stage',
   'previz.review',
@@ -113,6 +114,7 @@ export const JOB_LANES: Record<JobKind, Lane> = {
   // waits for the takes' watches, the scene reviews and their fixes
   'cut.review': 'control',
   'clip.sheet': 'image',
+  'clip.plate': 'image',
 };
 
 /**
@@ -167,6 +169,7 @@ export const JOB_GATEWAY: Record<JobKind, 'required' | 'optional' | 'none'> = {
   'takes.watch': 'required',
   'cut.review': 'required',
   'clip.sheet': 'required',
+  'clip.plate': 'required',
 };
 
 export const EDITOR_JOB_KINDS = ['media.process', 'analysis.signals', 'export.render'] as const;

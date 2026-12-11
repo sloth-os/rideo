@@ -70,6 +70,17 @@ export const SCENE_REFERENCE_PHRASE =
  */
 export const SCENE_REFERENCE_PHRASE_V3 =
   "The last image is this scene's opening frame, the same place earlier in the scene: keep its landmarks where they stand, the look of every prop (its shape, size, colour and material), the ground, the weather, the light and the time of day as in it. Who is in frame, where each one stands, what each holds and every prop's state and place follow the text above, not this image.";
+/**
+ * A storyboard frame's last image is its scene's set drawn empty (docs/design/storyboard.md#set-plates): its set pieces,
+ * their sizes and places, the ground and the light are kept; who is in frame and what they do follow the text.
+ */
+export const PLATE_PHRASE =
+  "The last image is this scene's set, empty: keep every set piece in it where it stands and as large as it is, the ground, the light and the time of day. Who is in frame, where each one stands and what each one does follow the text above, not this image.";
+/**
+ * The most words a frame's prompt has before it is told more briefly: Seedream's guide asks for at most 600 English
+ * words, as a longer prompt "may scatter information" (docs/design/first-pass.md#storyboards-at-8-december-11-2026).
+ */
+export const KEYFRAME_WORDS = 600;
 export const DEFAULT_VIDEO_LIMITS = { min: 4, max: 10 };
 /**
  * The longest shot Rideo plans, whatever the model allows: a long take drifts and cuts itself
@@ -335,8 +346,11 @@ export interface ShotContext {
   scene?: Pick<Scene, 'heading' | 'location' | 'timeOfDay' | 'continuity'> | null;
   /** Version 2: the end state of the shot before it in its scene (a cut continues from it). */
   previousEndState?: string | null;
-  /** Version 2: the keyframe request ends with the scene reference frame. */
-  sceneReference?: boolean;
+  /**
+   * Version 2: the keyframe request ends with the scene reference frame, or with the scene's set drawn empty (`plate`,
+   * docs/design/storyboard.md#set-plates).
+   */
+  sceneReference?: boolean | 'plate';
   /** Version 2: the clip's cast who are not in this shot, by name (docs/design/continuity.md#prompts-version-2). */
   offscreen?: string[];
   /**
@@ -684,10 +698,29 @@ export function soundBlockV2(
 /** The first words of a single shot's version 2 video prompt. */
 export const ONE_SHOT_LINE = 'One continuous shot, no cuts.';
 
+/** The words of a prompt, as Seedream's guide counts them. */
+export function wordCount(text: string): number {
+  return text.split(/\s+/).filter(Boolean).length;
+}
+
+/** The first sentence of a description (a place or prop told briefly: its images show the rest). */
+function firstSentence(text: string): string {
+  const t = clean(text);
+  const m = /^.*?[.!?](?=\s|$)/.exec(t);
+  return (m ? m[0] : t).replace(/[.!?]$/, '');
+}
+
+/** The element sentences of a frame told briefly: each place and prop by its name and first sentence. */
+function compactElementLines(elements: Element[]): string[] {
+  return elementLines(
+    elements.map((e) => ({ ...e, description: firstSentence(e.description ?? '') })) as Element[],
+  );
+}
+
 function compileShotPromptV2(
   ctx: ShotContext,
   mode: 'keyframe' | 'video',
-  opts: { motionReference?: boolean },
+  opts: { motionReference?: boolean; compact?: boolean },
 ): string {
   const { shot, settings } = ctx;
   const video = mode === 'video';
@@ -713,7 +746,13 @@ function compileShotPromptV2(
     cast: ctx.castNames,
   });
   if (sceneText) lines.push(sceneText);
-  lines.push(...shotBodyV2(ctx, mode, { ...opts, cameraSaid: !!hold }));
+  // A frame told briefly drops what continues from the shot before (docs/design/storyboard.md#set-plates)
+  lines.push(
+    ...shotBodyV2(opts.compact ? { ...ctx, previousEndState: null } : ctx, mode, {
+      ...opts,
+      cameraSaid: !!hold,
+    }),
+  );
   // Version 3: a take made again after its watch says what the last attempt got wrong
   // (docs/design/first-pass.md#a-take-that-fails-is-told-what-to-correct)
   if (video && promptVersionOf(settings) >= 3 && clean(ctx.correction ?? ''))
@@ -721,7 +760,7 @@ function compileShotPromptV2(
   if (ctx.characters.length) {
     lines.push(
       mode === 'keyframe'
-        ? `Characters (keep identities exactly as described and as in the reference images): ${ctx.characters.map((c) => identityFragment(c, shot)).join(' ')}`
+        ? `Characters (keep identities exactly as described and as in the reference images): ${ctx.characters.map((c) => (opts.compact ? compactIdentity(c, shot) : identityFragment(c, shot))).join(' ')}`
         : previz
           ? `Characters (keep identities exactly as in their reference images): ${ctx.characters.map((c) => compactIdentity(c, shot)).join(' ')}`
           : `Characters (keep identities exactly as in the first frame and the reference images): ${ctx.characters.map((c) => compactIdentity(c, shot)).join(' ')}`,
@@ -729,7 +768,7 @@ function compileShotPromptV2(
   }
   const inFrame = inFrameLine(ctx, mode);
   if (inFrame) lines.push(inFrame);
-  lines.push(...elementLines(ctx.elements ?? []));
+  lines.push(...(opts.compact ? compactElementLines(ctx.elements ?? []) : elementLines(ctx.elements ?? [])));
   if (previz) lines.push(...previzLines(ctx));
   if (mode === 'keyframe') {
     if (clean(ctx.correction ?? '')) lines.push(`Make sure: ${clean(ctx.correction!)}.`);
@@ -750,7 +789,13 @@ function compileShotPromptV2(
         `Reference images, in order: ${ctx.referenceLabels.map((l, i) => `${i + 1} ${l}`).join('; ')}.`,
       );
     if (ctx.sceneReference)
-      lines.push(promptVersionOf(settings) >= 3 ? SCENE_REFERENCE_PHRASE_V3 : SCENE_REFERENCE_PHRASE);
+      lines.push(
+        ctx.sceneReference === 'plate'
+          ? PLATE_PHRASE
+          : promptVersionOf(settings) >= 3
+            ? SCENE_REFERENCE_PHRASE_V3
+            : SCENE_REFERENCE_PHRASE,
+      );
     lines.push(`Avoid: ${EXCLUSIONS_STILL}${avoidsTheLens(ctx) ? `, ${LOOKING_INTO_CAMERA}` : ''}.`);
     return lines.join(' ');
   }
@@ -947,7 +992,14 @@ export function compileShotPrompt(
   mode: 'keyframe' | 'video',
   opts: { motionReference?: boolean } = {},
 ): string {
-  if (promptVersionOf(ctx.settings) >= 2) return compileShotPromptV2(ctx, mode, opts);
+  if (promptVersionOf(ctx.settings) >= 2) {
+    const full = compileShotPromptV2(ctx, mode, opts);
+    // Version 6: a frame of more than KEYFRAME_WORDS words is told briefly: short identities, each place and prop by
+    // its first sentence, nothing of the shot before (docs/design/storyboard.md#set-plates)
+    return mode === 'keyframe' && promptVersionOf(ctx.settings) >= 6 && wordCount(full) > KEYFRAME_WORDS
+      ? compileShotPromptV2(ctx, mode, { ...opts, compact: true })
+      : full;
+  }
   const { shot } = ctx;
   const lines: string[] = [
     styleHeader(ctx.screenplay, ctx.settings, mode === 'keyframe' ? 'still' : 'motion'),

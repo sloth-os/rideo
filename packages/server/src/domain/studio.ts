@@ -38,6 +38,7 @@ import { exportPrepare } from '../jobs/handlers/finishing';
 import { localizeGenerate } from '../jobs/handlers/localize';
 import { maskGenerate } from '../jobs/handlers/mask';
 import { analysisSuggest, editAuto, exportFinish, timelineAssemble } from '../jobs/handlers/media';
+import { clipPlate } from '../jobs/handlers/plate';
 import { scoreGenerate, sfxGenerate } from '../jobs/handlers/post-audio';
 import { previzGenerate, previzStage } from '../jobs/handlers/previz';
 import { previzReview } from '../jobs/handlers/previz-review';
@@ -469,6 +470,7 @@ export function createStudio(
   reg('previz.stage', previzStage);
   reg('shot.board', shotBoard);
   reg('clip.sheet', clipSheet);
+  reg('clip.plate', clipPlate);
   reg('take.edit', takeEdit);
   reg('take.extend', takeExtend);
   reg('timeline.extend', timelineExtend);

@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
   compileMultiShotRequest,
+  FILM_LOOK_LINE,
   missedCuts,
   multiShotBoundaries,
   needsOwnRequest,
+  ONLY_SPEAKERS_LINE,
   ProjectSettingsPatchSchema,
   ProjectSettingsSchema,
   planShotGroups,
   plansForSequences,
+  referenceImagesLine,
+  sequenceStartOf,
   shotRangeFor,
 } from '../src';
 import * as f from '../src/testing/fixtures';
@@ -219,5 +223,114 @@ describe('the request (docs/design/multi-shot.md#request)', () => {
     expect(rosieSays).toBeLessThan(second);
     expect(sammySays).toBeGreaterThan(second);
     expect(text).toContain('No BGM');
+  });
+});
+
+describe('a scene started from its references (docs/design/multi-shot.md#reference-mode)', () => {
+  const happywan = {
+    max_shots: 59,
+    exclusive_frames_and_references: true,
+    supports_reference_image: true,
+    min_duration_seconds: 2,
+    max_duration_seconds: 45,
+  };
+  const refsOn = ProjectSettingsSchema.parse({ generation: { sequenceStart: 'references' } });
+
+  it('starts from references only when the project asks and the model takes a frame or references', () => {
+    expect(ProjectSettingsSchema.parse({}).generation).toMatchObject({
+      sequenceStart: 'frame',
+      sequenceRenders: 1,
+    });
+    expect(sequenceStartOf(refsOn, happywan)).toBe('references');
+    expect(sequenceStartOf(ProjectSettingsSchema.parse({}), happywan)).toBe('frame');
+    // a model that takes both a frame and references keeps both; one without references keeps its frame
+    expect(sequenceStartOf(refsOn, { ...happywan, exclusive_frames_and_references: false })).toBe('frame');
+    expect(sequenceStartOf(refsOn, { ...happywan, supports_reference_image: false })).toBe('frame');
+    expect(sequenceStartOf(refsOn, null)).toBe('frame');
+    expect(
+      ProjectSettingsPatchSchema.parse({ generation: { sequenceStart: 'references', sequenceRenders: 2 } })
+        .generation,
+    ).toEqual({ sequenceStart: 'references', sequenceRenders: 2 });
+    expect(() => ProjectSettingsPatchSchema.parse({ generation: { sequenceRenders: 4 } })).toThrow();
+  });
+
+  it('plans no first-frame sequence, and lets a previz clip join the scene', () => {
+    expect(plansForSequences(refsOn, happywan)).toBe(false);
+    expect(shotRangeFor(refsOn, happywan).sequences).toBe(false);
+    expect(plansForSequences(ProjectSettingsSchema.parse({}), happywan)).toBe(true);
+    const previz = f.shot({ motionReference: { mode: 'previz', resourceId: 'res_00000000000001' } as any });
+    expect(needsOwnRequest(previz)).toBe(true);
+    expect(needsOwnRequest(previz, { previz: false })).toBe(false);
+    const motion = f.shot({ motionReference: { mode: 'pose', resourceId: 'res_00000000000002' } as any });
+    expect(needsOwnRequest(motion, { previz: false })).toBe(true);
+  });
+
+  it('sends every reference and no frame, names each image, keeps one grade and lets only speakers speak', () => {
+    const settings = ProjectSettingsSchema.parse({
+      generation: { promptVersion: 6, includeAudio: true, sequenceStart: 'references' },
+      dialogue: { mode: 'off' },
+    });
+    const sammy = f.character({ name: 'Sammy' });
+    const rosie = f.character({ name: 'Rosie' });
+    const meadow = f.element({ name: 'Trailhead Meadow', kind: 'location' });
+    const a = f.shot({
+      description: 'Rosie on the grass left of the post, Sammy at the start of the trail',
+      durationSec: 5,
+      characterIds: [sammy.id, rosie.id],
+      dialogue: [{ characterId: sammy.id, line: 'Look! The trail starts here.' }],
+    });
+    const b = f.shot({
+      description: 'Sammy walks along the trail',
+      durationSec: 4,
+      characterIds: [sammy.id],
+    });
+    const labels = [
+      'Sammy (full body view)',
+      'Sammy (three quarter view)',
+      'Rosie (full body view)',
+      'Trailhead Meadow, the place',
+    ];
+    const req = compileMultiShotRequest(
+      [a, b].map((shot) => ({
+        shot,
+        characters: [sammy, rosie].filter((c) => shot.characterIds.includes(c.id)),
+        elements: [meadow],
+        screenplay: null,
+        settings,
+      })),
+      {
+        firstFrameUri: 'data:kf',
+        referenceUris: ['data:s1', 'data:s2', 'data:r1', 'data:m'],
+        attempt: 0,
+        includeAudio: true,
+        limits: happywan,
+        start: 'references',
+        referenceLabels: labels,
+      },
+    );
+    const text = (req.input[0] as { text: string }).text;
+    // no frame, every reference
+    expect(req.input.slice(1)).toEqual(
+      ['data:s1', 'data:s2', 'data:r1', 'data:m'].map((uri) => ({
+        type: 'image',
+        uri,
+        role: 'reference_image',
+      })),
+    );
+    expect(text).toContain(referenceImagesLine(labels)!);
+    expect(text).toContain('Image 1 is Sammy (full body view); Image 2 is Sammy (three quarter view)');
+    expect(text).toContain(FILM_LOOK_LINE);
+    expect(text).toContain(ONLY_SPEAKERS_LINE);
+    // the images are named before the shots that use their names
+    expect(text.indexOf('Image 1 is')).toBeLessThan(text.indexOf('Shot 1 ['));
+    expect(req.parameters).toMatchObject({ duration_seconds: 9, include_audio: true });
+
+    // from its frame, the same scene keeps the frame and drops the references, as before
+    const framed = compileMultiShotRequest(
+      [a, b].map((shot) => ({ shot, characters: [sammy], elements: [meadow], screenplay: null, settings })),
+      { firstFrameUri: 'data:kf', referenceUris: ['data:s1'], attempt: 0, limits: happywan, start: 'frame' },
+    );
+    expect(framed.input.slice(1)).toEqual([{ type: 'image', uri: 'data:kf', role: 'first_frame' }]);
+    expect((framed.input[0] as { text: string }).text).not.toContain(FILM_LOOK_LINE);
   });
 });

@@ -3,13 +3,18 @@ import { figureColourName } from '../previz/colours';
 import {
   compileShotPrompt,
   drawsOnPreviz,
+  EXCLUSIONS_STILL,
+  elementLines,
   orderedShotCharacters,
   orderedShotElements,
   promptVersionOf,
   type ShotContext,
+  sceneLine,
+  styleHeader,
 } from '../prompt';
 import type { Clip, Shot } from '../schemas/clip';
 import { type ProjectDocs, sortedClips } from '../schemas/documents';
+import type { GatewayImageRequest } from '../schemas/gateway';
 import type { Scene } from '../schemas/screenplay';
 import { fnv1a32 } from '../util/hash';
 
@@ -284,4 +289,81 @@ export function shotListCsv(docs: ProjectDocs): string {
   const lines = [SHOT_LIST_COLUMNS.join(',')];
   for (const row of shotListRows(docs)) lines.push(SHOT_LIST_COLUMNS.map((c) => csvCell(row[c])).join(','));
   return `﻿${lines.join('\r\n')}\r\n`;
+}
+
+/**
+ * The context a scene's set plate is drawn from (docs/design/storyboard.md#set-plates): its first shot's scene and light,
+ * the place and props of every shot of the scene, and nobody; null for a scene with no place or prop to draw.
+ */
+export function plateContextOf(clip: Clip, docs: BoardDocs): ShotContext | null {
+  const shots = [...clip.shots].sort((a, b) => a.index - b.index);
+  const first = shots[0];
+  if (!first) return null;
+  const set: Shot = {
+    ...first,
+    characterIds: [],
+    elementIds: [...new Set(shots.flatMap((s) => s.elementIds))],
+  };
+  const elements = orderedShotElements(set, docs.elements).filter((e) => e.kind !== 'style');
+  if (!elements.length) return null;
+  const ctx = shotContextOf(set, docs, clip);
+  return {
+    ...ctx,
+    characters: [],
+    elements,
+    offscreen: [],
+    previousEndState: null,
+    hiddenProps: [],
+    deskFacts: undefined,
+    previzColours: undefined,
+    castNames: Object.values(docs.characters).map((c) => c.name),
+  };
+}
+
+/** The words of a set plate's request (docs/design/storyboard.md#set-plates). */
+export function platePrompt(ctx: ShotContext, referenceLabels: readonly string[] = []): string {
+  const location = (ctx.elements ?? []).find((e) => e.kind === 'location');
+  const lines = [
+    styleHeader(ctx.screenplay, ctx.settings, 'still'),
+    "The scene's set alone, empty: a wide establishing frame at eye height that shows every set piece of the scene where it stands. No people, animals or characters anywhere in the picture.",
+  ];
+  // The scene's light and the sentences that hold for its place; none that names someone
+  const scene = sceneLine(ctx.scene ?? null, location, { cast: ctx.castNames ?? [], hidden: [] });
+  if (scene) lines.push(scene);
+  lines.push(...elementLines(ctx.elements ?? []));
+  if (referenceLabels.length)
+    lines.push(`Reference images, in order: ${referenceLabels.map((l, i) => `${i + 1} ${l}`).join('; ')}.`);
+  lines.push(`Avoid: ${EXCLUSIONS_STILL}, people, animals, characters.`);
+  return lines.join(' ');
+}
+
+/** The hash a plate keeps of its prompt: a scene, a place or a prop edited since draws it again. */
+export function platePromptHash(ctx: ShotContext): string {
+  return fnv1a32(platePrompt(ctx)).toString(16);
+}
+
+/** A set plate's image request, at the project's frame size, with the place's and props' references. */
+export function compilePlateRequest(
+  ctx: ShotContext,
+  opts: { referenceUris: string[]; referenceLabels: string[]; model?: string },
+): GatewayImageRequest {
+  return {
+    ...(opts.model && opts.model !== 'auto' ? { model: opts.model } : {}),
+    input: [
+      { type: 'text', text: platePrompt(ctx, opts.referenceLabels) },
+      ...opts.referenceUris.map((uri) => ({ type: 'image' as const, uri })),
+    ],
+    parameters: {
+      dimensions: { width: ctx.settings.resolution.width, height: ctx.settings.resolution.height },
+      seed: fnv1a32(`plate:${ctx.shot.id}`) % 2147483647,
+      output_count: 1,
+    },
+  };
+}
+
+/** Whether the clip's plate was drawn from its scene as it is now (docs/design/storyboard.md#set-plates). */
+export function plateCurrent(clip: Clip, docs: BoardDocs): boolean {
+  if (!clip.plate) return false;
+  const ctx = plateContextOf(clip, docs);
+  return !!ctx && clip.plate.promptHash === platePromptHash(ctx);
 }

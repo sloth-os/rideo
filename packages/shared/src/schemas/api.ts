@@ -38,6 +38,7 @@ import {
   PrevizVideoGuideSchema,
   ProjectKindSchema,
   PromptVersionSchema,
+  SequenceStartSchema,
 } from './project';
 import { ResourceKindSchema, ResourceRoleSchema } from './resource';
 import { AnnotationSchema, CommentTargetSchema, ReviewTargetSchema } from './review';
@@ -116,6 +117,8 @@ export const ProjectSettingsPatchSchema = z
         /** docs/design/storyboard.md#scene-sheets */
         sheet: z.boolean(),
         sheetPixels: z.number().int().min(1_000_000).max(16_777_216),
+        /** docs/design/storyboard.md#set-plates */
+        plate: z.boolean(),
       })
       .partial(),
     generation: z
@@ -125,6 +128,9 @@ export const ProjectSettingsPatchSchema = z
         multiShot: z.enum(['auto', 'off']),
         /** docs/design/multi-shot.md#splitting-and-verification */
         rerenderMissedCuts: z.boolean(),
+        /** docs/design/multi-shot.md#reference-mode */
+        sequenceStart: SequenceStartSchema,
+        sequenceRenders: z.number().int().min(1).max(3),
         /** docs/design/continuity.md#prompt-version */
         promptVersion: PromptVersionSchema,
         enhancePrompt: z.boolean().nullable(),

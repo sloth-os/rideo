@@ -20,6 +20,7 @@ import {
   promptVersionOf,
   type Shot,
   type ShotContext,
+  sequenceStartOf,
   shotContextOf,
   temporalVerdict,
 } from '@rideo/shared';
@@ -108,8 +109,6 @@ export async function shotGroup(deps: HandlerDeps, ctx: JobContext) {
   const voiced = (settings.dialogue?.mode ?? 'off') === 'off' && settings.generation.includeAudio === true;
   const qualityChecks = settings.consistency.qualityChecks === true;
   const listen = qualityChecks && !!deps.llm.omni && voiced;
-  // A voiced or checked sequence is rendered once; its failing shots are made again alone
-  const renders = voiced || qualityChecks ? 1 : maxAttempts;
   const castOnly = settings.consistency.castOnly === true;
   const place = docs.screenplay?.scenes.find((s) => s.id === clip.sceneId)?.location ?? '';
   const label = (s: Shot) => `c${clip.index + 1}-s${s.index + 1}`;
@@ -120,6 +119,15 @@ export async function shotGroup(deps: HandlerDeps, ctx: JobContext) {
         deps.gateway.limitsFor('image', settings.models.image),
         deps.gateway.limitsFor('video', settings.models.video),
       ]);
+      // Started from references, the scene is one request with every character's and place's images and no frame, and
+      // it is rendered again while a shot fails (docs/design/multi-shot.md#reference-mode); otherwise a voiced or
+      // checked sequence is rendered once and its failing shots are made again alone
+      const fromReferences = sequenceStartOf(settings, videoLimits.limits) === 'references';
+      const renders = fromReferences
+        ? settings.generation.sequenceRenders
+        : voiced || qualityChecks
+          ? 1
+          : maxAttempts;
       // The union of the group's cast and elements, one reference set for the whole sequence (R3).
       const union: Shot = {
         ...shots[0]!,
@@ -135,16 +143,22 @@ export async function shotGroup(deps: HandlerDeps, ctx: JobContext) {
         characters: unionCharacters,
         elements: unionElements,
         judgedElements,
-        maxInputImages: imageLimits.limits?.max_input_images,
+        // the video model receives them when the sequence starts from them
+        maxInputImages: fromReferences
+          ? videoLimits.limits?.max_input_images
+          : imageLimits.limits?.max_input_images,
         dir,
       });
       const taskIds: string[] = [];
       const keyframeTaskIds: string[] = [];
       // The first shot's start frame: its approved storyboard frame, or a verified keyframe.
       const first = shots[0]!;
-      let keyframe = first.board && boardState(first, docs) === 'approved' ? first.board.keyframe : null;
+      let keyframe =
+        !fromReferences && first.board && boardState(first, docs) === 'approved'
+          ? first.board.keyframe
+          : null;
       let keyframeReport: ConsistencyReport | null = keyframe ? first.board!.consistency : null;
-      if (!keyframe && settings.generation.keyframes) {
+      if (!fromReferences && !keyframe && settings.generation.keyframes) {
         const kf = await generateKeyframe(deps, ctx, {
           shotCtx: ctxs[0]!,
           refs,
@@ -206,7 +220,7 @@ export async function shotGroup(deps: HandlerDeps, ctx: JobContext) {
       // Each render takes the next attempt's seed: a render whose split missed its cuts is rendered again, and the
       // group's renders stay within the attempts (docs/design/multi-shot.md#splitting-and-verification)
       const rerender = settings.generation.rerenderMissedCuts === true;
-      const budget = Math.max(1, maxAttempts);
+      const budget = Math.max(1, maxAttempts, renders);
       let rendered = 0;
       const renderSequence = async (index: number) => {
         const req = compileMultiShotRequest(ctxs, {
@@ -216,6 +230,8 @@ export async function shotGroup(deps: HandlerDeps, ctx: JobContext) {
           model: settings.models.video,
           limits: videoLimits.limits,
           includeAudio: voiced,
+          start: fromReferences ? 'references' : 'frame',
+          referenceLabels: refs.referenceLabels.slice(0, refs.referenceUris.length),
         });
         const task = await deps.gateway.generateVideo(req, gatewayOptions(ctx, 'video', 'sequence', index));
         taskIds.push(task.id);
@@ -486,7 +502,7 @@ export async function shotGroup(deps: HandlerDeps, ctx: JobContext) {
       // A shot whose segment failed is made again alone; its new take replaces the segment only when it passes
       // (docs/design/multi-shot.md#splitting-and-verification)
       const remake =
-        renders === 1 && maxAttempts > 1
+        (renders === 1 || fromReferences) && maxAttempts > 1
           ? shots.flatMap((shot, k) => (attemptDone(final[k]!.report) ? [] : [{ shot, segment: final[k]! }]))
           : [];
       if (remake.length) {

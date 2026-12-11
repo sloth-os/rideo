@@ -97,6 +97,7 @@ describe('public contract', () => {
       'mock-video-v1',
       'mock-video-lite-v1',
       'mock-wan3-v1',
+      'mock-happywan-v1',
       'mock-multishot-v1',
       'mock-enhance-v1',
       'mock-segment-v1',
@@ -112,6 +113,13 @@ describe('public contract', () => {
       max_shots: 8,
       exclusive_frames_and_references: true,
       supports_negative_prompt: false,
+    });
+    // HappyWan's: a whole scene from its references (docs/design/multi-shot.md#reference-mode)
+    expect(limits.data.find((m: any) => m.id === 'mock-happywan-v1').limits).toMatchObject({
+      max_duration_seconds: 45,
+      max_shots: 59,
+      max_input_images: 50,
+      exclusive_frames_and_references: true,
     });
     // a segmentation model (docs/design/editor.md#segmentation-masks-remove-the-background)
     expect(limits.data.find((m: any) => m.id === 'mock-segment-v1').limits.supports_segmentation).toBe(true);

@@ -56,10 +56,10 @@ test('the storyboard is drawn, reordered and approved; the animatic plays and ex
   const frames = await states.count();
   expect(frames).toBeGreaterThanOrEqual(4);
   await expect(page.getByTestId('storyboard-progress')).toContainText(`0 of ${frames} frames approved`);
-  // Prompt version 5 keeps version 4's rule: a frame's prompt keeps only what holds for its whole scene, never where the
+  // Prompt version 6 keeps version 4's rule: a frame's prompt keeps only what holds for its whole scene, never where the
   // continuity has the cast at the scene's start (docs/design/first-pass.md#where-a-scene-starts-is-not-where-every-shot-is)
   const drawn = await api.call<any>('GET', `/projects/${pid}/state`);
-  expect(drawn.docs.project.settings.generation.promptVersion).toBe(5);
+  expect(drawn.docs.project.settings.generation.promptVersion).toBe(6);
   const names = Object.values(drawn.docs.characters).map((c: any) => c.name as string);
   let checked = 0;
   for (const clip of Object.values(drawn.docs.clips) as any[]) {

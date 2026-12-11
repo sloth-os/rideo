@@ -81,6 +81,31 @@ export const MOCK_MODELS: MockModel[] = [
     },
   },
   {
+    // HappyWan's limits (docs/design/multi-shot.md#reference-mode): a whole scene in one request, a frame or
+    // references (never both), 2-45 s, up to 59 shots, no negative prompt, sound by default.
+    id: 'mock-happywan-v1',
+    modality: 'video',
+    limits: {
+      modality: 'video',
+      input_modalities: ['text', 'image', 'video', 'audio'],
+      supports_first_frame: true,
+      supports_last_frame: true,
+      supports_reference_image: true,
+      supports_reference_audio: true,
+      supports_reference_video: true,
+      supports_audio_output: true,
+      exclusive_frames_and_references: true,
+      supports_negative_prompt: false,
+      max_input_images: 50,
+      max_output_count: 1,
+      max_shots: 59,
+      min_duration_seconds: 2,
+      max_duration_seconds: 45,
+      notes:
+        'Rideo mock of HappyWan: the first frame or the references, 2-45 s, up to 59 shots in a sequence.',
+    },
+  },
+  {
     id: 'mock-multishot-v1',
     modality: 'video',
     limits: {

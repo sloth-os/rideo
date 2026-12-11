@@ -118,15 +118,16 @@ test("sets the previz's blocking model and look in the project settings, and sta
   await page.getByTestId('settings-save').click();
   await expect.poll(previz).toMatchObject({ blocking: true, model: 'auto', look: 'colour' });
   // what the previz carries into frames and takes (docs/design/previz.md#what-the-previz-carries-into-frames-and-takes):
-  // today's behaviour by default, each changed from the dialog
+  // new projects draw their frames and film their takes from the shots (docs/design/previz.md#tests-of-the-methods),
+  // each changed from the dialog
   await page.getByTestId('open-settings').click();
   const facts = page.locator('input[name="previzFacts"]');
   const frameGuide = page.getByTestId('previz-frame-guide');
   const takes = page.getByTestId('previz-takes');
   const videoGuide = page.getByTestId('previz-video-guide');
   await expect(facts).not.toBeChecked();
-  await expect(frameGuide).toHaveValue('exact');
-  await expect(takes).toHaveValue('previz');
+  await expect(frameGuide).toHaveValue('off');
+  await expect(takes).toHaveValue('frame');
   await expect(videoGuide).toHaveValue('blueprint');
   await videoGuide.scrollIntoViewIfNeeded();
   await noSidewaysScroll(page);

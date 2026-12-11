@@ -47,11 +47,13 @@ export interface ShotReferences {
 export function withSceneReference(
   refs: ShotReferences,
   sceneReferenceUri: string | null,
-): { refs: ShotReferences; sceneReference: boolean } {
+  /** `plate`: the image is the scene's set drawn empty (docs/design/storyboard.md#set-plates). */
+  kind: 'frame' | 'plate' = 'frame',
+): { refs: ShotReferences; sceneReference: boolean | 'plate' } {
   if (!sceneReferenceUri) return { refs, sceneReference: false };
   return {
     refs: { ...refs, referenceUris: [...refs.referenceUris, sceneReferenceUri] },
-    sceneReference: true,
+    sceneReference: kind === 'plate' ? 'plate' : true,
   };
 }
 

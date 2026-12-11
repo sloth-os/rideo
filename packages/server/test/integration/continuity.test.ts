@@ -236,7 +236,7 @@ describe('continuity-aware generation (prompt version 2)', () => {
     const settings = state.docs.project.settings;
     // Version 2, every framing spelled out (docs/design/first-pass.md#framings-spelled-out) and frames finished on
     // their previz (docs/design/previz.md#the-storyboard-after-the-desk)
-    expect(settings.generation.promptVersion).toBe(5);
+    expect(settings.generation.promptVersion).toBe(6);
     expect(settings.consistency.qualityChecks).toBe(true);
     expect(state.docs.screenplay.scenes[0].continuity).toMatch(/night|day/);
     expect(state.docs.screenplay.outline[0].purpose).toBe('setup');
@@ -398,7 +398,11 @@ describe('continuity-aware generation (prompt version 2)', () => {
   });
 
   it('uses a Wan 3.0-like model as it is documented: shots within 5 s, rendered as a sequence from a frame', async () => {
-    const { pid, clip } = await plannedClip({ models: { video: 'mock-wan3-v1' } });
+    const { pid, clip } = await plannedClip({
+      models: { video: 'mock-wan3-v1' },
+      // the helper's sound, and sequences that start from a frame (docs/design/multi-shot.md#reference-mode)
+      generation: { includeAudio: true, sequenceStart: 'frame' },
+    });
     // The model renders sequences from a first frame: 2-5 s shots, the first showing the whole cast
     // (docs/design/multi-shot.md#planning-for-sequences)
     const shots = [...clip.shots].sort((a, b) => a.index - b.index);

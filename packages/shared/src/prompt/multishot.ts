@@ -1,6 +1,6 @@
 import type { Shot } from '../schemas/clip';
 import type { GatewayVideoRequest, ModelLimits } from '../schemas/gateway';
-import type { ProjectSettings } from '../schemas/project';
+import type { ProjectSettings, SequenceStart } from '../schemas/project';
 import {
   avoidsTheLens,
   BASE_NEGATIVE,
@@ -31,13 +31,56 @@ const EXCLUSIONS_MULTI =
   'morphing faces or bodies, extra or missing limbs, floating objects, sliding feet, flicker, on-screen text';
 
 /**
+ * A sequence started from references: one grade for every scene of the film, made apart
+ * (docs/design/multi-shot.md#a-film-longer-than-45-s-measured): without it each scene drifted to its own golden cast.
+ */
+export const FILM_LOOK_LINE =
+  "Colour: true, natural colours with a neutral white balance in every shot, the same in every scene of the film; no golden or orange haze and no visible light rays unless the scene's light calls for them.";
+
+/** A sequence started from references and voiced by the model: nobody speaks another's line or a line out of its shot. */
+export const ONLY_SPEAKERS_LINE = 'Only a character who has a line in a shot speaks, and only in that shot.';
+
+/**
+ * The images of a sequence started from references, named as HappyWan's guide names them (`Image 1`, `Image 2`, …):
+ * `Reference images: Image 1 is Sammy (full body view); …`.
+ */
+export function referenceImagesLine(labels: readonly string[]): string | null {
+  if (!labels.length) return null;
+  return `Reference images: ${labels.map((l, i) => `Image ${i + 1} is ${l}`).join('; ')}. Keep every character, place and prop exactly as its images show it.`;
+}
+
+/**
  * Multi-shot generation (docs/design/multi-shot.md): which shots render together, the request, and where the
  * result is split.
  */
 
-/** Shots that need a request of their own: directing controls bound to one shot's start, end or motion. */
-export function needsOwnRequest(shot: Pick<Shot, 'startFrame' | 'endFrame' | 'motionReference'>): boolean {
-  return shot.startFrame.mode === 'resource' || shot.endFrame.mode !== 'none' || !!shot.motionReference;
+/**
+ * Shots that need a request of their own: directing controls bound to one shot's start, end or motion. A sequence started
+ * from references re-renders no previz clip, so a previz motion reference does not hold a shot out of it
+ * (`previz: false`, docs/design/multi-shot.md#reference-mode).
+ */
+export function needsOwnRequest(
+  shot: Pick<Shot, 'startFrame' | 'endFrame' | 'motionReference'>,
+  opts: { previz?: boolean } = {},
+): boolean {
+  const motion = !!shot.motionReference && (opts.previz !== false || shot.motionReference.mode !== 'previz');
+  return shot.startFrame.mode === 'resource' || shot.endFrame.mode !== 'none' || motion;
+}
+
+/**
+ * How a sequence starts (docs/design/multi-shot.md#reference-mode): from every character's and place's reference images
+ * and no frame when the project asks for it and the model takes a frame or references, never both, and takes
+ * references; otherwise from its first shot's frame, as before.
+ */
+export function sequenceStartOf(
+  settings: Pick<ProjectSettings, 'generation'>,
+  limits?: Pick<ModelLimits, 'exclusive_frames_and_references' | 'supports_reference_image'> | null,
+): SequenceStart {
+  return settings.generation.sequenceStart === 'references' &&
+    limits?.exclusive_frames_and_references === true &&
+    limits.supports_reference_image !== false
+    ? 'references'
+    : 'frame';
 }
 
 /**
@@ -116,11 +159,16 @@ export function framedGroupJoins(
  */
 export function plansForSequences(
   settings: Pick<ProjectSettings, 'generation' | 'dialogue'>,
-  limits?: Pick<ModelLimits, 'max_shots' | 'exclusive_frames_and_references'> | null,
+  limits?: Pick<
+    ModelLimits,
+    'max_shots' | 'exclusive_frames_and_references' | 'supports_reference_image'
+  > | null,
 ): boolean {
   return (
     (limits?.max_shots ?? 0) >= 2 &&
     limits?.exclusive_frames_and_references === true &&
+    // A sequence started from references knows every face from its images: no plan for a first frame
+    sequenceStartOf(settings, limits) === 'frame' &&
     settings.generation.multiShot !== 'off' &&
     (settings.dialogue?.mode ?? 'off') !== 'native'
   );
@@ -131,7 +179,11 @@ export function shotRangeFor(
   settings: Pick<ProjectSettings, 'generation' | 'dialogue'>,
   limits?: Pick<
     ModelLimits,
-    'min_duration_seconds' | 'max_duration_seconds' | 'max_shots' | 'exclusive_frames_and_references'
+    | 'min_duration_seconds'
+    | 'max_duration_seconds'
+    | 'max_shots'
+    | 'exclusive_frames_and_references'
+    | 'supports_reference_image'
   > | null,
 ): { min: number; max: number; sequences: boolean } {
   const range = plannedShotRange(limits);
@@ -175,13 +227,22 @@ export function compileMultiShotRequest(
     limits?: ModelLimits | null;
     /** The takes carry the model's own voices: the sequence is rendered with its sound (docs/design/multi-shot.md#request). */
     includeAudio?: boolean;
+    /**
+     * `references` (docs/design/multi-shot.md#reference-mode): no first frame, every reference image named in the
+     * prompt by `referenceLabels`, one grade for the film and only speakers speaking.
+     */
+    start?: SequenceStart;
+    referenceLabels?: string[];
   },
 ): GatewayVideoRequest {
   const first = ctxs[0]!;
   const v2 = promptVersionOf(first.settings) >= 2;
+  const fromReferences = opts.start === 'references';
   const header = v2
     ? [
-        styleHeader(first.screenplay, first.settings, 'motion', { light: !startsFromFrame(first.settings) }),
+        styleHeader(first.screenplay, first.settings, 'motion', {
+          light: fromReferences || !startsFromFrame(first.settings),
+        }),
         sceneLine(
           first.scene,
           (first.elements ?? []).find((e) => e.kind === 'location'),
@@ -197,8 +258,11 @@ export function compileMultiShotRequest(
     : `${compileShotPrompt({ ...first, characters: [], elements: [] }, 'video').split('. ')[0]!}.`;
   const characters = [...new Map(ctxs.flatMap((c) => c.characters).map((c) => [c.id, c])).values()];
   const elements = [...new Map(ctxs.flatMap((c) => c.elements ?? []).map((e) => [e.id, e])).values()];
+  const named = fromReferences ? referenceImagesLine(opts.referenceLabels ?? []) : null;
   const lines = [
     header,
+    ...(fromReferences ? [FILM_LOOK_LINE] : []),
+    ...(named ? [named] : []),
     `A multi-shot sequence of ${ctxs.length} shots separated by hard cuts.`,
     ...ctxs.map((c, k) =>
       shotLine(
@@ -217,14 +281,15 @@ export function compileMultiShotRequest(
   // Version 3: nobody looks into the lens unless a shot asks to (docs/design/first-pass.md#nobody-looks-into-the-lens)
   const lens = ctxs.every((c) => avoidsTheLens(c));
   if (v2) {
-    const sound = soundBlockV2(first.settings, {
-      lines: ctxs.some((c) => c.shot.dialogue.some((d) => d.line.trim())),
-    });
+    const spoken = ctxs.some((c) => c.shot.dialogue.some((d) => d.line.trim()));
+    const sound = soundBlockV2(first.settings, { lines: spoken });
+    if (fromReferences && spoken && opts.includeAudio) lines.push(ONLY_SPEAKERS_LINE);
     if (sound) lines.push(sound);
     lines.push(PHYSICS_LINE, `Avoid: ${EXCLUSIONS_MULTI}${lens ? `, ${LOOKING_INTO_CAMERA}` : ''}.`);
   }
   const total = ctxs.reduce((n, c) => n + c.shot.durationSec, 0);
-  const framed = !!opts.firstFrameUri && opts.limits?.supports_first_frame !== false;
+  // A sequence started from references carries no frame (docs/design/multi-shot.md#reference-mode)
+  const framed = !fromReferences && !!opts.firstFrameUri && opts.limits?.supports_first_frame !== false;
   // A start frame and references cannot travel together on some models (Wan 3.0); the frame wins
   const refs =
     opts.limits?.supports_reference_image === false ||
@@ -232,8 +297,7 @@ export function compileMultiShotRequest(
       ? []
       : opts.referenceUris;
   const input: GatewayVideoRequest['input'] = [{ type: 'text', text: lines.join(' ') }];
-  if (opts.firstFrameUri && opts.limits?.supports_first_frame !== false)
-    input.push({ type: 'image', uri: opts.firstFrameUri, role: 'first_frame' });
+  if (framed) input.push({ type: 'image', uri: opts.firstFrameUri!, role: 'first_frame' });
   for (const uri of refs) input.push({ type: 'image', uri, role: 'reference_image' });
   return {
     ...(opts.model && opts.model !== 'auto' ? { model: opts.model } : {}),

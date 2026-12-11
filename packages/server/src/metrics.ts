@@ -550,6 +550,10 @@ export class Metrics {
       'Panels of scene sheets kept as frames or redrawn alone',
     ),
   );
+  /** Set plates (docs/design/storyboard.md#set-plates): drawn, kept from before, or none to draw. */
+  readonly storyboardPlates = this.add(
+    new Counter('rideo_storyboard_plates_total', 'Scene set plates by outcome (drawn, kept, none)'),
+  );
   readonly voiceChecks = this.add(
     new Counter('rideo_voice_checks_total', 'Speaker checks of native-audio takes by result'),
   );

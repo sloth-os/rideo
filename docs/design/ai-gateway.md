@@ -140,17 +140,19 @@ The demo's frames come from Seedream 5.5. Its 68 requests of the storyboard test
   921,600–8,294,400 pixels, 3840×2160 the largest 16:9) and `watermark: false` (the default is true). All 68 answered
   200 in 14–25 s with one image at exactly the size asked, `output_format: png` and `background: opaque`, and
   `usage` as documented: `input_images`, `generated_images: 1` and `output_tokens` = width × height / 256.
-- **Fields sent as null.** The Ark SDK also sends `seed`, `guidance_scale`, `optimize_prompt`,
+- **Fields sent as null.** The Ark SDK also sent `seed`, `guidance_scale`, `optimize_prompt`,
   `optimize_prompt_options`, `sequential_image_generation(_options)`, `tools`, `response_format`, `output_format` and
-  `layer_decomposition` as JSON `null`. The reference lists no seed, guidance scale or `optimize_prompt` for a current
-  Seedream and says 5.5 has no group generation, web search or streaming; the provider ignores the nulls today.
-- **A name the catalogue does not know.** The aggregator calls the model `doubao-seedream-5.5`; the gateway's
-  catalogue has `doubao-seedream-5-5-261028`. For the unknown name the gateway reports permissive limits (no
-  `max_input_images`, no sizes) and no price, so the studio sends at most four images
-  ([`DEFAULT_MAX_INPUT_IMAGES`](../../packages/shared/src/prompt/index.ts)) and every image is ledgered as `unpriced`
-  (cost 0). Until the gateway can point a name at a catalogue entry, give it in the gateway's management
-  configuration: `catalog_models: {"doubao-seedream-5.5": {"modality": "image", "max_input_images": 10, "price":
-  {"per_image": …}}}`, and the same price in `RIDEO_PRICES`, which prices `doubao-seedream-5.0-pro` but not 5.5.
+  `layer_decomposition` as JSON `null`, which the reference lists for no current Seedream or says 5.5 does not support;
+  mm-gateway `d58daef` on sends only the fields that are set.
+- **A name the catalogue did not know.** The aggregator calls the model `doubao-seedream-5.5`; the gateway's
+  catalogue had only `doubao-seedream-5-5-261028`, so it reported permissive limits (no `max_input_images`) and no
+  price for the name: the studio sent at most four images ([`DEFAULT_MAX_INPUT_IMAGES`](../../packages/shared/src/prompt/index.ts))
+  and every image was ledgered as `unpriced` (cost 0). mm-gateway `d58daef` on knows the name as Seedream 5.5 (ten
+  images, one output) and prices it from BytePlus's list: $0.008 an input image and, by the output's pixels, $0.020 up
+  to 2,601,124 (1920×1080 fits), $0.035 up to 4,624,220 and $0.079 up to 8,294,400; another aggregator's name gets an
+  entry with `catalog.models.<name>.same_as`. It prices HappyWan and Wan 3.0 from Alibaba's international list (720P
+  $0.10 a second, 1080P $0.20 for HappyWan; an input video's seconds too) and settles a video's cost from the seconds
+  it reports (`usage.cost_source: usage`). `RIDEO_PRICES` needs neither once the gateway reports `usage.cost`.
 - **Prompt length.** The reference recommends at most 600 English words; the studio's frame prompts ran 832–1,172.
 - **Transparency.** 5.5's `background` defaults to `auto`, so a PNG may come back with alpha when a prompt reads
   like a cut-out; none of the studio's images has (frames and references all RGB).

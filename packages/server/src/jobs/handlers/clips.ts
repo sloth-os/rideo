@@ -22,6 +22,7 @@ import {
   reviewEnabled,
   reviewState,
   type Screenplay,
+  sequenceStartOf,
   shotRangeFor,
   shotsWithoutTakes,
   sortedClips,
@@ -165,6 +166,7 @@ export async function clipPlan(deps: HandlerDeps, ctx: JobContext) {
             boardReview: null,
             deskState: null,
             previz: null,
+            plate: null,
           };
       tx.set(docPath.clip(next.id), next);
       return next;
@@ -218,6 +220,9 @@ export async function clipGenerate(deps: HandlerDeps, ctx: JobContext) {
   const settings = docs.project.settings;
   const limits = (await deps.gateway.limitsFor('video', settings.models.video)).limits;
   const maxShots = limits?.max_shots ?? 0;
+  // A sequence started from references is the scene in one request: no frame starts it, so an approved storyboard
+  // frame or a previz clip does not hold a shot out of it (docs/design/multi-shot.md#reference-mode)
+  const fromReferences = sequenceStartOf(settings, limits) === 'references';
   // A sequence carries the takes' own voices and each of its segments is checked like a single take
   // (docs/design/multi-shot.md#splitting-and-verification); native dialogue is conditioned shot by shot
   const units =
@@ -225,11 +230,13 @@ export async function clipGenerate(deps: HandlerDeps, ctx: JobContext) {
       ? planShotGroups(todo, {
           maxShots,
           maxDurationSec: limits?.max_duration_seconds ?? 10,
-          eligible: (id) => !needsOwnRequest(todo.find((s) => s.id === id)!),
+          eligible: (id) => !needsOwnRequest(todo.find((s) => s.id === id)!, { previz: !fromReferences }),
           // An approved storyboard frame is where its shot starts: such a shot may open a group, never join one
-          joins: (first, next) =>
-            boardState(next, docs) !== 'approved' &&
-            (!limits?.exclusive_frames_and_references || framedGroupJoins(first, next)),
+          joins: fromReferences
+            ? undefined
+            : (first, next) =>
+                boardState(next, docs) !== 'approved' &&
+                (!limits?.exclusive_frames_and_references || framedGroupJoins(first, next)),
         })
       : todo.map((s) => [s.id]);
   const jobs: Job[] = [];

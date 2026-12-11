@@ -676,7 +676,11 @@ scene; no video passed from scene to scene ([measured](design/multi-shot.md#a-fi
 A flawed shot in the middle: the same shot cut from the scene's other take, else made again from its own first and
 last frames and spliced at its cuts, or the take up to the flaw extended; never an edit for a flaw of motion
 ([measured](design/multi-shot.md#remaking-a-clip-in-the-middle-measured)). An extension takes the piece by URL:
-the studio serves it at a short-lived public address of its own (`RIDEO_PUBLIC_URL`).
+the studio serves it at a short-lived public address of its own (`RIDEO_PUBLIC_URL`). *Built* (December 11, 2026):
+[reference mode](design/multi-shot.md#reference-mode) (`generation.sequenceStart: references`, on for new projects):
+the scene in one request from its references with no frame, the film-look line, only speakers speaking, and the scene
+rendered again while a shot fails (`generation.sequenceRenders`, 2 for new projects), each shot keeping its best
+segment; extensions by URL are not built.
 
 **73. Voices that stay the same from scene to scene** (S) — a scene made in its own HappyWan request gets its voices
 from its prompt's words alone, so a character can sound different in the next scene: Sammy's lines measured about
@@ -696,8 +700,12 @@ scene's facts once, the shot's staging, no previz instructions, no "continues fr
 the desk's `Light:` sentence only when it agrees with the scene's continuity, the same for its facing; (3) only the
 characters in frame, named by image number, two views each, and `Only … is in this frame.`; (4) a plate per location
 and time of day: the location's and props' references drawn once, empty, in the film's look and light, staged as the
-plan's set pieces stand, then the last reference of each of the scene's frames; (5) frames at 2560×1440; (6) frames
-drawn alone, not as a sheet, whose wide panel drew another forest in all three tries. On the plan's side: one
+plan's set pieces stand, then the last reference of each of the scene's frames; (5) frames at the film's resolution
+(1920×1080 is in Seedream 5.5's cheapest band); (6) frames drawn alone, not as a sheet, whose wide panel drew another
+forest in all three tries. *Built* (December 11, 2026): set plates (`storyboard.plate`, on for new projects), frames
+told briefly past 600 words (prompt version 6), desk facts and previz posters off for new projects, and the planner told
+to place everyone in relation to the set ([set plates](design/storyboard.md#set-plates),
+[shot planning](design/continuity.md#shot-planning)). On the plan's side: one
 geography per scene that nobody crosses, positions as relations to the set (left of the post, at the start of the
 trail), not fractions of the frame.
 
@@ -707,4 +715,6 @@ most four images where the model takes ten, and its images cost nothing in eithe
 ([the requests](design/ai-gateway.md#image-models)). *How:* in mm-gateway, an override that points a name at a
 catalogue entry (`catalog_models.<name>.same_as`), so an aggregator's name gets the entry's limits; until then the
 operator's `max_input_images: 10` and `price.per_image` for the name, and the price in `RIDEO_PRICES` (HappyWan's
-too).
+too). *Built* in mm-gateway `d58daef` (December 11, 2026): the aggregator's name is Seedream 5.5 in the catalogue,
+`same_as` for any other, list prices for Seedream 5.5, HappyWan and Wan 3.0, a video's cost from its reported seconds
+([image models](design/ai-gateway.md#image-models)); the studio takes the gateway's cost before `RIDEO_PRICES`.

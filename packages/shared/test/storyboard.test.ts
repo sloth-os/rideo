@@ -9,13 +9,21 @@ import {
   type Clip,
   checkRequirement,
   chunkGraph,
+  compilePlateRequest,
+  compileShotPrompt,
   detectScriptFormat,
   fountainFromPdfLines,
   importedToScreenplayOutput,
+  KEYFRAME_WORDS,
+  PLATE_PHRASE,
   ProjectSettingsSchema,
   parseFdx,
   parseFountain,
   parseHeading,
+  plateContextOf,
+  plateCurrent,
+  platePrompt,
+  platePromptHash,
   renderInputs,
   type Scene,
   type Shot,
@@ -25,6 +33,7 @@ import {
   shotListCsv,
   storyboardProgress,
   storyboardScenes,
+  wordCount,
 } from '../src';
 import * as f from '../src/testing/fixtures';
 
@@ -381,6 +390,141 @@ describe('shot list (docs/design/storyboard.md#shot-list)', () => {
     const row = csv.split('\r\n')[1]!;
     expect(row).toBe(
       '1. INT. ROOM 1 - NIGHT,1,1,5.0,medium,tracking,cut,Mira,Lamp room,,"She says ""go"", then runs","Line one\nline two","Mira: Go, now!",missing,none',
+    );
+  });
+});
+
+describe('set plates (docs/design/storyboard.md#set-plates)', () => {
+  const plateSetup = () => {
+    const sammy = f.character({ name: 'Sammy' });
+    const rosie = f.character({ name: 'Rosie' });
+    const meadow = f.element({
+      name: 'Trailhead Meadow',
+      kind: 'location',
+      description: 'A sunny meadow before a wall of pines. Daisies everywhere.',
+    });
+    const sign = f.element({
+      name: 'Wooden Trail Sign',
+      kind: 'prop',
+      description: 'One round post with one blank plank. Weathered wood.',
+    });
+    const sc: Scene = {
+      ...scene(0),
+      location: 'Trailhead Meadow',
+      timeOfDay: 'early morning',
+      continuity:
+        'The low sun is behind the camera. The dirt trail leaves the sign toward frame right. Sammy wears his blue T-shirt.',
+    };
+    const a = f.shot({ index: 0, characterIds: [sammy.id, rosie.id], elementIds: [meadow.id] });
+    const b = f.shot({ index: 1, characterIds: [sammy.id], elementIds: [meadow.id, sign.id] });
+    const clip = f.clip({ sceneId: sc.id, shots: [a, b] });
+    const docs = f.docs({
+      project: f.project({
+        settings: ProjectSettingsSchema.parse({
+          generation: { promptVersion: 6 },
+          storyboard: { plate: true },
+        }),
+      }),
+      screenplay: f.screenplay({ scenes: [sc] }),
+      characters: f.byId([sammy, rosie]),
+      elements: f.byId([meadow, sign]),
+      clips: f.byId([clip]),
+    });
+    return { docs, clip, sc, meadow, sign };
+  };
+
+  it("draws the scene's set from every shot's place and props, with nobody and no sentence about anybody", () => {
+    const { docs, clip } = plateSetup();
+    const ctx = plateContextOf(clip, docs)!;
+    expect(ctx.characters).toEqual([]);
+    expect((ctx.elements ?? []).map((e) => e.name)).toEqual(['Trailhead Meadow', 'Wooden Trail Sign']);
+    const text = platePrompt(ctx, ['Trailhead Meadow, the place', 'Wooden Trail Sign, a prop']);
+    expect(text).toContain("The scene's set alone, empty");
+    expect(text).toContain('The dirt trail leaves the sign toward frame right');
+    expect(text).not.toMatch(/Sammy|Rosie/);
+    expect(text).toContain(
+      'Reference images, in order: 1 Trailhead Meadow, the place; 2 Wooden Trail Sign, a prop.',
+    );
+    const req = compilePlateRequest(ctx, {
+      referenceUris: ['data:m', 'data:s'],
+      referenceLabels: [],
+      model: 'img',
+    });
+    expect(req.model).toBe('img');
+    expect(req.input.slice(1)).toEqual([
+      { type: 'image', uri: 'data:m' },
+      { type: 'image', uri: 'data:s' },
+    ]);
+    expect(req.parameters).toMatchObject({ dimensions: { width: 1280, height: 720 }, output_count: 1 });
+    // a scene with no place or prop has no set to draw
+    expect(plateContextOf(f.clip({ shots: [f.shot()] }), docs)).toBeNull();
+  });
+
+  it('is current while its scene is as it was drawn, and drawn again when the scene or a place changes', () => {
+    const { docs, clip, sc, meadow } = plateSetup();
+    const hash = platePromptHash(plateContextOf(clip, docs)!);
+    const drawn = {
+      ...clip,
+      plate: {
+        keyframe: f.imageMedia(),
+        promptHash: hash,
+        prompt: 'p',
+        taskIds: [],
+        createdAt: '2026-12-11T00:00:00.000Z',
+      },
+    };
+    expect(plateCurrent(drawn, docs)).toBe(true);
+    expect(plateCurrent(clip, docs)).toBe(false);
+    const relit = {
+      ...docs,
+      screenplay: f.screenplay({ scenes: [{ ...sc, continuity: 'Sunset light from the left.' }] }),
+    };
+    expect(plateCurrent(drawn, relit)).toBe(false);
+    const moved = {
+      ...docs,
+      elements: { ...docs.elements, [meadow.id]: { ...meadow, description: 'A rocky meadow.' } },
+    };
+    expect(plateCurrent(drawn, moved)).toBe(false);
+  });
+
+  it("names the plate as the scene's set in a frame's prompt", () => {
+    const { docs, clip } = plateSetup();
+    const shot = clip.shots[1]!;
+    const ctx = { ...shotContextOf(shot, docs, clip), sceneReference: 'plate' as const };
+    expect(compileShotPrompt(ctx, 'keyframe')).toContain(PLATE_PHRASE);
+    expect(compileShotPrompt({ ...ctx, sceneReference: true }, 'keyframe')).not.toContain(PLATE_PHRASE);
+  });
+
+  it('tells a frame of more than 600 words briefly from version 6, and leaves version 5 as it was', () => {
+    const { docs, clip } = plateSetup();
+    const long =
+      'The meadow grass reaches just above the boots, a band of grass below both pairs of boots. '.repeat(40);
+    const shot = { ...clip.shots[1]!, description: 'Sammy stands at the start of the trail.' };
+    const heavy = {
+      ...docs,
+      characters: Object.fromEntries(
+        Object.entries(docs.characters).map(([id, c]) => [
+          id,
+          { ...c, identity: { ...c.identity, face: long } },
+        ]),
+      ),
+    };
+    const v6 = shotContextOf(shot, heavy, clip);
+    const told = compileShotPrompt(v6, 'keyframe');
+    expect(wordCount(told)).toBeLessThan(wordCount(long));
+    expect(told).not.toContain(long.trim());
+    const v5 = { ...v6, settings: ProjectSettingsSchema.parse({ generation: { promptVersion: 5 } }) };
+    expect(wordCount(compileShotPrompt(v5, 'keyframe'))).toBeGreaterThan(KEYFRAME_WORDS);
+    // a short frame is not changed
+    const short = shotContextOf(shot, docs, clip);
+    expect(compileShotPrompt(short, 'keyframe')).toBe(
+      compileShotPrompt(
+        {
+          ...short,
+          settings: { ...short.settings, generation: { ...short.settings.generation, promptVersion: 5 } },
+        },
+        'keyframe',
+      ),
     );
   });
 });

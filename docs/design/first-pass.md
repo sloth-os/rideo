@@ -1823,9 +1823,10 @@ start of the trail right of it from the first frame to the last. What each chang
 - **Frames drawn alone, not a sheet.** A sheet's panels follow their lines as well and cost a seventh, but its
   establishing wide drew another forest (pointed pines, a large mountain, colder light) in all three sheets, and
   drawing its panels again at full size kept that forest and added a second sign.
-- **2560×1440 costs nothing more.** Seedream is billed by the image generated (`usage.generated_images`; the
-  `output_tokens` beside it, width × height / 256, grow with the size), and these frames took no longer than the
-  studio's at 1280×720.
+- **1920×1080 costs no more than 1280×720.** BytePlus prices a Seedream 5.5 image by its pixels: $0.020 up to
+  2,601,124 (1280×720 and 1920×1080 alike), $0.035 up to 4,624,220 (these tests' 2560×1440), $0.079 up to 8,294,400
+  (the 3840×2160 sheets), plus $0.008 for each reference image; these frames took no longer than the studio's at
+  1280×720. A frame is drawn at the project's resolution, so a film made at 1080P draws its frames at 1920×1080.
 
 **The studio's own plan, drawn this way** (prompts cleaned: one sun, no desk line, no "continues from the previous
 shot", 377–567 words; only the cast in frame; the meadow, the sign and a plate): the light was even across the seven
@@ -1838,7 +1839,7 @@ of a post whose trail leaves it toward the right but off that trail, which no fr
 
 So every storyboard score at 8 is a matter of two things. The frames: under 600 words with one light, only the cast
 in frame with two views each and `Only … is in this frame`, the meadow and the props as their own references, a
-plate of the empty set per location as the last reference, 2560×1440, drawn alone. Read by eye against the rubric,
+plate of the empty set per location as the last reference, at the film's resolution (1920×1080 for 1080P), drawn alone. Read by eye against the rubric,
 G's frames reach 8 on composition, continuity, character, storytelling and feasibility. The plan: one geography per
 scene that nobody crosses, positions said as relations to the set (not fractions of the frame), and the coverage
 the reviewer asks for (an establishing view, shot and reverse, reactions), which no drawing adds; pacing is in its

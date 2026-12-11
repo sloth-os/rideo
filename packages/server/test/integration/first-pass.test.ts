@@ -51,7 +51,7 @@ describe('the first pass', () => {
     const before = await reviewCalls();
     // Every framing spelled out and the brief's adaptation on request (docs/design/first-pass.md); no blocking settings
     // since rideo's own desk is gone (docs/design/director-desk.md#what-happened-to-the-blocking)
-    expect(created.settings.generation.promptVersion).toBe(5);
+    expect(created.settings.generation.promptVersion).toBe(6);
     expect(created.settings.brief.adapt).toBe(false);
     expect(created.settings).not.toHaveProperty('blocking');
     const pid = created.id;
@@ -194,7 +194,7 @@ describe('the video reads its first frame (docs/design/first-pass.md#the-video-r
 describe('framings spelled out (docs/design/first-pass.md#framings-spelled-out)', () => {
   it('draws a close-up from the head and shoulders of the whole-figure reference', async () => {
     const { projectId: pid, state } = await readyStoryProject(stack, {}, { views: ['full_body'] });
-    expect(state.docs.project.settings.generation.promptVersion).toBe(5);
+    expect(state.docs.project.settings.generation.promptVersion).toBe(6);
     const scene = [...state.docs.screenplay.scenes].sort((a: any, b: any) => a.index - b.index)[0];
     const plan = await stack.api<Job>('POST', `/projects/${pid}/clips/plan`, { sceneId: scene.id });
     expectSucceeded(await stack.waitJob(pid, plan.id));

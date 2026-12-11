@@ -248,6 +248,7 @@ export function clip(overrides: Partial<Clip> = {}): Clip {
     boardReview: null,
     deskState: null,
     previz: null,
+    plate: null,
     ...overrides,
   };
 }

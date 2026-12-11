@@ -583,6 +583,22 @@ export const ClipPrevizSchema = z.object({
 });
 export type ClipPreviz = z.infer<typeof ClipPrevizSchema>;
 
+/**
+ * The scene's set drawn empty, once: the last image of every storyboard frame of the scene, so the frames keep one set
+ * and one light (docs/design/storyboard.md#set-plates).
+ */
+export const ClipPlateSchema = z.object({
+  keyframe: MediaRefSchema,
+  /** Hash of the plate's prompt (`platePromptHash`): a scene or a place edited since draws it again. */
+  promptHash: z.string().max(64),
+  prompt: z.string().max(20000),
+  imageModel: z.string().max(200).optional(),
+  taskIds: z.array(z.string().max(200)).max(20).default([]),
+  jobId: IdSchema.optional(),
+  createdAt: IsoDateSchema,
+});
+export type ClipPlate = z.infer<typeof ClipPlateSchema>;
+
 export const ClipSchema = z.object({
   id: IdSchema,
   index: z.number().int().nonnegative(),
@@ -601,6 +617,8 @@ export const ClipSchema = z.object({
   deskState: ClipDeskStateSchema.nullable().default(null),
   /** The scene's previz on the Director's desk (docs/design/previz.md); null: not staged. */
   previz: ClipPrevizSchema.nullable().default(null),
+  /** The scene's set drawn empty for its storyboard frames (docs/design/storyboard.md#set-plates); null: none. */
+  plate: ClipPlateSchema.nullable().default(null),
 });
 export type Clip = z.infer<typeof ClipSchema>;
 

@@ -16,7 +16,7 @@ the result at its cuts with the same scene-cut detection the footage analysis us
 | the dialogue mode is not `native` | native audio is conditioned per speaker sample, shot by shot |
 | at least two consecutive shots need a take and have no directing controls that need a request of their own (an image start frame, an end frame, a motion reference) | those shots are generated alone |
 | a shot that joins a group has no approved storyboard frame (one may open a group: the frame starts the sequence) | an approved frame is where its shot starts, and a sequence starts only from its first shot's frame |
-| for a model whose limits say `exclusive_frames_and_references` (Wan 3.0): every shot of the group shows only characters of its first shot, and lasts at most 5 s | the request carries the first shot's frame and no references, so the model knows only the faces in that frame; Wan 3.0's guide gives each shot of a sequence 2–5 s |
+| for a model whose limits say `exclusive_frames_and_references` (Wan 3.0, HappyWan) whose sequences start from a frame: every shot of the group shows only characters of its first shot, and lasts at most 5 s | the request carries the first shot's frame and no references, so the model knows only the faces in that frame; Wan 3.0's guide gives each shot of a sequence 2–5 s. A sequence that starts from references has neither limit ([reference mode](#reference-mode)) |
 
 Groups take consecutive shots while the group has at most `max_shots` shots and its planned length fits
 `max_duration_seconds`. A shot that cannot join a group is generated alone. `shot.group` jobs run like `shot.generate`
@@ -31,7 +31,7 @@ kite's frames approved ([measured](first-pass.md#a-scene-rendered-in-one-request
 ## Planning for sequences
 
 A sequence can only form from shots that can join it, so when the project's video model renders sequences from a
-first frame (`max_shots ≥ 2` and `exclusive_frames_and_references`: Wan 3.0) and multi-shot is `auto` and the
+first frame (`max_shots ≥ 2` and `exclusive_frames_and_references`: Wan 3.0, with `generation.sequenceStart: frame`) and multi-shot is `auto` and the
 dialogue is not `native` (`plansForSequences`), the plan is made for them: `clip.plan` plans shots of at most 5 s
 (`plannedShotRange(limits, {sequences: true})`; the writer's longest line follows) and is told so
 (`sequence: {maxShots, maxDurationSec}`), and it opens the scene with a shot that shows every character in it, so the
@@ -61,6 +61,37 @@ A sequence carries sound when its takes carry the model's own voices (`dialogue.
 bright voice: "…" Lip sync.`), and the sound line follows the cast ("No BGM, no music…"). With TTS dialogue the
 sequence is silent and each shot's lines are spoken by TTS (below). One voiced Wan 3.0 sequence of five shots and five
 lines put every line, word for word and in the right voice, inside its own shot ([improvement 50](../improvements.md)).
+
+## Reference mode
+
+On a model that takes a first frame or reference images but never both (`exclusive_frames_and_references`), a
+sequence that starts from its first shot's frame knows only the faces and the place that frame shows, and on HappyWan
+that request drifted; the whole scene asked for from every character's and place's references, with no frame, kept
+its set, light, faces and costumes across every cut ([measured below](#happywan-the-scene-in-one-request-in-reference-mode-measured)).
+With `settings.generation.sequenceStart: 'references'` (`frame` in the schema, `references` for new projects) such a
+model's sequences start from references (`sequenceStartOf`; a model that takes both keeps sending both):
+
+- **Groups.** The scene is one request within `max_shots` and `max_duration_seconds`: an approved storyboard frame
+  does not hold its shot out of the group (no frame starts it), a shot that follows its previz clip joins (no clip is
+  re-rendered in a sequence: `needsOwnRequest(shot, { previz: false })`), and no shot is held to 5 s or to the first
+  shot's cast. The plan is not made for frame-started sequences (`plansForSequences` is false), so shots keep the
+  model's range up to `PLANNED_SHOT_MAX_SEC`.
+- **The request.** No frame and no keyframe drawn for it; the references of the group's cast and elements, chosen
+  within the video model's own `max_input_images` (two views a character), each named before the shots in HappyWan's
+  words: `Reference images: Image 1 is Sammy (full body view); Image 2 is Sammy (three quarter view); … Keep every
+  character, place and prop exactly as its images show it.`; one grade for the whole film (`FILM_LOOK_LINE`: true
+  colours, neutral white balance, no golden haze or light rays unless the scene's light calls for them), which held
+  three scenes made apart within +9° of hue where they drifted +25° without it; and, when the model voices the lines,
+  `Only a character who has a line in a shot speaks, and only in that shot.` (`ONLY_SPEAKERS_LINE`).
+- **Renders.** The scene is rendered again while one of its shots fails its checks, up to
+  `settings.generation.sequenceRenders` times (1 in the schema, 2 for new projects): each shot keeps its best segment
+  over the renders, a render whose every shot passes is used whole, and a shot that failed in every render is made
+  again alone from its segment's first frame, as before. The measured repair ranks the same shot cut from the scene's
+  other take first ([remaking a clip in the middle](#remaking-a-clip-in-the-middle-measured)); HappyWan has no seed,
+  so a render made again is another take.
+
+Measured on HappyWan; Wan 3.0 takes the same request (references, `Image N`, up to 30 s) but was not measured this
+way: a project on Wan 3.0 can keep `frame`.
 
 ## HappyWan: the scene in one request, in reference mode (measured)
 
@@ -194,13 +225,17 @@ shot and attached as `take.audio` (lip sync `none`); the Dialogue track plays it
 ## Surfaces
 
 Nothing new to call: `POST …/clips/:clipId/generate` (and the batch) choose groups. `settings.generation.multiShot`
-(`auto` | `off`) turns it off per project, and `settings.generation.rerenderMissedCuts` renders again a render whose cuts
-the split misses; the clip review marks multi-shot takes (`shot 2 of 3`).
+(`auto` | `off`) turns it off per project, `settings.generation.rerenderMissedCuts` renders again a render whose cuts
+the split misses, `settings.generation.sequenceStart` (*A sequence on a model that takes a frame or references*) and
+`settings.generation.sequenceRenders` (*Renders of a scene while a shot fails*) are [reference mode](#reference-mode);
+the clip review marks multi-shot takes (`shot 2 of 3`).
 
 ## Mock gateway
 
 `mock-multishot-v1` (`max_shots: 4`, up to 20 s) renders the shots of a multi-shot prompt as segments with different
 textures and the same identity signatures, separated by hard cuts at the planned durations, with sound when asked
-(`include_audio`), so the sound check hears each segment's lines. `blendCuts(n)` (or `metadata.mock_blend`) makes the
+(`include_audio`), so the sound check hears each segment's lines. `mock-happywan-v1` has HappyWan's limits (a frame
+or references, up to 45 s, 59 shots and 50 images) for [reference mode](#reference-mode): with no frame, its segments
+take the identity signatures of the references. `blendCuts(n)` (or `metadata.mock_blend`) makes the
 next `n` sequences one continuous picture with no cut, as a render whose shots dissolve into each other looks to the
 split.

@@ -221,6 +221,41 @@ function SettingsDialog({
           (v) => setS({ ...s, generation: { ...s.generation, rerenderMissedCuts: v } }),
           'rerenderMissedCuts',
         )}
+        <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2">
+          <Field label="A sequence on a model that takes a frame or references">
+            <Select
+              name="sequenceStart"
+              value={s.generation.sequenceStart}
+              onChange={(e) =>
+                setS({
+                  ...s,
+                  generation: { ...s.generation, sequenceStart: e.target.value as 'frame' | 'references' },
+                })
+              }
+            >
+              <option value="references">The whole scene from its references, no frame</option>
+              <option value="frame">From its first shot’s frame</option>
+            </Select>
+          </Field>
+          <Field label="Renders of a scene while a shot fails">
+            <Input
+              type="number"
+              name="sequenceRenders"
+              min={1}
+              max={3}
+              value={s.generation.sequenceRenders}
+              onChange={(e) =>
+                setS({
+                  ...s,
+                  generation: {
+                    ...s.generation,
+                    sequenceRenders: Math.min(3, Math.max(1, Math.round(Number(e.target.value) || 1))),
+                  },
+                })
+              }
+            />
+          </Field>
+        </div>
         <div
           className="rounded-[var(--radius-control)] border border-border p-3"
           data-testid="continuity-settings"
@@ -500,6 +535,12 @@ function SettingsDialog({
               s.storyboard.production,
               (v) => setS({ ...s, storyboard: { ...s.storyboard, production: v } }),
               'storyboardProduction',
+            )}
+            {toggle(
+              'Draw each scene’s set empty first and give it to every frame',
+              s.storyboard.plate,
+              (v) => setS({ ...s, storyboard: { ...s.storyboard, plate: v } }),
+              'storyboardPlate',
             )}
             <Field label="Scenes to storyboard">
               <Input

@@ -101,6 +101,48 @@ describe('multi-shot generation', () => {
     expect(metrics).toMatch(/rideo_sequence_segments_total\{outcome="failed"\} 1/);
   }, 300_000);
 
+  it('renders the whole scene from its references with no frame, and again while a shot fails (docs/design/multi-shot.md#reference-mode)', async () => {
+    const { pid, clip, shots } = await threeShotClip({
+      consistency: { qualityChecks: true },
+      generation: { includeAudio: true, sequenceStart: 'references', sequenceRenders: 2 },
+      dialogue: { mode: 'off' },
+    });
+    // HappyWan's limits: the three 10 s shots fit one 45 s request
+    await stack.api('PATCH', `/projects/${pid}`, { settings: { models: { video: 'mock-happywan-v1' } } });
+    // a previz clip does not hold a shot out of the scene
+    const resource = await stack.api<any>('GET', `/projects/${pid}/state`);
+    expect(resource.docs.project.settings.generation).toMatchObject({
+      sequenceStart: 'references',
+      sequenceRenders: 2,
+    });
+    // The model does not voice one line in the first render: that segment fails its sound check
+    stack.gw.muffleSpeech(1);
+    await generate(pid, clip.id);
+    const jobs = await jobsOf(pid);
+    const groups = jobs.filter((j) => j.kind === 'shot.group');
+    expect(groups.map((j) => j.params.shotIds)).toEqual([shots.map((s) => s.id)]);
+    // rendered again rather than made shot by shot: two renders, every shot passed, none made again alone
+    expect(groups[0]!.result).toMatchObject({ shots: 3, passed: 3, remade: 0, tasks: 2 });
+    expect(jobs.filter((j) => j.kind === 'shot.generate')).toHaveLength(0);
+    const done = await clipNow(pid, clip.id);
+    const sorted = [...done.shots].sort((x, y) => x.index - y.index);
+    for (const s of sorted) {
+      const t = s.takes.find((x) => x.id === s.selectedTakeId)!;
+      expect(t.request).toMatchObject({ firstFrameSource: 'none', multiShot: { of: 3 } });
+      expect(t.consistency.quality).toMatchObject({ passed: true });
+    }
+    // no frame was drawn: the first shot's take has no keyframe and only video tasks
+    const first = sorted[0]!.takes.find((x) => x.id === sorted[0]!.selectedTakeId)!;
+    expect(first.keyframe).toBeNull();
+    expect(first.gatewayTaskIds.every((id) => id.startsWith('vid_'))).toBe(true);
+    const request = requestOf(first.gatewayTaskIds.at(-1)!);
+    const roles = request.input.map((p: { role?: string }) => p.role);
+    expect(roles).not.toContain('first_frame');
+    expect(roles.filter((r: string) => r === 'reference_image').length).toBe(first.request.referenceCount);
+    expect(request.input[0].text).toContain('Reference images: Image 1 is');
+    expect(request.input[0].text).toContain('Only a character who has a line in a shot speaks');
+  }, 300_000);
+
   it('makes a segment that showed someone not in its shot again from a new keyframe, not from its own frame', async () => {
     const { pid, clip, shots } = await threeShotClip({
       consistency: { qualityChecks: true },

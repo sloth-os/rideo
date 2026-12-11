@@ -7,6 +7,7 @@ import {
   FRAME_EDIT_MAX_REFERENCES,
   FRAME_EDIT_PHRASE,
   type Job,
+  PLATE_PHRASE,
   SCENE_REFERENCE_PHRASE_V3,
   type Timeline,
 } from '@rideo/shared';
@@ -51,9 +52,10 @@ async function storyboarded(settings: Record<string, unknown> = {}) {
 
 describe('storyboard', () => {
   it('draws a verified frame per shot of the first scenes, with its dialogue, and gates the pilot', async () => {
-    // A 60 s film with a 30 s pilot: the writer drafts two scenes of two shots each.
+    // A 60 s film with a 30 s pilot: the writer drafts two scenes of two shots each; without set plates, the later
+    // frames take the scene's opening frame (with plates, below)
     const { pid, result } = await storyboarded({
-      storyboard: { scenes: 2 },
+      storyboard: { scenes: 2, plate: false },
       targetDurationSec: 60,
       pilotDurationSec: 30,
     });
@@ -403,6 +405,39 @@ describe('a frame corrected by an edit of itself (docs/design/first-pass.md#fram
 });
 
 describe('shot list', () => {
+  it("draws each scene's set empty once, gives it to every frame of the scene, and keeps it (docs/design/storyboard.md#set-plates)", async () => {
+    const { pid, result } = await storyboarded({
+      storyboard: { scenes: 1, plate: true },
+      targetDurationSec: 60,
+      pilotDurationSec: 30,
+    });
+    expect(result.failed).toBe(0);
+    const [clip] = await clipsOf(pid);
+    expect(clip!.plate).toMatchObject({ promptHash: expect.any(String), taskIds: [expect.any(String)] });
+    expect(clip!.plate!.keyframe.path).toMatch(/^media\/keyframes\/plate-c1/);
+    // the plate: the scene's place and props, nobody in it
+    const plate = requestOf(clip!.plate!.taskIds[0]!);
+    expect(plate.input[0].text).toContain("The scene's set alone, empty");
+    expect(plate.input.filter((p: { type: string }) => p.type === 'image').length).toBeGreaterThan(0);
+    // every frame of the scene, the first too, ends with it, named as the set and not as an opening frame
+    for (const shot of clip!.shots) {
+      const req = requestOf(shot.board!.gatewayTaskIds.at(-1)!);
+      expect(req.input[0].text).toContain(PLATE_PHRASE);
+      expect(req.input[0].text).not.toContain(SCENE_REFERENCE);
+    }
+    // a frame drawn again on its own takes the same plate: it is not drawn again
+    const shot = clip!.shots[0]!;
+    const again = await stack.api<Job>(
+      'POST',
+      `/projects/${pid}/clips/${clip!.id}/shots/${shot.id}/board/generate`,
+    );
+    expectSucceeded(await stack.waitJob(pid, again.id));
+    expect((await clipsOf(pid))[0]!.plate!.taskIds).toEqual(clip!.plate!.taskIds);
+    const metrics = await (await fetch(`${stack.url}/metrics`)).text();
+    expect(metrics).toMatch(/rideo_storyboard_plates_total\{outcome="drawn"\} [1-9]/);
+    expect(metrics).toMatch(/rideo_storyboard_plates_total\{outcome="kept"\} [1-9]/);
+  }, 300_000);
+
   it('lists every planned shot as CSV and as a PDF with the frames', async () => {
     const { pid } = await storyboarded({ storyboard: { scenes: 1 } });
     const clips = await clipsOf(pid);

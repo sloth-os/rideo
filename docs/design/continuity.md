@@ -13,13 +13,14 @@ wrong is caught by [feedback](feedback.md).
 Every rule below that changes a generation request is part of **prompt version 2**:
 `settings.generation.promptVersion` (`1` or `2`). Projects created before it keep version 1 (the schema default), so
 their prompts stay byte-identical (rule R3) and their storyboard frames stay current; new projects are created with
-the latest version, 5: version 2 with every keyframe's framing spelled out
+the latest version, 6: version 2 with every keyframe's framing spelled out
 ([framings spelled out](first-pass.md#framings-spelled-out)) (version 3), and a scene line that keeps only what
 holds for the whole scene ([where a scene starts](first-pass.md#where-a-scene-starts-is-not-where-every-shot-is))
 (version 4), whose frames drawn from a previz are drawn without the scene's opening frame
 ([previz](director-desk.md#previz-the-take-re-renders-the-staged-shot)), and a frame drawn on its approved previz as the
 finished keyframe: clean line art, colour, richer lighting, rendering and post-processing
-([the storyboard after the desk](previz.md#the-storyboard-after-the-desk)) (version 5). The project settings switch it ("Continuity-aware prompts": the latest version, or 1); switching makes
+([the storyboard after the desk](previz.md#the-storyboard-after-the-desk)) (version 5), and a frame whose prompt runs
+past Seedream's 600 words told briefly ([briefly told frames](storyboard.md#set-plates)) (version 6). The project settings switch it ("Continuity-aware prompts": the latest version, or 1); switching makes
 current storyboard frames *outdated* because their prompt changed ([storyboard](storyboard.md#board-frames)).
 
 | Part | Version 1 | Version 2 |
@@ -98,6 +99,12 @@ including those written hours later by an extension, at the words the audience k
   reverse shot with matching eyelines; reactions follow important lines; props get inserts.
 - **Screen direction.** The 180° rule holds within a scene, and a character leaving frame right enters the next shot
   from the left.
+- **One geography nobody crosses.** Where each character stands is said in relation to the scene's set pieces (left
+  of the signpost, at the start of the trail), never as a fraction or a coordinate of the frame, and chosen so that
+  nobody has to cross in front of another to go where the scene sends them later. The hiking film's plan put Rosie
+  "on the far grass line at 0.66", right of a post whose trail left it toward the right but off that trail: no frame
+  drawn from it managed, and a plan that put her left of the post and Sammy at the start of the trail drew 13 of 14
+  frames on their lines ([measured](first-pass.md#storyboards-at-8-december-11-2026)).
 - **Variety.** No more than two consecutive cuts with the same framing; one camera move per shot, motivated by the
   action.
 - **Lens.** Each shot gets a focal length (`camera.lensMm`: 18–28 mm wide, 35–50 mm medium, 85–135 mm close), which

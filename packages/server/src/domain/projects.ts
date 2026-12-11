@@ -92,14 +92,24 @@ export class ProjectService extends Service {
       // New projects speak their dialogue when the server has a TTS provider (docs/design/dialogue.md).
       dialogue: { mode: c.tts ? 'tts' : 'off', lipSync: true },
       // and use continuity-aware prompts with every framing spelled out (docs/design/continuity.md#prompt-version);
-      // a sequence whose split missed its cuts is rendered again (docs/design/multi-shot.md#splitting-and-verification).
-      generation: { promptVersion: LATEST_PROMPT_VERSION, rerenderMissedCuts: true },
+      // a sequence whose split missed its cuts is rendered again (docs/design/multi-shot.md#splitting-and-verification);
+      // on a model that takes a frame or references, a scene is one request from its references, rendered again while
+      // a shot fails (docs/design/multi-shot.md#reference-mode).
+      generation: {
+        promptVersion: LATEST_PROMPT_VERSION,
+        rerenderMissedCuts: true,
+        sequenceStart: 'references',
+        sequenceRenders: 2,
+      },
       // Every production scene storyboarded, and every step reviewed: the cast, the extensions, every take watched
       // whole, the cut before export (docs/design/ai-review.md#autopilot-every-step-reviewed-and-approved), every score
       // of every review held at 8 (docs/design/first-pass.md#the-gate-at-8).
-      storyboard: { enabled: true, scenes: 3, production: true },
-      // The Director's desk stage when the server has a 3D-Editor to stage the previz on (docs/design/previz.md#the-stage)
-      previz: { enabled: !!c.deskApi, blocking: true },
+      // each scene's set drawn empty first, for every frame of it (docs/design/storyboard.md#set-plates)
+      storyboard: { enabled: true, scenes: 3, production: true, plate: true },
+      // The Director's desk stage when the server has a 3D-Editor to stage the previz on (docs/design/previz.md#the-stage);
+      // its frames and takes are drawn from the shots, not from the previz clips, which measured lower
+      // (docs/design/previz.md#tests-of-the-methods)
+      previz: { enabled: !!c.deskApi, blocking: true, frameGuide: 'off', takes: 'frame' },
       review: {
         cast: true,
         cut: true,

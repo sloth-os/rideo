@@ -66,6 +66,7 @@ again.
 | Kind | Lane | Does |
 |---|---|---|
 | `storyboard.generate` | control | plan the storyboarded scenes that have no clip (`clip.plan`), then `shot.board` for every shot whose frame is missing, failed, stale or outdated: each scene's first shot first, then its other shots in parallel; waits for them. With `settings.storyboard.sheet` a scene whose every frame is drawn gets its `clip.sheet` first, and its shots start from their panels. A frame whose cast or elements are not locked (rule R1) fails the job once, naming them, before any frame is drawn (the plans are kept), so a recipe stops at this step with the reason instead of one failed `shot.board` per frame |
+| `clip.plate` | image | [set plates](#set-plates): the scene's set drawn empty once from its place's and props' references, kept on the clip (`clip.plate`) while the scene is as it was drawn |
 | `clip.sheet` | image | [scene sheets](#scene-sheets): the scene's shots drawn together as the panels of one image, up to six a sheet, and cut apart at the gutters; returns each shot's panel |
 | `shot.board` | image | R1/E1 preconditions, the keyframe with references, judge and retries (the shot pipeline's keyframe step, shared code), and the shot's TTS dialogue when the server has a TTS provider and every speaker has a locked voice; commits `shot.board` (unapproved). Given a panel of its scene's sheet, the panel is its first attempt, checked like any drawn frame |
 
@@ -87,7 +88,42 @@ as keyframes of the video pass do ([scene reference frame](continuity.md#scene-r
 is drawn and did not fail (approved or not). The swimming demo drew all sixteen frames of two scenes at once, without
 it, and the storyboard review scored their continuity 5 in all three rounds: the watermelon halves wandered from one
 side of the beach to the other and onto a blanket, the shoreline and the sun swapped sides. A frame redrawn after the
-first one changed keeps the reference it was drawn with until it is drawn again.
+first one changed keeps the reference it was drawn with until it is drawn again. With [set plates](#set-plates) the
+scene's set drawn empty takes that place, for the first shot too.
+
+## Set plates
+
+The frames of a scene drawn one at a time each draw the scene's set anew: in the hiking film's scene 1 the trail
+sign's post was a stick in one frame and a pole in the next, the sun glowed from the right in three frames and from the
+left in two, and its storyboard review scored continuity 4. Drawn directly on Seedream 5.5 with the set drawn empty
+first and given to every frame as its last image, the frames kept one sign of one size in one place in 20 of 21 and the
+light from one side in all of them ([measured](first-pass.md#storyboards-at-8-december-11-2026)).
+
+- **When.** `settings.storyboard.plate` (off in the schema, on for new projects; *Draw each scene's set empty first
+  and give it to every frame* in the project settings). `drawBoards` runs `clip.plate` for each scene it draws before
+  any of its frames, and a frame drawn on its own (`shot.board`) waits for its scene's plate the same way (one job a
+  scene, `plate:<clipId>`).
+- **The plate.** `plateContextOf`: the scene's first shot's scene line, with no sentence naming a character
+  (`sceneLine` with the cast), the place and props of every shot of the scene, nobody. `platePrompt`: the still's
+  style, *The scene's set alone, empty: a wide establishing frame at eye height that shows every set piece of the scene
+  where it stands. No people, animals or characters anywhere in the picture.*, the scene line, the place and props with
+  their descriptions, their reference images in order, and the still's exclusions with people, animals and characters.
+  At the project's frame size, the place's and props' references as for a frame (`prepareShotReferences` with no cast).
+- **Kept.** The clip keeps the plate with the hash of its prompt (`platePromptHash`); `plateCurrent` is false once the
+  scene, a place or a prop changed, and the next frame draws it again. A plate that fails leaves the scene's frames to
+  take its first frame, as before.
+- **In the frame.** The plate is the frame's last image, in place of [the scene reference](#jobs), for the first shot
+  too (never for a frame drawn on its previz, whose poster gives the composition, as with the scene reference): *The last image is this scene's set, empty: keep every set piece in it where it stands and as large as it is,
+  the ground, the light and the time of day. Who is in frame, where each one stands and what each one does follow the
+  text above, not this image.* (`PLATE_PHRASE`). The plate wins over the words: a set piece drawn small stays small in
+  every frame, so the plate must stand the set as the plan has it.
+- **Briefly told frames** (prompt version 6). Seedream's guide asks for at most 600 English words; a frame whose
+  prompt runs longer (`KEYFRAME_WORDS`) is told again briefly: each character by `compactIdentity`, each place and prop
+  by its name and first sentence (its images show the rest) and nothing of the shot before. The hiking film's frames
+  ran 832 to 1,172 words.
+
+`rideo_storyboard_plates_total{outcome}` counts plates `drawn`, `kept` (current) and `none` (a scene with no place or
+prop).
 
 ## Scene sheets
 

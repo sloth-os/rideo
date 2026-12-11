@@ -88,8 +88,21 @@ export const StoryboardSettingsSchema = z.object({
   sheet: z.boolean().default(false),
   /** The largest canvas the image model draws a sheet on, in pixels (Seedream 5.0 Pro: 4,624,220). */
   sheetPixels: z.number().int().min(1_000_000).max(16_777_216).default(4_600_000),
+  /**
+   * Each scene's set drawn empty once and given to every frame of the scene as its last image, in place of the scene's
+   * first frame (docs/design/storyboard.md#set-plates). Off in the schema, on for new projects.
+   */
+  plate: z.boolean().default(false),
 });
 export type StoryboardSettings = z.infer<typeof StoryboardSettingsSchema>;
+
+/**
+ * How a sequence starts on a model that takes a first frame or reference images, never both
+ * (`exclusive_frames_and_references`, docs/design/multi-shot.md#reference-mode): from its first shot's frame, or from
+ * every character's and place's reference images with no frame.
+ */
+export const SequenceStartSchema = z.enum(['frame', 'references']);
+export type SequenceStart = z.infer<typeof SequenceStartSchema>;
 
 /** The Director's desk stage (docs/design/previz.md#the-stage). */
 /** A model id on the text endpoint (`auto`: the text model). */
@@ -144,9 +157,10 @@ export const PromptVersionSchema = z.union([
   z.literal(3),
   z.literal(4),
   z.literal(5),
+  z.literal(6),
 ]);
 /** The prompt version new projects are created with (docs/design/continuity.md#prompt-version). */
-export const LATEST_PROMPT_VERSION = 5 as const;
+export const LATEST_PROMPT_VERSION = 6 as const;
 export type PromptVersion = z.infer<typeof PromptVersionSchema>;
 
 export const ProjectSettingsSchema = z.object({
@@ -205,6 +219,7 @@ export const ProjectSettingsSchema = z.object({
     production: false,
     sheet: false,
     sheetPixels: 4_600_000,
+    plate: false,
   }),
   previz: PrevizSettingsSchema.default({
     enabled: false,
@@ -228,6 +243,16 @@ export const ProjectSettingsSchema = z.object({
        */
       rerenderMissedCuts: z.boolean().default(false),
       /**
+       * How a sequence starts on a model that takes a frame or references, never both: `frame` in the schema,
+       * `references` for new projects (docs/design/multi-shot.md#reference-mode).
+       */
+      sequenceStart: SequenceStartSchema.default('frame'),
+      /**
+       * Renders of a sequence started from references while one of its shots fails its checks; each shot keeps its
+       * best segment (docs/design/multi-shot.md#reference-mode). 1 in the schema, 2 for new projects.
+       */
+      sequenceRenders: z.number().int().min(1).max(3).default(1),
+      /**
        * 1: prompts as before; 2: continuity-aware prompts (docs/design/continuity.md#prompt-version); 3: and every frame's
        * framing spelled out (docs/design/first-pass.md#framings-spelled-out).
        */
@@ -242,6 +267,8 @@ export const ProjectSettingsSchema = z.object({
       keyframes: true,
       multiShot: 'auto',
       rerenderMissedCuts: false,
+      sequenceStart: 'frame',
+      sequenceRenders: 1,
       promptVersion: 1,
       enhancePrompt: null,
       modelMusic: false,

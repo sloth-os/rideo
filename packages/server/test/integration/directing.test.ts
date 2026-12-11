@@ -162,8 +162,14 @@ describe('directing controls', () => {
   }, 300_000);
 
   it("draws a previz shot's frame from the clay render and re-renders it from references", async () => {
-    // docs/design/director-desk.md#previz-the-take-re-renders-the-staged-shot, on a model with Wan 3.0's rules
-    const { pid, clip, shot } = await planned({ models: { video: 'mock-wan3-v1' } });
+    // docs/design/director-desk.md#previz-the-take-re-renders-the-staged-shot, on a model with Wan 3.0's rules; new
+    // projects draw and film from the shots, so this one asks for the previz (docs/design/previz.md#tests-of-the-methods)
+    const { pid, clip, shot } = await planned({
+      models: { video: 'mock-wan3-v1' },
+      // sequences from a frame, as Wan 3.0's plan (docs/design/multi-shot.md#planning-for-sequences)
+      generation: { sequenceStart: 'frame' },
+      previz: { frameGuide: 'exact', takes: 'previz' },
+    });
     const clay = await uploadReady(stack, pid, await makeFootage(stack.dataDir), {
       mime: 'video/mp4',
       name: 'desk-c1-s1-previz.mp4',
@@ -252,7 +258,12 @@ describe('directing controls', () => {
 
   it("uses a previz as the project's settings say: a loose or no poster, takes from the frame, the clip's motion alone", async () => {
     // docs/design/previz.md#what-the-previz-carries-into-frames-and-takes
-    const { pid, clip, shot } = await planned({ models: { video: 'mock-wan3-v1' } });
+    const { pid, clip, shot } = await planned({
+      models: { video: 'mock-wan3-v1' },
+      // sequences from a frame, as Wan 3.0's plan (docs/design/multi-shot.md#planning-for-sequences)
+      generation: { sequenceStart: 'frame' },
+      previz: { frameGuide: 'exact', takes: 'previz' },
+    });
     const clay = await uploadReady(stack, pid, await makeFootage(stack.dataDir), {
       mime: 'video/mp4',
       name: 'desk-c1-s1-previz.mp4',

@@ -28,6 +28,48 @@ test('the project settings render a sequence again when its split misses its cut
   await expect.poll(setting).toBe(true);
 });
 
+/**
+ * A scene from its references, rendered again while a shot fails (docs/design/multi-shot.md#reference-mode), and set
+ * plates (docs/design/storyboard.md#set-plates): on for new projects, each changed in the project settings, desktop and
+ * phone.
+ */
+test('the project settings start a scene from its references and draw each scene’s set first', async ({
+  page,
+  request,
+}, testInfo) => {
+  const api = new Api(request);
+  const pid = await api.storyProject(`Scene from references (${testInfo.project.name})`);
+  const settings = async () => {
+    const s = (await api.call<any>('GET', `/projects/${pid}/state`)).docs.project.settings;
+    return [s.generation.sequenceStart, s.generation.sequenceRenders, s.storyboard.plate];
+  };
+  await page.goto(`/p/${pid}/overview`);
+  await page.getByTestId('open-settings').click();
+  const start = page.locator('select[name="sequenceStart"]');
+  const renders = page.locator('input[name="sequenceRenders"]');
+  const plate = page.locator('input[name="storyboardPlate"]');
+  await expect(start).toHaveValue('references');
+  await expect(renders).toHaveValue('2');
+  await expect(plate).toBeChecked();
+  // the controls fit the dialog at every width
+  await plate.scrollIntoViewIfNeeded();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+  ).toBeLessThanOrEqual(0);
+  await start.selectOption('frame');
+  await renders.fill('1');
+  await plate.uncheck();
+  await page.getByTestId('settings-save').click();
+  await expect.poll(settings).toEqual(['frame', 1, false]);
+  await page.getByTestId('open-settings').click();
+  await expect(start).toHaveValue('frame');
+  await start.selectOption('references');
+  await renders.fill('3');
+  await plate.check();
+  await page.getByTestId('settings-save').click();
+  await expect.poll(settings).toEqual(['references', 3, true]);
+});
+
 /** Multi-shot generation (docs/design/multi-shot.md) through the clip review, desktop and phone. */
 test('consecutive shots render in one request and come back as takes of their own shots', async ({
   page,

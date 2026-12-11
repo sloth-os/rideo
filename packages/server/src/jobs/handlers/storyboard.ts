@@ -16,6 +16,7 @@ import {
   orderedShotCharacters,
   orderedShotElements,
   type ProjectDocs,
+  plateCurrent,
   plural,
   previzFrameLabel,
   promptVersionOf,
@@ -60,10 +61,12 @@ export function boardSceneReference(clip: Clip, shot: Shot, docs: ProjectDocs): 
 export async function drawBoards(
   ctx: JobContext,
   targets: { clip: Clip; shot: Shot }[],
-  opts: { sheets?: boolean } = {},
+  opts: { sheets?: boolean; plates?: boolean } = {},
 ): Promise<(Job | undefined)[]> {
   const isFirst = ({ clip, shot }: { clip: Clip; shot: Shot }) =>
     shot.index === Math.min(...clip.shots.map((s) => s.index));
+  // Each scene's set drawn empty first, so every frame of it takes the same set (docs/design/storyboard.md#set-plates)
+  if (opts.plates) await drawPlates(ctx, targets);
   const panels = opts.sheets ? await drawSheets(ctx, targets) : new Map<string, SheetPanel>();
   const spawn = async (list: { clip: Clip; shot: Shot }[]) => {
     const jobs: Job[] = [];
@@ -81,6 +84,23 @@ export async function drawBoards(
   };
   const firsts = await spawn(targets.filter(isFirst));
   return [...firsts, ...(await spawn(targets.filter((t) => !isFirst(t))))];
+}
+
+/**
+ * The set plates of the scenes these frames belong to, at once (docs/design/storyboard.md#set-plates); a plate that fails
+ * leaves its frames to take the scene's first frame as before.
+ */
+async function drawPlates(ctx: JobContext, targets: { clip: Clip; shot: Shot }[]): Promise<void> {
+  const clipIds = [...new Set(targets.map((t) => t.clip.id))];
+  const jobs: Job[] = [];
+  for (const clipId of clipIds)
+    jobs.push(await ctx.spawn('clip.plate', { clipId }, { dedupeKey: `plate:${clipId}` }));
+  for (const job of await ctx.waitFor(jobs.map((j) => j.id)))
+    if (job?.status !== 'succeeded')
+      ctx.log.warn(
+        { plateJobId: job?.id, error: job?.error?.message },
+        "a scene's set plate failed; its frames take the scene's first frame",
+      );
 }
 
 /** The sheets of the scenes these frames draw whole, at once; each shot's panel by its id. */
@@ -165,6 +185,19 @@ export async function shotBoard(deps: HandlerDeps, ctx: JobContext) {
   const { threshold, maxAttempts } = settings.consistency;
   const name = `board-c${clip.index + 1}-s${shot.index + 1}`;
   const baseCtx: ShotContext = { ...shotContextOf(shot, docs, clip), characters, elements };
+  // A frame drawn on its own makes sure its scene's set plate is drawn (the same job as its siblings')
+  // (docs/design/storyboard.md#set-plates)
+  let plated = clip;
+  if (settings.storyboard.plate && !plateCurrent(clip, docs)) {
+    const plateJob = await ctx.spawn('clip.plate', { clipId }, { dedupeKey: `plate:${clipId}` });
+    const [done] = await ctx.waitFor([plateJob.id]);
+    if (done?.status === 'succeeded') plated = (await docsFor(deps, ctx)).clips[clipId] ?? clip;
+    else
+      ctx.log.warn(
+        { clipId, error: done?.error?.message },
+        "the scene's set plate failed; the frame goes on",
+      );
+  }
   return deps.media.withTmpDir(async (dir) => {
     ctx.progress(0.05, 1, 'preparing references');
     const imageLimits = await deps.gateway.limitsFor('image', settings.models.image);
@@ -181,8 +214,15 @@ export async function shotBoard(deps: HandlerDeps, ctx: JobContext) {
     // with version 4 never for a frame drawn from its previz, whose clay gives every position
     // (docs/design/director-desk.md#previz-the-take-re-renders-the-staged-shot)
     const fromPreviz = drawsOnPreviz(shot, settings) && promptVersionOf(settings) >= 4;
+    // The scene's set drawn empty takes the place of its first frame, for the first shot too
+    // (docs/design/storyboard.md#set-plates)
+    // (not for a frame drawn on its previz, whose poster gives the composition, as for the scene's first frame)
+    const plate =
+      settings.storyboard.plate && !fromPreviz && plated.plate && plateCurrent(plated, docs)
+        ? plated.plate.keyframe
+        : null;
     const sceneFrame =
-      promptVersionOf(settings) >= 2 && !fromPreviz ? boardSceneReference(clip, shot, docs) : null;
+      plate ?? (promptVersionOf(settings) >= 2 && !fromPreviz ? boardSceneReference(clip, shot, docs) : null);
     const maxImages = imageLimits.limits?.max_input_images;
     const withScene =
       sceneFrame &&
@@ -190,6 +230,7 @@ export async function shotBoard(deps: HandlerDeps, ctx: JobContext) {
     const view = withSceneReference(
       shotRefs,
       withScene ? await deps.media.pngDataUri(ctx.job.projectId, sceneFrame, 1024) : null,
+      withScene && plate ? 'plate' : 'frame',
     );
     // A previz shot is drawn from its render's first frame (docs/design/director-desk.md#previz-the-take-re-renders-the-staged-shot)
     const previzFrame = await previzFrameUri(deps, ctx, shot, docs, dir);
@@ -348,7 +389,10 @@ export async function storyboardGenerate(deps: HandlerDeps, ctx: JobContext) {
     docs.elements,
   );
   ctx.progress(0.2, 1, `drawing ${plural(targets.length, 'frame')}`);
-  const done = await drawBoards(ctx, targets, { sheets: docs.project.settings.storyboard.sheet });
+  const done = await drawBoards(ctx, targets, {
+    sheets: docs.project.settings.storyboard.sheet,
+    plates: docs.project.settings.storyboard.plate,
+  });
   // The frames are reviewed before any video (docs/design/ai-review.md#how-a-review-runs)
   await deps.services.aiReviews
     .followUp(ctx.actor, ctx.job.projectId, 'storyboard')
