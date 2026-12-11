@@ -3,6 +3,8 @@ import {
   desiredProxies,
   deskHostProblem,
   deskUrlProblem,
+  type ModelVideoLinks,
+  ModelVideoLinksSchema,
   type Prices,
   parsePrices,
   parseThemeJson,
@@ -278,6 +280,8 @@ export const EnvSchema = z
     // a whole scene in one request takes HappyWan 20 minutes with four at once (docs/design/multi-shot.md#reference-mode)
     RIDEO_GATEWAY_TIMEOUT_VIDEO_SEC: num(3600),
     RIDEO_GATEWAY_TIMEOUT_MUSIC_SEC: num(600),
+    // a stored video to a model as a public link, or inline (docs/design/public-links.md#videos-to-models)
+    RIDEO_MODEL_VIDEO_LINKS: ModelVideoLinksSchema.optional().default('auto'),
     // AI endpoints through the gateway proxy (docs/design/settings.md#provider-endpoints-and-api-keys): the base URL
     // (or domain) and key of each; defaults and fallbacks are in SETTING_ENDPOINTS.
     RIDEO_LLM_PROVIDER: z.enum(['openai', 'gemini', 'anthropic']).optional().default('openai'),
@@ -368,7 +372,6 @@ export const EnvSchema = z
     RIDEO_FFPROBE_PATH: str('ffprobe'),
     RIDEO_EDITOR_LEASE_SEC: num(60),
     RIDEO_EDITOR_FILE_MAX_BYTES: num(4 * 1024 ** 3),
-    RIDEO_MEDIA_URI_MODE: z.enum(['data', 'url']).optional().default('data'),
     RIDEO_JOB_RECOVERY: bool(true),
     NODE_ENV: str('development'),
   })
@@ -535,6 +538,8 @@ export interface Config {
     };
     pollMs: number;
     timeoutsSec: { image: number; video: number; music: number };
+    /** How a job hands a stored video to a model (docs/design/public-links.md#videos-to-models). */
+    videoLinks: ModelVideoLinks;
   };
   llm: LlmEndpoint;
   vision: LlmEndpoint;
@@ -590,7 +595,6 @@ export interface Config {
   ffprobePath: string;
   /** Editor jobs (docs/design/editor.md#editor-jobs). */
   editor: { leaseSec: number; fileMaxBytes: number };
-  mediaUriMode: 'data' | 'url';
   jobRecovery: boolean;
   /** What the config was built from, to rebuild it when settings change (docs/design/settings.md). */
   source: {
@@ -733,6 +737,7 @@ export function loadConfig(
         video: e.RIDEO_GATEWAY_TIMEOUT_VIDEO_SEC,
         music: e.RIDEO_GATEWAY_TIMEOUT_MUSIC_SEC,
       },
+      videoLinks: e.RIDEO_MODEL_VIDEO_LINKS,
     },
     llm: api(endpoints.llm!),
     vision: api(endpoints.vision!),
@@ -780,7 +785,6 @@ export function loadConfig(
     ffmpegPath: e.RIDEO_FFMPEG_PATH!,
     ffprobePath: e.RIDEO_FFPROBE_PATH!,
     editor: { leaseSec: e.RIDEO_EDITOR_LEASE_SEC, fileMaxBytes: e.RIDEO_EDITOR_FILE_MAX_BYTES },
-    mediaUriMode: e.RIDEO_MEDIA_URI_MODE,
     jobRecovery: e.RIDEO_JOB_RECOVERY,
     source: { env, settings, overrides },
   };

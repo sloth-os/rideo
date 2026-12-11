@@ -82,7 +82,8 @@ export const MOCK_MODELS: MockModel[] = [
   },
   {
     // HappyWan's limits (docs/design/multi-shot.md#reference-mode): a whole scene in one request, a frame or
-    // references (never both), 2-45 s, up to 59 shots, no negative prompt, sound by default.
+    // references (never both), 2-45 s, up to 59 shots, no negative prompt, sound by default; a reference video only
+    // by URL (docs/design/public-links.md#videos-to-models).
     id: 'mock-happywan-v1',
     modality: 'video',
     limits: {

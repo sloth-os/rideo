@@ -10,6 +10,7 @@ import { api, mediaUrl, type WatermarkDetection } from '../../lib/api';
 import { useProject } from '../../store/project';
 import { reportError } from '../../store/ui';
 import { AiReviewPanel } from '../ai-review/AiReviewPanel';
+import { PublicLinkButton } from '../links/PublicLinks';
 import { openThreads, useReviewDialog } from '../review/ReviewHost';
 import { FeedbackSummary } from './FeedbackPanel';
 import { InterchangeCard } from './InterchangeCard';
@@ -179,6 +180,7 @@ function ExportCard({ e, projectId }: { e: Export; projectId: string }) {
                 Comments{openCount ? ` · ${openCount}` : ''}
               </Button>
             ) : null}
+            <PublicLinkButton target={{ kind: 'export', exportId: e.id }} />
           </div>
         ) : null}
         <FeedbackSummary e={e} projectId={projectId} />

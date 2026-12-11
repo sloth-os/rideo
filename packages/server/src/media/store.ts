@@ -69,7 +69,9 @@ export type MediaKind =
   /** The editor's waveform peaks and filmstrips (docs/design/editor.md#waveforms-and-filmstrips). */
   | 'lanes'
   /** The 3D-Editor desk's opaque states (docs/design/director-desk.md#the-desk-state). */
-  | 'desk';
+  | 'desk'
+  /** A video made for a model and handed over as a public link (docs/design/public-links.md#videos-to-models). */
+  | 'links';
 
 export interface PutOptions {
   kind: MediaKind;

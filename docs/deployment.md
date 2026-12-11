@@ -197,6 +197,7 @@ that is set in the environment wins and shows locked there; one that is not can 
 | `RIDEO_IMAGE_MODEL` / `RIDEO_VIDEO_MODEL` / `RIDEO_MUSIC_MODEL` | `auto` | default models (projects can override; the pilot pins them) |
 | `RIDEO_GATEWAY_POLL_MS` | `2000` | poll interval when there is no `Retry-After` |
 | `RIDEO_GATEWAY_TIMEOUT_IMAGE_SEC` / `_VIDEO_SEC` / `_MUSIC_SEC` | `300` / `3600` / `600` | task timeouts (a whole scene on HappyWan took 20 minutes with four at once) |
+| `RIDEO_MODEL_VIDEO_LINKS` | `auto` | how a job hands a stored video to a model: `on`, a [public link](design/public-links.md#videos-to-models) the provider fetches (HappyWan takes reference videos only by URL; `RIDEO_PUBLIC_URL` must reach the studio from the provider, `/api/links/*` included); `off`, inline; `auto`, links when `RIDEO_PUBLIC_URL` is `https` on a public host |
 | `RIDEO_LLM_PROVIDER` | `openai` | `openai` (or compatible), `gemini`, `anthropic` |
 | `RIDEO_LLM_PROXY_DOMAIN` | provider default | the LLM's API base URL (`https://ai.example.com/v1`) or just its domain; the host is the gateway proxy ([API base URL](design/settings.md#api-base-url)) |
 | `RIDEO_LLM_API_KEY` | – | the LLM's API key: registered in mm-gateway as a proxy account; empty: the gateway's own account for the domain |

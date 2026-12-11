@@ -5,8 +5,8 @@ Base path `/api`. JSON in and out, except uploads (multipart) and media (bytes).
 with `Authorization: Bearer <RIDEO_API_TOKEN>` when that is set; with accounts (`RIDEO_OIDC_ISSUER`), a signed-in
 person (the `rideo_session` cookie), an agent token (`Bearer rdo_…`, acting on behalf of its owner) or the studio
 token. Every route except `/api/health`, `/api/ready`, `/api/auth/*`, the guest routes of review links
-(`/api/review/*`, where the link's token is the access) and file uploads to `/api/watermark/detect` (the public
-detection tool) needs one (401). Project routes also need a permission of the caller's role in the
+(`/api/review/*`, where the link's token is the access), public links (`/api/links/*`, likewise) and file uploads
+to `/api/watermark/detect` (the public detection tool) needs one (401). Project routes also need a permission of the caller's role in the
 project (`project.read` for reads, `project.edit` for writes, `project.approve` for approvals, `project.manage` for
 settings, access and branches; `project.comment` for review comments and decisions): 403 `forbidden` otherwise, and
 the project list only shows readable projects. A project route whose `:id` is not a project id (`prj_…`) answers 422
@@ -200,7 +200,7 @@ documents, so they are also in `state`, history and live updates.
 | POST | `/api/projects/:id/reviews/:rid/decisions` | `{decision: "approve" \| "changes", note?}` | the review; an approved review for a gate approves the gate when it can (`project.comment`) |
 | DELETE | `/api/projects/:id/reviews/:rid/link` | – | the review, its link revoked (`project.approve`) |
 | GET | `/api/review/:token` | – | guests: `{projectId, project: {title}, review (without its link), items[{key, label, target, media}], comments}` |
-| GET | `/api/review/:token/media/*` | `Range` | guests: the review's videos and posters only (the same headers as project media) |
+| GET, HEAD | `/api/review/:token/media/*` | `Range` | guests: the review's videos and posters only (the same headers as project media) |
 | POST | `/api/review/:token/comments` | `{name, target, at?, annotation?, body}` | guests: `201` the thread, on what the review shows |
 | POST | `/api/review/:token/comments/:cid/replies` | `{name, body}` | guests: `201` the thread |
 | POST | `/api/review/:token/decisions` | `{name, decision, note?}` | guests: the review |
@@ -222,6 +222,20 @@ documents, so they are also in `state`, history and live updates.
 An unknown, malformed, wrong, revoked or expired review token is `404 not_found`; a guest comment on anything the
 review does not show is `403 forbidden`.
 
+## Public links
+
+[Public links](../design/public-links.md): a URL to one file of a project, `links/<id>.json`.
+
+| Method | Path | Body / query | Result |
+|---|---|---|---|
+| GET | `/api/projects/:id/links` | – | links, newest first, without their hash |
+| POST | `/api/projects/:id/links` | `{target: {kind: "take", clipId, shotId, takeId} \| {kind: "resource", resourceId} \| {kind: "export", exportId}, expiresInDays?}` | `201 {link, url}`: the URL, once (`project.manage`); `404` for a target without a file |
+| DELETE | `/api/projects/:id/links/:linkId` | – | the link, revoked (`project.manage`) |
+| GET, HEAD | `/api/links/:token/:name` | `Range` | public: the link's file (`200`, or `206` for a range), `cache-control: no-store` |
+
+A malformed token, an unknown project or link, a wrong secret, another name, a revoked or expired link and a file the
+storage no longer has are all `404 not_found`.
+
 ## Projects and documents
 
 | Method | Path | Body / query | Result |
@@ -235,7 +249,7 @@ review does not show is `403 forbidden`.
 | POST | `/api/projects/import` | the project file (`application/octet-stream`), `?mode=new\|replace\|copy` | `201 {id, title, kind, mode, files, skipped}`; `409 conflict` when the project is already here and no mode says what to do |
 | POST | `/api/projects/:id/sync` | `{discardInvalid?}` | WebDAV sync report |
 | GET | `/api/projects/:id/docs/*path` | `?at=<commit>` | document |
-| GET | `/api/projects/:id/media/*path` | `Range` supported | bytes, with `X-Content-Type-Options: nosniff` and `Content-Security-Policy: default-src 'none'; sandbox` (a file opened as a page runs nothing) |
+| GET, HEAD | `/api/projects/:id/media/*path` | `Range` supported | bytes, with `X-Content-Type-Options: nosniff` and `Content-Security-Policy: default-src 'none'; sandbox` (a file opened as a page runs nothing); `HEAD` gives the length without the bytes |
 | POST | `/api/projects/:id/uploads` | multipart `file`, optional `poster` (JPEG) and `meta` JSON `{probe, kind?, role?, name?}` (`probe`: `ProbeSchema`, made by the browser) | `Resource`: `ready` with a probe; otherwise `processing` + a `media.process` editor job; a `.cube` file is a `lut` resource (`application/x-cube`, validated: `422` when it is not a 3D LUT) |
 | POST | `/api/projects/:id/resources` | `{uri, kind?, role?, name?}` | `Resource` (`processing` + `media.process` editor job for audio/video) |
 

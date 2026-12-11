@@ -62,7 +62,7 @@ MCP, the live WebSocket and editor jobs:
 | `project.comment` | reviewer | review comments and annotations ([review](review.md)) |
 | `project.edit` | editor | documents, timeline, uploads, generation, exports, editor jobs, agents' `ui_*` commands to its tabs |
 | `project.approve` | director | workflow gates, clip approvals, take overrides |
-| `project.manage` | director | settings, access (members, visibility), branches, deletion |
+| `project.manage` | director | settings, access (members, visibility), branches, deletion, [public links](public-links.md#lifetime-and-permissions) |
 
 REST routes map to a permission declaratively (`ROUTE_PERMISSIONS`: method and path pattern → permission; reads
 default to `project.read`, writes to `project.edit`); MCP tools declare theirs when they are registered. A call
@@ -94,6 +94,7 @@ Security-relevant events are appended as JSON lines to `<dataDir>/audit/<yyyy-mm
 | `user.updated` | studio role, disabled |
 | `project.access` | members, invites and visibility changed |
 | `project.approval` | gates approved, clips approved, takes overridden |
+| `link.created`, `link.revoked` | [public links](public-links.md): the project, the link, its target, purpose and expiry (never the secret) |
 | `library.publish`, `library.apply`, `library.change` | the studio library: an item or a version published, a version used, updated, linked or pinned in a project, an item archived, unarchived or given another current version ([the library](library.md#audit)) |
 
 `GET /api/audit?since&until&projectId&actor&type&limit` (admins; directors for their projects) reads it newest

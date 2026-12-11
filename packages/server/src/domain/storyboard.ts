@@ -100,6 +100,7 @@ export class StoryboardService extends Service {
       localizations: {},
       comments: {},
       reviews: {},
+      links: {},
       feedback: {},
       aiReviews: {},
     };

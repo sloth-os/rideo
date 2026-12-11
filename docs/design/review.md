@@ -62,6 +62,8 @@ and may comment, draw, reply and decide under a name they type, until the link e
 `{kind: "guest", id: "<reviewId>:<slug(name)>", name}`; their media comes through `GET /api/review/:token/media/*`,
 which serves only the review's videos and posters. Nothing else of the project is reachable with a link, and an
 unknown, wrong, revoked or expired link is a plain 404. Commits of guests are by `review-link` under the guest's name.
+A [public link](public-links.md) hands out one file instead (a take, a resource, an export), with no player and no
+comments.
 
 A person's **decision** counts once: their latest. Any request for changes holds the review at `changes_requested`;
 otherwise it is `approved` when `required` people approved.

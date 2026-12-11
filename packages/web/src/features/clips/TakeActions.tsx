@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Badge, Button, Dialog, Field, Input, Select, Textarea } from '../../components/ui';
 import { api } from '../../lib/api';
 import { reportError, useUi } from '../../store/ui';
+import { PublicLinkButton } from '../links/PublicLinks';
 
 const KINDS: { kind: EditKind; label: string; placeholder: string }[] = [
   { kind: 'restyle', label: 'Restyle', placeholder: 'hand-painted watercolour, muted palette' },
@@ -89,6 +90,7 @@ export function TakeActions({
       >
         Extend
       </Button>
+      <PublicLinkButton target={{ kind: 'take', clipId: clip.id, shotId: shot.id, takeId: take.id }} />
       <Dialog
         open={open === 'edit'}
         onClose={() => setOpen(null)}

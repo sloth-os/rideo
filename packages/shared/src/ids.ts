@@ -31,6 +31,8 @@ export const ID_PREFIXES = {
   comment: 'cmt',
   reply: 'rpl',
   review: 'rev',
+  /** A public link (docs/design/public-links.md). */
+  link: 'lnk',
   notification: 'ntf',
   recipe: 'rcp',
   brandKit: 'bkt',

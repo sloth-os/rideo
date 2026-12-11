@@ -206,7 +206,11 @@ export async function takeEdit(deps: HandlerDeps, ctx: JobContext) {
       maxInputImages: limits?.max_input_images,
       dir,
     });
-    const takeUri = await deps.media.dataUri(projectId, s.parent.video!);
+    // a model link when videos go to models as links (docs/design/public-links.md#videos-to-models), else inline
+    const takeUri = await deps.services.links.modelVideoUri(ctx, {
+      target: { kind: 'take', clipId, shotId, takeId },
+      media: s.parent.video!,
+    });
     const taskIds: string[] = [];
     const best = await generateJudged(
       deps,

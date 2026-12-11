@@ -253,6 +253,15 @@ walk-ins between them, and autopilot stopped at the cast for a person. *Next:* s
 (item 57) and frames checked against their shots before approval (item 56): in the riding demo a person continued past
 a storyboard gate six times.
 
+### P1 — added December 2026
+
+**25. Public links** (S) — *done:* [design/public-links.md](design/public-links.md) — a URL to one take, resource or
+export that works without an account until it expires or is revoked, made and revoked by directors (REST, MCP, a Link
+button on the tile or card, the Overview's Public links card); jobs hand a stored video to a model as a link that lasts
+the job (`RIDEO_MODEL_VIDEO_LINKS`). *Why:* HappyWan reads a reference video, and the video it edits or extends, only
+from an `http(s)` or OSS URL, so a take sent inline was refused; files were handed out by hand through a web server
+beside the studio. *Next:* the videos jobs make on the fly ([improvements](improvements.md), item 78).
+
 ## Suggested sequencing
 
 | Milestone | Items | Outcome |

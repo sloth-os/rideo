@@ -20,6 +20,9 @@ and at most once every 10 minutes when a request that carries `X-Forwarded-Prefi
 base path or under the header's own (unless that one starts with one of the studio's own paths), which a proxy that
 keeps the prefix and sends the header causes; that line names the base, which base it is and the method, never the
 rest of the path or the query ([subpath](subpath.md#upgrading-from-an-earlier-version)).
+A request's URL is logged without its secrets: the secret of a review link (`/api/review/prj_….rev_….…`) and of a
+[public link](public-links.md) (`/api/links/prj_….lnk_….…/name`) and the value of a `token=` query parameter (media
+elements of a studio with a token) are cut to `…`.
 
 ## Usage ledger
 
@@ -126,8 +129,8 @@ cost), as does a take replaced by a regeneration: the cost of quality, which the
 
 The metrics that were already there (watermark, storage retries, work tree, live sessions, accounts, push, search,
 brand, recipes, performance, masks, interchange, review, editor jobs, commits, C2PA, dialogue, storyboard, voices,
-finishing, localization, post audio, settings, workspaces, project files) keep their names; each design page lists
-its own.
+finishing, localization, post audio, settings, workspaces, project files, public links) keep their names; each
+design page lists its own.
 
 ## Insights
 

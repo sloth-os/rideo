@@ -40,6 +40,7 @@ import {
   MotionReferenceSchema,
   type Permission,
   ProjectSettingsPatchSchema,
+  PublicLinkTargetSchema,
   previzEnabled,
   previzProgress,
   REVIEW_STAGES,
@@ -1782,6 +1783,32 @@ function buildServer(studio: Studio): McpServer {
     (a, actor) =>
       studio.review.decide(actor, a.projectId, a.reviewId, { decision: a.decision, note: a.note }),
   );
+  // Public links (docs/design/public-links.md)
+  tool(
+    'links_list',
+    "Public links of a project: what each shows (a take, a resource, an export), a person's share or a job's link to a model, who made it, when it expires or was revoked; never the secret.",
+    { projectId: PROJECT },
+    (a) => studio.links.list(a.projectId),
+    ro,
+  );
+  tool(
+    'link_create',
+    "A public link to one file of the project: a take's video, a resource or an export, for someone or something outside the studio (a reference video for a model that reads videos from a URL, as HappyWan does). Anyone with the URL can download the file until it expires (expiresInDays, 1 to 365) or is revoked; the URL is returned once.",
+    {
+      projectId: PROJECT,
+      target: PublicLinkTargetSchema,
+      expiresInDays: z.number().int().min(1).max(365).optional(),
+    },
+    (a, actor) =>
+      studio.links.create(actor, a.projectId, { target: a.target, expiresInDays: a.expiresInDays }),
+  );
+  tool(
+    'link_revoke',
+    'Revoke a public link: its URL opens nothing from then on.',
+    { projectId: PROJECT, linkId: z.string() },
+    (a, actor) => studio.links.revoke(actor, a.projectId, a.linkId),
+    { destructiveHint: true },
+  );
   tool(
     'notifications_list',
     'Notifications of the person the agent acts for: mentions, replies, decisions and gates approved through reviews.',
@@ -2003,6 +2030,9 @@ const TOOL_PERMISSIONS: Record<string, Permission> = {
   comment_resolve: 'project.comment',
   review_decide: 'project.comment',
   review_create: 'project.approve',
+  // Making the project's media public is choosing who sees it (docs/design/public-links.md#lifetime-and-permissions)
+  link_create: 'project.manage',
+  link_revoke: 'project.manage',
 };
 
 /** Streamable HTTP MCP endpoint at /mcp with stateful sessions (docs/design/mcp.md). */

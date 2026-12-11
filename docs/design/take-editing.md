@@ -32,7 +32,8 @@ copied: the timing is unchanged for edits and the lines still start at 0 for ext
 | `angle` | `Show the same moment from a new camera angle: {instruction}. Keep the people, their faces and the action.` |
 | `remove` | `Remove {instruction} from the video and fill the background naturally. Keep everything else unchanged.` |
 
-The request carries the parent take as `reference_video`, the characters' references as `reference_image` (within
+The request carries the parent take as `reference_video` (a [model link](public-links.md#videos-to-models) when
+`RIDEO_MODEL_VIDEO_LINKS` is on, inline otherwise), the characters' references as `reference_image` (within
 `max_input_images`, so the model keeps the faces), the instruction, the take's dimensions, and the model
 `settings.models.edit` (`RIDEO_EDIT_MODEL`, default `auto`: mm-gateway routes requests with a reference video to
 models that accept it). The result keeps the parent's sound. Sampled frames are judged (R4) with retries; when

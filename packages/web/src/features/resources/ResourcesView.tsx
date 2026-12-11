@@ -29,6 +29,7 @@ import { useProject } from '../../store/project';
 import { reportError, useUi } from '../../store/ui';
 import { LibraryProvider } from '../library/LibraryProvider';
 import { LibraryRows, SaveToLibraryButton, UseFromLibraryButton } from '../library/rows';
+import { PublicLinkButton } from '../links/PublicLinks';
 
 function ResourceCard({ r, projectId }: { r: Resource; projectId: string }) {
   return (
@@ -70,6 +71,7 @@ function ResourceCard({ r, projectId }: { r: Resource; projectId: string }) {
         <div className="space-y-2 px-3 pb-3">
           <SaveToLibraryButton kind="resource" entity={r} />
           <LibraryRows kind="resource" entity={r} />
+          <PublicLinkButton target={{ kind: 'resource', resourceId: r.id }} />
         </div>
       ) : null}
     </Entity>

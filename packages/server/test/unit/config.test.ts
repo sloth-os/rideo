@@ -31,6 +31,10 @@ describe('config', () => {
     // a whole scene in one HappyWan request took 20 minutes with four at once (docs/design/multi-shot.md#reference-mode)
     expect(c.gateway.timeoutsSec).toEqual({ image: 300, video: 3600, music: 600 });
     expect(loadConfig({ RIDEO_GATEWAY_TIMEOUT_VIDEO_SEC: '1200' }).gateway.timeoutsSec.video).toBe(1200);
+    // videos to models as public links when the public URL can be reached (docs/design/public-links.md#videos-to-models)
+    expect(c.gateway.videoLinks).toBe('auto');
+    expect(loadConfig({ RIDEO_MODEL_VIDEO_LINKS: 'on' }).gateway.videoLinks).toBe('on');
+    expect(() => loadConfig({ RIDEO_MODEL_VIDEO_LINKS: 'yes' })).toThrow();
     expect(c.gateway.models).toEqual({
       image: 'auto',
       video: 'auto',

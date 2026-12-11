@@ -41,8 +41,10 @@ import { applyBasePath, injectBase, keptPrefixWarning, requestBase } from './bas
 import { registerBrandRoutes } from './brand-routes';
 import { effectiveConfig, StudioHost } from './host';
 import { registerLibraryRoutes } from './library-routes';
+import { registerLinkRoutes } from './links-routes';
 import { registerPerformanceRoutes } from './performance-routes';
 import { registerPushRoutes } from './push-routes';
+import { requestForLog } from './request-log';
 import { registerReviewRoutes } from './review-routes';
 import { IdParam, registerRoutes } from './routes';
 import { registerSearchRoutes } from './search-routes';
@@ -104,9 +106,10 @@ export async function buildServer(
     logger:
       opts.logger ??
       (config.production || !prettyLogsAvailable()
-        ? { level: config.logLevel }
+        ? { level: config.logLevel, serializers: { req: requestForLog } }
         : {
             level: config.logLevel,
+            serializers: { req: requestForLog },
             transport: {
               target: 'pino-pretty',
               options: { translateTime: 'HH:MM:ss', ignore: 'pid,hostname' },
@@ -213,8 +216,9 @@ export async function buildServer(
       token: (req.query as { token?: string } | undefined)?.token,
     });
     (req as AuthedRequest).principal = principal;
-    // Guests of a review's share link (docs/design/review.md#reviews-and-share-links): the token is the access.
-    const guest = route.startsWith('/api/review/');
+    // Guests of a review's share link (docs/design/review.md#reviews-and-share-links) and public links
+    // (docs/design/public-links.md#serving): the token is the access.
+    const guest = route.startsWith('/api/review/') || route.startsWith('/api/links/');
     const guarded =
       (route.startsWith('/api/') && !open.has(route) && !guest) || route === '/mcp' || route === '/metrics';
     if (!guarded || principal) return;
@@ -492,6 +496,7 @@ export async function buildServer(
   registerAuthRoutes(app, studio);
   registerRoutes(app, studio);
   registerReviewRoutes(app, studio);
+  registerLinkRoutes(app, studio);
   registerBrandRoutes(app, studio);
   registerLibraryRoutes(app, studio);
   registerSearchRoutes(app, studio);

@@ -246,15 +246,11 @@ export async function shotGenerate(deps: HandlerDeps, ctx: JobContext) {
       let keyframeSeen: FrameReading | null = null;
       let imageModel: string | undefined;
       const taskIds: string[] = [];
-      const resourceUri = async (id: string, image: boolean) => {
-        const r = docs.resources[id]!;
-        return image
-          ? deps.media.pngDataUri(projectId, r.media, 1920)
-          : deps.media.dataUri(projectId, r.media);
-      };
+      // An image resource as a frame (videos go through modelVideoUri)
+      const resourceUri = (id: string) => deps.media.pngDataUri(projectId, docs.resources[id]!.media, 1920);
       // A start frame chosen by the director wins over continuity, the board and the keyframe.
       if (!previz && shot.startFrame.mode === 'resource' && shot.startFrame.resourceId)
-        firstFrame = { uri: await resourceUri(shot.startFrame.resourceId, true), source: 'resource' };
+        firstFrame = { uri: await resourceUri(shot.startFrame.resourceId), source: 'resource' };
       // A remake of a sequence's segment keeps the sequence's look (docs/design/multi-shot.md#splitting-and-verification)
       if (!previz && !firstFrame && startFrame)
         firstFrame = { uri: await deps.media.pngDataUri(projectId, startFrame, 1920), source: 'sequence' };
@@ -339,7 +335,7 @@ export async function shotGenerate(deps: HandlerDeps, ctx: JobContext) {
       let endKeyframe: MediaRef | null = null;
       const lastFrameAccepted = !previz && videoLimits.limits?.supports_last_frame !== false;
       if (shot.endFrame.mode === 'resource' && shot.endFrame.resourceId && lastFrameAccepted)
-        endFrameInput = { uri: await resourceUri(shot.endFrame.resourceId, true), source: 'resource' };
+        endFrameInput = { uri: await resourceUri(shot.endFrame.resourceId), source: 'resource' };
       if (shot.endFrame.mode === 'generate' && lastFrameAccepted) {
         const endCtx: ShotContext = {
           ...shotCtx,
@@ -436,10 +432,14 @@ export async function shotGenerate(deps: HandlerDeps, ctx: JobContext) {
             dir,
           })
         : null;
+      // a model link when videos go to models as links (docs/design/public-links.md#videos-to-models), else inline
       const referenceVideoUri = performed
         ? performed.uri
         : motionReference
-          ? await resourceUri(motionReference.resourceId, false)
+          ? await deps.services.links.modelVideoUri(ctx, {
+              target: { kind: 'resource', resourceId: motionReference.resourceId },
+              media: docs.resources[motionReference.resourceId]!.media,
+            })
           : undefined;
 
       // Dialogue (docs/design/dialogue.md): TTS lines and their mix, or the speakers' samples for native audio.

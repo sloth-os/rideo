@@ -322,6 +322,11 @@ starts, a file or a folder (by its newest file) more than a day old removed and 
   volumes (only its own named volume, declared in the file) and a network of its own, its MCP endpoint is off and its
   token comes from `DESK_AUTH_TOKEN`, and the deployment docs give the same values; the reader refuses a key given
   twice, as Compose does.
+- **public links** (`packages/shared/test/links.test.ts`): tokens made and read back, malformed ones refused; the
+  file and the URL's name of a take, a resource and an export, and none for a target without a file; whether a
+  link works (revoked, expired); when model links are on (`auto` on an `https` public host only, never on
+  `localhost`, `*.local`, loopback or private addresses); the request URL with the secrets of review and public
+  links and `token=` values cut, and the request log built from it (`packages/server/test/unit/request-log.test.ts`).
 - **the studio library** (`packages/shared/test/library.test.ts`, `accounts.test.ts`, `digest.test.ts`,
   `documents.test.ts`, `packages/server/test/unit/library-store.test.ts`, `library-upload.test.ts`): the schemas of
   every kind and their limits; the snapshot digest blind to reference ids, wardrobe ids, `createdAt` and
@@ -658,6 +663,13 @@ starts, a file or a folder (by its newest file) more than a day old removed and 
   media outside it and project routes are refused, wrong tokens are 404), guest comments, replies and decisions, a
   gate that cannot be approved yet and then is, in the director's name and audited; revocation; metrics; agents
   listing, answering and resolving notes over MCP with an editor token (and refused a review).
+- **Public links** (`public-links.test.ts`): a link to a take, a resource and an export, each served without a session
+  whole, by range (`206`) and by `HEAD`, with `cache-control: no-store`; another name, a wrong secret, a malformed
+  token, a revoked and an expired link all a plain `404`; a target without a file refused; reviewers and editors
+  refused, directors allowed, both audited; the links listed without their hash; MCP; an edit on a model that
+  takes videos only by URL (`mock-happywan-v1`) refused inline, then done with `RIDEO_MODEL_VIDEO_LINKS=on`
+  through a model link the mock gateway fetched, revoked when the job ended; a project's media answers `HEAD`
+  with its length.
 - **Finishing** (`finishing.test.ts`): a YouTube delivery upscaled and interpolated by `mock-enhance-v1`
   (1080p, 48 fps, the C2PA `upscale` action, three signed thumbnails); the ffmpeg fallback with `models.enhance:
   off`; a ProRes master (10-bit 4:2:2, PCM, signed, stems); an image-sequence master (a TAR with every frame, the
@@ -712,6 +724,7 @@ when a new stack starts. Specs:
 | `footage.spec.ts` | upload (probe + poster in the browser) → analysis signals in the browser → AI suggestions → accept → auto edit → exports with the ffmpeg.wasm and WebCodecs engines → both listed and verified |
 | `history.spec.ts` | edit → history → diff → restore → UI updates |
 | `take-editing.spec.ts` | (desktop and mobile) relight a take and extend another by 2 s from the take tiles (lineage badges); generative extend of the first item in the editor (the lanes on desktop, the item list on phones) |
+| `public-links.spec.ts` | (desktop and mobile) a public link made from a take tile's Link (7 days), copied and opened without a session (the video, and a byte range); the Overview's Public links card lists it and revokes it; the revoked link is a 404; no sideways scroll |
 | `accounts.spec.ts` | (desktop and mobile, on the stack's second server with accounts and a mock identity provider) sign-in; a director adds a reviewer by email in the Members card; an agent token created, used and revoked; people and the audit log; the reviewer's view (banner, no settings); sign-out; an agent with a token of the director's on her open project: someone who is not a member opening the same address is refused and present nowhere, so `ui_sessions` on the project lists her tab alone and `ui_notify`'s toast shows in her tab, not in theirs ([who sees and steers which tabs](design/realtime-sync.md#who-sees-and-steers-which-tabs)) |
 | `pwa.spec.ts` | (desktop and mobile) the manifest and the service worker; the Inbox from the header: an agent's commit, a failed recipe, a gate approved; notifications on this device turned on and off (a stand-in subscription: headless browsers have no push service); the shell starting offline |
 | `engine.spec.ts` | (desktop and mobile, WebGPU on SwiftShader through Vulkan) the studio cross-origin isolated; the same graded, overlaid frame from WebGPU and the canvas; an ffmpeg.wasm export on threads; a WebCodecs export composited by WebGPU in a hidden tab (worker heartbeats, the job's Web Lock); a 4K original previewed from a WebCodecs editing proxy in OPFS. A cut of 40 quarter-second items exported with ffmpeg.wasm, its threads planned for 8 cores: the chunk and the soundtrack read their 40 inputs on the main thread and stay in the 32-thread pool. A cut of 40 different clips opened through the stack's slow-media proxy (every ranged media read held 20 s on the browser's six HTTP/1.1 connections): the tab claims the queued export at once and finishes it on its first lease (with every lane reading at once, the claim, the heartbeats and the export's inputs waited minutes behind the held reads and the lease was lost). An editor tab whose live messages reach the server only when the test lets them: connected and on its project, it claims nothing until its subscription reaches the server, then claims; after the server drops the connection, the new session claims nothing until its resubscription is let through, then claims with the new session id; no claim refused (`409`, subscribe first) and nothing in the console. An editor tab already connected that opens a project from the dashboard (in-app navigation, its live session known), the server's `subscribed` answer held: it sends no claim until the answer arrives, then claims and every claim is answered `200`, nothing in the console |

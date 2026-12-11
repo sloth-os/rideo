@@ -502,6 +502,13 @@ export class Metrics {
   readonly review = this.add(
     new Counter('rideo_review_total', 'Review comments, decisions and link opens by event'),
   );
+  /** Public links (docs/design/public-links.md#observability): created, revoked, served and refused, by purpose. */
+  readonly publicLinks = this.add(
+    new Counter(
+      'rideo_public_links_total',
+      'Public links created, revoked, served and refused, by event and purpose',
+    ),
+  );
   readonly editorJobs = this.add(
     new Counter(
       'rideo_editor_jobs_total',

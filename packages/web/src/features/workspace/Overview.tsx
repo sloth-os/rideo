@@ -47,6 +47,7 @@ import { useProject } from '../../store/project';
 import { reportError, useUi } from '../../store/ui';
 import { workspaceEnabled, workspaceId } from '../../workspace';
 import { exportProject } from '../dashboard/ProjectFiles';
+import { PublicLinksCard } from '../links/PublicLinks';
 import { ReviewsCard } from '../review/ReviewsCard';
 import { BrandCard } from './BrandCard';
 import { MembersCard } from './MembersCard';
@@ -897,6 +898,7 @@ export function Overview() {
         </Card>
         <MembersCard project={docs.project} />
         <ReviewsCard docs={docs} />
+        <PublicLinksCard docs={docs} />
         <RecipesCard />
         <BrandCard project={docs.project} />
         {inBrowser ? (

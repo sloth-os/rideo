@@ -28,7 +28,7 @@ shot.seed = number | null;              // fixed seed for the keyframes and the 
 | start frame `resource` | – | the image resource is the `first_frame` (instead of the keyframe, the board or the previous shot) |
 | end frame `generate` | the end frame is a second keyframe compiled from `description` with the shot's references | `last_frame` |
 | end frame `resource` | – | the image resource is the `last_frame` |
-| motion reference | `Reproduce the motion of the reference video.` / `Match the body poses and blocking of the reference video.` / `Reproduce the camera movement of the reference video.` | the video resource as `reference_video` |
+| motion reference | `Reproduce the motion of the reference video.` / `Match the body poses and blocking of the reference video.` / `Reproduce the camera movement of the reference video.` | the video resource as `reference_video` (a [model link](public-links.md#videos-to-models) when `RIDEO_MODEL_VIDEO_LINKS` is on) |
 | performance | the characters act the reference video ([performance](performance.md)) | on the performance model: the first frame and the performance, normalized and trimmed, as `reference_video`; the take has the performer's sound |
 | previz | the take re-renders the desk's clay render of the shot: "Video 1 is a white clay previz of this shot … change nothing except materials and colors", what each reference image shows and where each figure stands ([previz](director-desk.md#previz-the-take-re-renders-the-staged-shot)) | the cast's and places' reference images and the clip as `reference_video`, no first or last frame |
 | seed | – | `seed` (attempts and variations still offset it) |

@@ -456,6 +456,12 @@ export async function runVideo(body: Record<string, any>, ctx: GenerateContext):
     2,
     Math.min(limits?.max_duration_seconds ?? 10, Number(params.duration_seconds ?? 5)),
   );
+  // HappyWan reads a reference video only from a URL, never inline (docs/design/public-links.md#videos-to-models)
+  if (
+    body.model === 'mock-happywan-v1' &&
+    parts.some((p) => p.type === 'video' && typeof p.uri === 'string' && p.uri.startsWith('data:'))
+  )
+    throw new TaskError('invalid_input', 'a reference video is taken only as an http(s) URL, not inline');
   const first = parts.find((p) => p.type === 'image' && p.role === 'first_frame');
   const name = randomBytes(8).toString('hex');
   // A multi-shot prompt (docs/design/multi-shot.md): one segment per shot, hard cuts between them.

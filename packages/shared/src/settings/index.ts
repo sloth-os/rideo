@@ -232,6 +232,20 @@ export const SETTING_FIELDS: readonly SettingField[] = [
     placeholder: '600',
     advanced: true,
   },
+  {
+    env: 'RIDEO_MODEL_VIDEO_LINKS',
+    group: 'gateway',
+    label: 'Videos to models',
+    kind: 'select',
+    options: ['auto', 'on', 'off'],
+    optionLabels: {
+      auto: 'As links when the public URL is https on a public host',
+      on: 'As public links',
+      off: 'Inline in the request',
+    },
+    placeholder: 'auto',
+    help: 'A job hands a stored video (a take to edit, a motion reference) to a model as a public link that lasts the job, or inline. HappyWan takes reference videos only as links: the studio’s public URL must reach it from the provider.',
+  },
   // Models (projects can override; the pilot pins them)
   { env: 'RIDEO_IMAGE_MODEL', group: 'models', label: 'Image', kind: 'text', placeholder: 'auto' },
   { env: 'RIDEO_VIDEO_MODEL', group: 'models', label: 'Video', kind: 'text', placeholder: 'auto' },

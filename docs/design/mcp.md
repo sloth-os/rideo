@@ -266,6 +266,9 @@ its job begins and before that step runs ([agents](agents.md#recipes)).
 | `reviews_list` | `projectId` → reviews with their decisions and `hasLink` (never the link's hash) |
 | `review_create` | `projectId`, `title`, `target` (`{kind: "export", exportId}` or `{kind: "clip", clipId}`), `gate?`, `required?`, `link?: {expiresInDays?}` → `{review, url}` (`project.approve`) |
 | `review_decide` | `projectId`, `reviewId`, `decision` (`approve`, `changes`), `note?` |
+| `links_list` | `projectId` → the project's [public links](public-links.md) (never their hash) |
+| `link_create` | `projectId`, `target` (`{kind: "take", clipId, shotId, takeId}`, `{kind: "resource", resourceId}` or `{kind: "export", exportId}`), `expiresInDays?` → `{link, url}`: the URL once (`project.manage`) |
+| `link_revoke` | `projectId`, `linkId` → the link, revoked (`project.manage`) |
 | `notifications_list` | `limit?` → the notifications of the person the agent acts for |
 
 ### History and jobs

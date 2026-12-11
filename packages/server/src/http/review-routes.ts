@@ -86,11 +86,15 @@ export function registerReviewRoutes(app: FastifyInstance, studio: Studio): void
   // Guests of a share link: the token is the access (and the only one).
   const token = (req: FastifyRequest) => parse(Token, req.params).token;
   app.get('/api/review/:token', async (req) => studio.review.guestView(token(req)));
-  app.get('/api/review/:token/media/*', async (req, reply) => {
-    const path = (req.params as Record<string, string>)['*'] ?? '';
-    const ok = await studio.review.guestMedia(token(req), path);
-    if (!ok) throw new AppError('not_found', 'Not part of this review');
-    return sendMedia(studio, req, reply, ok.projectId, path);
+  app.route({
+    method: ['GET', 'HEAD'],
+    url: '/api/review/:token/media/*',
+    handler: async (req, reply) => {
+      const path = (req.params as Record<string, string>)['*'] ?? '';
+      const ok = await studio.review.guestMedia(token(req), path);
+      if (!ok) throw new AppError('not_found', 'Not part of this review');
+      return sendMedia(studio, req, reply, ok.projectId, path);
+    },
   });
   app.post('/api/review/:token/comments', async (req, reply) => {
     const body = parse(CommentCreateInputSchema.merge(GuestInputSchema), req.body);

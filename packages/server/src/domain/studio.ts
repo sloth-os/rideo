@@ -91,6 +91,7 @@ import { InsightsService } from './insights';
 import { InterchangeService } from './interchange';
 import { jobNotice, jobRecipient } from './job-notices';
 import { LibraryService } from './library';
+import { LinkService } from './links';
 import { LocalizationService } from './localization';
 import { PerformanceService } from './performance';
 import { PrevizService } from './previz';
@@ -127,6 +128,8 @@ export interface Studio {
   edit: EditService;
   localization: LocalizationService;
   review: ReviewService;
+  /** Public links (docs/design/public-links.md): REST, MCP, the public route and the jobs' model links. */
+  links: LinkService;
   interchange: InterchangeService;
   recipes: RecipeService;
   brand: BrandService;
@@ -404,6 +407,7 @@ export function createStudio(
     edit: new EditService(deps),
     localization: new LocalizationService(deps),
     review: new ReviewService(deps, workflow),
+    links: new LinkService(deps),
     interchange: new InterchangeService(deps),
     recipes: new RecipeService(deps),
     search: new SearchService(deps),
@@ -429,6 +433,12 @@ export function createStudio(
   jobs.onEditorJobEnded = (job) => services.editor.ended(job);
   // Long work that ends tells the person it was for (docs/design/pwa.md#notifications-on-the-phone-web-push)
   jobs.onJobSettled = (job) => {
+    // A job's model links last the job (docs/design/public-links.md#lifetime-and-permissions)
+    void services.links
+      .jobEnded(job)
+      .catch((err) =>
+        log.warn({ err, jobId: job.id, projectId: job.projectId }, 'revoking model links failed'),
+      );
     const notice = jobNotice(job);
     if (!notice) return;
     const userId =

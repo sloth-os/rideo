@@ -21,7 +21,7 @@ the **performance model** instead:
 |---|---|
 | model | `settings.models.performance`: `auto` (the first gateway video model whose limits say `supports_performance`), a model id, or `off` (`RIDEO_PERFORMANCE_MODEL` sets the default) |
 | first frame | the shot's first frame as for any take: the keyframe with the locked cast (verified, R4), the approved board, the previous shot's last frame or the director's start frame |
-| reference video | the performance, normalized on the server (H.264, AAC, the project's frame rate) and trimmed to the shot's length |
+| reference video | the performance, normalized on the server (H.264, AAC, the project's frame rate) and trimmed to the shot's length; with `RIDEO_MODEL_VIDEO_LINKS` on it is stored and sent as a [model link](public-links.md#videos-to-models) |
 | prompt | the shot's prompt and `Animate the characters of the first frame with the performance of the reference video: its facial expressions, lip movements, head and body motion and timing.` |
 | length | the shot's length, or the performance's when shorter, within the model's limits |
 | sound | the performance's own sound (the performer speaks the lines), muxed onto the take; no dialogue voices are generated for it |

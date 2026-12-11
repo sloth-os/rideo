@@ -35,6 +35,8 @@ import type {
   ProjectDocs,
   ProjectRole,
   ProjectSummary,
+  PublicLinkInfo,
+  PublicLinkTarget,
   PublicUser,
   Recipe,
   RenderEngineChoice,
@@ -905,6 +907,11 @@ export const api = {
     request<Review>('POST', `${p(id)}/reviews/${reviewId}/decisions`, { decision, note }),
   revokeReviewLink: (id: string, reviewId: string) =>
     request<Review>('DELETE', `${p(id)}/reviews/${reviewId}/link`),
+  // Public links (docs/design/public-links.md#surfaces)
+  links: (id: string) => request<PublicLinkInfo[]>('GET', `${p(id)}/links`),
+  createLink: (id: string, body: { target: PublicLinkTarget; expiresInDays?: number }) =>
+    request<{ link: PublicLinkInfo; url: string }>('POST', `${p(id)}/links`, body),
+  revokeLink: (id: string, linkId: string) => request<PublicLinkInfo>('DELETE', `${p(id)}/links/${linkId}`),
   notifications: (limit = 50) =>
     request<{ notifications: Notification[]; unread: number }>('GET', `/notifications?limit=${limit}`),
   markNotificationsRead: (ids?: string[]) =>

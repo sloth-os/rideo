@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Resource } from '@rideo/shared';
 import type { JobContext } from '../queue';
@@ -56,7 +55,12 @@ export async function preparePerformance(
   const probe = await deps.ff.probe(out);
   return {
     path: out,
-    uri: `data:video/mp4;base64,${(await readFile(out)).toString('base64')}`,
+    // a model link when videos go to models as links (docs/design/public-links.md#videos-to-models), else inline
+    uri: await deps.services.links.modelVideoUri(ctx, {
+      target: { kind: 'resource', resourceId: input.resource.id },
+      local: out,
+      name: 'performance',
+    }),
     durationSec: probe.durationSec,
     hasAudio: probe.hasAudio,
   };

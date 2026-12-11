@@ -14,6 +14,7 @@ import type { DeskService } from '../../domain/desk';
 import type { EditService } from '../../domain/edit';
 import type { ElementService } from '../../domain/elements';
 import type { FeedbackService } from '../../domain/feedback';
+import type { LinkService } from '../../domain/links';
 import type { PrevizService } from '../../domain/previz';
 import type { ProjectService } from '../../domain/projects';
 import type { RecipeService } from '../../domain/recipes';
@@ -43,6 +44,8 @@ export interface HandlerDeps extends Deps {
     recipes: RecipeService;
     search: SearchService;
     feedback: FeedbackService;
+    /** Model links: a stored video handed to a model by URL (docs/design/public-links.md#videos-to-models). */
+    links: LinkService;
     aiReviews: AiReviewService;
     desk: DeskService;
     previz: PrevizService;

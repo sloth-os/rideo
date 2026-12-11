@@ -8,6 +8,7 @@ import { type Feedback, FeedbackSchema } from './feedback';
 import { type Export, ExportSchema } from './job';
 import { type Localization, LocalizationSchema } from './localization';
 import { type Project, ProjectSchema, withSettingsDefaults } from './project';
+import { type PublicLink, PublicLinkSchema } from './public-link';
 import { type Resource, ResourceSchema } from './resource';
 import { type CommentThread, CommentThreadSchema, type Review, ReviewSchema } from './review';
 import { type Screenplay, ScreenplaySchema } from './screenplay';
@@ -32,6 +33,7 @@ export type DocKind =
   | 'render'
   | 'comment'
   | 'review'
+  | 'link'
   | 'feedback'
   | 'aiReview';
 
@@ -94,6 +96,8 @@ export const DOC_SPECS: DocSpec[] = [
     dir: 'comments',
   },
   { kind: 'review', pattern: new RegExp(`^reviews/${ID}\\.json$`), schema: ReviewSchema, dir: 'reviews' },
+  /** Public links (docs/design/public-links.md#the-link). */
+  { kind: 'link', pattern: new RegExp(`^links/${ID}\\.json$`), schema: PublicLinkSchema, dir: 'links' },
   /** Feedback on an export (docs/design/feedback.md#the-document). */
   {
     kind: 'feedback',
@@ -149,6 +153,7 @@ export const docPath = {
   render: (exportId: string) => `renders/${exportId}.json`,
   comment: (id: string) => `comments/${id}.json`,
   review: (id: string) => `reviews/${id}.json`,
+  link: (id: string) => `links/${id}.json`,
   feedback: (id: string) => `feedback/${id}.json`,
   aiReview: (stage: ReviewStage) => `ai-reviews/${stage}.json`,
 };
@@ -196,6 +201,8 @@ export interface ProjectDocs {
   localizations: Record<string, Localization>;
   comments: Record<string, CommentThread>;
   reviews: Record<string, Review>;
+  /** Public links (docs/design/public-links.md). */
+  links: Record<string, PublicLink>;
   /** By feedback id (one per export). */
   feedback: Record<string, Feedback>;
   /** By stage (docs/design/ai-review.md). */
@@ -212,6 +219,7 @@ const COLLECTION: Partial<Record<DocKind, keyof ProjectDocs>> = {
   localization: 'localizations',
   comment: 'comments',
   review: 'reviews',
+  link: 'links',
   feedback: 'feedback',
   aiReview: 'aiReviews',
 };
@@ -276,6 +284,7 @@ export function docsFromEntries(entries: Iterable<[string, unknown]>): ProjectDo
       localizations: {},
       comments: {},
       reviews: {},
+      links: {},
       feedback: {},
       aiReviews: {},
     },

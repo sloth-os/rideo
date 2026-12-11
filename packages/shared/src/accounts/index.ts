@@ -84,6 +84,9 @@ export const ROUTE_PERMISSIONS: RoutePermission[] = [
   { method: 'POST', path: /^\/reviews\/[^/]+\/decisions$/, permission: 'project.comment' },
   { method: 'POST', path: /^\/reviews$/, permission: 'project.approve' },
   { method: 'DELETE', path: /^\/reviews\/[^/]+\/link$/, permission: 'project.approve' },
+  // Public links make the project's media public: choosing who sees it (docs/design/public-links.md)
+  { method: 'POST', path: /^\/links$/, permission: 'project.manage' },
+  { method: 'DELETE', path: /^\/links\/[^/]+$/, permission: 'project.manage' },
 ];
 
 export function routePermission(method: string, rest: string): Permission {

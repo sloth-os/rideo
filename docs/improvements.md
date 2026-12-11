@@ -734,3 +734,9 @@ was open to claim it, and a tab across a slow link would have spent two hours up
 server rendered it in 12 minutes ([editor jobs](deployment.md#editor-jobs)). *How:* the Exports page and the
 project's jobs say what an export waits for (`waitingFor: "editor"`, as MCP does), and a studio that agents drive
 names a tab to run beside it in its deployment.
+
+**78. Videos made on the fly still go inline** (S) — [public links](design/public-links.md#videos-to-models) hand a
+model the videos the project stores (the take an edit changes, a motion reference, a prepared performance); the
+videos a job makes on the fly and never stores still go inline: the pieces an upscale sends, the range a mask is made
+from, the video a lip sync is laid on. A model that takes videos only by URL, as HappyWan does, refuses them. *How:*
+the job stores such a video for the length of the job and hands it over as a model link like the others.

@@ -289,6 +289,7 @@ export function docs(overrides: Partial<ProjectDocs> = {}): ProjectDocs {
     localizations: {},
     comments: {},
     reviews: {},
+    links: {},
     feedback: {},
     aiReviews: {},
     ...overrides,

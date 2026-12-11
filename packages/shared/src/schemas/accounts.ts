@@ -80,6 +80,9 @@ export const AuditEventTypeSchema = z.enum([
   'user.updated',
   'project.access',
   'project.approval',
+  /** docs/design/public-links.md#lifetime-and-permissions: never the secret. */
+  'link.created',
+  'link.revoked',
   /** docs/design/settings.md#surfaces: the keys that changed, never the values. */
   'settings.update',
   /** docs/design/library.md#audit: a version published, a version applied, an item changed by its manager. */

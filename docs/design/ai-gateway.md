@@ -106,16 +106,22 @@ const task = await client.generateMusic(req, { idempotencyKey, signal, metadata,
 
 mm-gateway `f386ad6` on knows HappyWan (`happywan`, and `happywan-prime`, its faster version), the provider's model
 after Wan 3.0 and HappyHorse 1.1; the ctaigw aggregator serves `happywan`. For the studio it is Wan 3.0
-(`wan3.0-video-prime`) with more room, and three differences:
+(`wan3.0-video-prime`) with more room, and four differences:
 
 - **The same requests.** HappyWan takes Wan 3.x's native body: text, a first and last frame, or reference images,
   videos and audio to video, with sound unless it is switched off, from 2 to 45 s at 24 fps and up to 1080P, up to 50
   reference images. Frames and references are exclusive as for Wan 3.0, so a take animated from its frame and a
   [previz re-render](director-desk.md#previz-the-take-re-renders-the-staged-shot) are asked for the same way.
+- **Videos by URL only.** A reference video (and the video an edit or an extension reads) must be an `http(s)` or OSS
+  URL: up to 10 of mp4 or mov (H.264 or H.265), 2 to 45 s each and 45 s together, 24 to 60 fps, at most 200 MB each.
+  Images (30 MB) and audio (15 MB) may come inline. The gateway passes a URL on as it is, so the studio sends a stored
+  video as a [public link](public-links.md#videos-to-models) the provider fetches (`RIDEO_MODEL_VIDEO_LINKS`); a
+  video sent inline is refused by the provider.
 - **No seed, no negative prompt.** The gateway drops a take's seed, so a shot's variations are not reproducible, and
   merges a negative prompt into the prompt.
-- **No price.** Model Studio prices it in CNY and the gateway has none for it: give one in `RIDEO_PRICES` (Settings →
-  Jobs → Model prices), or its takes add nothing to a project's cost.
+- **Its price.** Before mm-gateway `d58daef` the gateway had none for it, so its takes added nothing to a project's
+  cost unless `RIDEO_PRICES` (Settings → Jobs → Model prices) gave one; from `d58daef` on the gateway prices it
+  (1080P $0.20 a second, an input video's seconds too, [image models](#image-models)).
 
 The gateway offers a model only when it is on its backend's model list (`models.video` in its management
 configuration). A project chooses HappyWan with `settings.models.video: "happywan"`; a project on `auto` is routed to

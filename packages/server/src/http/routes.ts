@@ -155,13 +155,17 @@ export function inertFile(reply: FastifyReply): FastifyReply {
     .header('content-security-policy', "default-src 'none'; sandbox");
 }
 
-/** Streams a project's media file with range support (the studio's player, the guest page of a review). */
+/**
+ * Streams a project's media file with range support (the studio's player, the guest page of a review, a public link).
+ * `headers` replace the defaults (a public link is never cached: docs/design/public-links.md#serving).
+ */
 export async function sendMedia(
   studio: Studio,
   req: FastifyRequest,
   reply: FastifyReply,
   projectId: string,
   path: string,
+  headers: Record<string, string> = {},
 ) {
   if (!path.startsWith('media/')) throw invalid('not a media path');
   const range = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range ?? ''));
@@ -180,6 +184,7 @@ export async function sendMedia(
     .header('accept-ranges', 'bytes')
     .header('cache-control', 'private, max-age=31536000, immutable')
     .type(res.mime);
+  for (const [k, v] of Object.entries(headers)) reply.header(k, v);
   reply.header('content-length', res.end - res.start + 1);
   if (r) reply.code(206).header('content-range', `bytes ${res.start}-${res.end}/${res.size}`);
   if (req.method === 'HEAD') {
@@ -217,7 +222,8 @@ export function registerRoutes(app: FastifyInstance, studio: Studio): void {
 
   const serveMedia = async (req: FastifyRequest, reply: FastifyReply) =>
     sendMedia(studio, req, reply, pid(req), p<string>(req, '*'));
-  app.get('/api/projects/:id/media/*', serveMedia);
+  // HEAD declared, not derived from GET: a derived HEAD route answers `content-length: 0` for a reply without a body
+  app.route({ method: ['GET', 'HEAD'], url: '/api/projects/:id/media/*', handler: serveMedia });
 
   app.post('/api/projects/:id/uploads', async (req, reply) => {
     const { file, files, fields } = await receiveUpload(studio, req);
