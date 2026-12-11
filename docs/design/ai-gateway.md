@@ -389,7 +389,10 @@ Every LLM use is a **task** with an id, a zod output schema, a system prompt and
    answer that is a bare array where an object is asked for is read as that object when it holds one (`[{…}]`), or
    as the object's only list when the schema has exactly one (`[{"index":0,…}]` for `{"frames":[…]}`): qwen4-max
    answered the consistency judge of one hiking-film frame that way twice in a row (November 30, 2026), and the frame
-   stayed unverified.
+   stayed unverified. A judged frame numbered `frameIndex` is read by that number, and a frame with no number by its
+   place in the list: on December 11, 2026 qwen4-max answered the judge of three hiking-film takes with bare arrays
+   of `{"frameIndex":0,…}` frames, both pandas seen at 0.95, in the answer and again in its repair, and the takes
+   stayed unverified and blocked their scenes' approval until overridden.
 3. Validate with zod. If validation fails, make **one repair call** with the validation errors and the
    previous output. A review must also give every score it is asked for (`REQUIRED_SCORES`: the picture's eight
    dimensions for `feedback.scene` and `feedback.film`; the stage's dimensions for `screenplay.review`, `cast.review`

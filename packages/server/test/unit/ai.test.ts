@@ -776,6 +776,42 @@ describe('structured tasks', () => {
     expect(scripted.calls).toHaveLength(1);
   });
 
+  it('reads judged frames numbered frameIndex, or by their place (docs/design/ai-gateway.md#structured-tasks)', async () => {
+    // qwen4-max's answer for three hiking-film takes (December 11, 2026): a bare array, its frames numbered frameIndex
+    const verdict = (characterId: string) => ({
+      characterId,
+      present: true,
+      identityScore: 0.95,
+      outfitScore: 0.95,
+      issues: [],
+    });
+    const answer = [0, 1, 2].map((frameIndex) => ({
+      frameIndex,
+      characters: [verdict('chr_sammy'), verdict('chr_rosie')],
+      elements: [],
+      physics: { score: 0.9, issues: [] },
+      continuity: null,
+      extras: [],
+      others: [],
+      duplicates: [],
+    }));
+    const scripted = new ScriptedAdapter([JSON.stringify(answer, null, 2)]);
+    const out = await new LlmTasks(scripted, scripted).run('consistency.judge', JudgeOutputSchema, {});
+    expect(out.frames.map((f) => f.index)).toEqual([0, 1, 2]);
+    expect(out.frames[2]!.characters.map((c) => c.identityScore)).toEqual([0.95, 0.95]);
+    expect(out.frames[0]!.continuity).toBeUndefined();
+    expect(scripted.calls).toHaveLength(1);
+    // A frame with no number takes its place; a number given wins over the place
+    const unnumbered = JudgeOutputSchema.parse({
+      frames: [
+        { characters: [] },
+        { frameIndex: 0, characters: [] },
+        { index: 1, frameIndex: 0, characters: [] },
+      ],
+    });
+    expect(unnumbered.frames.map((f) => f.index)).toEqual([0, 0, 1]);
+  });
+
   it('repairs invalid output once, then fails with llm_invalid_output', async () => {
     const good = JSON.stringify({ shots: [{ description: 'Wide', durationSec: 5 }] });
     const repaired = new ScriptedAdapter(['{"shots": []}', good]);

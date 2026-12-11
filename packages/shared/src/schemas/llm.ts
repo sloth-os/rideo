@@ -224,54 +224,71 @@ const JudgeScoreSchema = z.object({
 /** The objects of a list a model filled with strays too ("Sammy is absent"): the strays dropped. */
 const objectsOnly = (v: unknown) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : v);
 
+/**
+ * A judged frame numbered `frameIndex` is read by that number, and a frame with no number by its place in the list:
+ * qwen4-max numbered its frames so on December 11, 2026 (docs/design/ai-gateway.md#structured-tasks).
+ */
+const numberedFrames = (v: unknown) =>
+  Array.isArray(v)
+    ? v.map((f, i) => {
+        if (!f || typeof f !== 'object' || Array.isArray(f)) return f;
+        const frame = f as Record<string, unknown>;
+        if (frame.index !== undefined && frame.index !== null) return frame;
+        return { ...frame, index: frame.frameIndex ?? i };
+      })
+    : v;
+
 export const JudgeOutputSchema = z.object({
-  frames: z
-    .array(
-      z.object({
-        index: z.coerce.number().int().nonnegative(),
-        characters: z.preprocess(
-          objectsOnly,
-          z.array(
-            z.object({
-              /** Models sometimes name the character instead; the server maps a name to its id. */
-              characterId: z.string().optional().catch(undefined),
-              name: z.string().max(200).optional().catch(undefined),
-              present: z.boolean().catch(false),
-              identityScore: z.coerce.number().min(0).max(1).catch(0),
-              outfitScore: z.coerce.number().min(0).max(1).optional().catch(undefined),
-              issues: z.array(z.string().max(500)).catch([]).default([]),
-            }),
-          ),
-        ),
-        /** Present when the request listed elements (rule E4). */
-        elements: z
-          .preprocess(
+  frames: z.preprocess(
+    numberedFrames,
+    z
+      .array(
+        z.object({
+          index: z.coerce.number().int().nonnegative(),
+          characters: z.preprocess(
             objectsOnly,
             z.array(
               z.object({
-                elementId: z.string().optional().catch(undefined),
+                /** Models sometimes name the character instead; the server maps a name to its id. */
+                characterId: z.string().optional().catch(undefined),
                 name: z.string().max(200).optional().catch(undefined),
                 present: z.boolean().catch(false),
-                score: z.coerce.number().min(0).max(1).catch(0),
+                identityScore: z.coerce.number().min(0).max(1).catch(0),
+                outfitScore: z.coerce.number().min(0).max(1).optional().catch(undefined),
                 issues: z.array(z.string().max(500)).catch([]).default([]),
               }),
             ),
-          )
-          .catch([])
-          .default([]),
-        /** Quality checks (docs/design/continuity.md#quality-checks-in-the-gate): asked with `qualityChecks`. */
-        physics: JudgeScoreSchema.optional().catch(undefined),
-        /** Against the scene reference frame, when one was sent. */
-        continuity: JudgeScoreSchema.optional().catch(undefined),
-        /** Cast members of `absent` seen in the frame (quality checks). */
-        extras: z.array(z.string().max(80)).max(10).catch([]).default([]),
-        /** Any other person or animal in the frame, briefly (quality checks). */
-        others: z.array(z.string().max(200)).max(10).catch([]).default([]),
-        /** Anyone or anything shown twice that should appear once, a ghost included (quality checks). */
-        duplicates: z.array(z.string().max(200)).max(10).catch([]).default([]),
-      }),
-    )
-    .min(1),
+          ),
+          /** Present when the request listed elements (rule E4). */
+          elements: z
+            .preprocess(
+              objectsOnly,
+              z.array(
+                z.object({
+                  elementId: z.string().optional().catch(undefined),
+                  name: z.string().max(200).optional().catch(undefined),
+                  present: z.boolean().catch(false),
+                  score: z.coerce.number().min(0).max(1).catch(0),
+                  issues: z.array(z.string().max(500)).catch([]).default([]),
+                }),
+              ),
+            )
+            .catch([])
+            .default([]),
+          /** Quality checks (docs/design/continuity.md#quality-checks-in-the-gate): asked with `qualityChecks`. */
+          physics: JudgeScoreSchema.optional().catch(undefined),
+          /** Against the scene reference frame, when one was sent. */
+          continuity: JudgeScoreSchema.optional().catch(undefined),
+          /** Cast members of `absent` seen in the frame (quality checks). */
+          extras: z.array(z.string().max(80)).max(10).catch([]).default([]),
+          /** Any other person or animal in the frame, briefly (quality checks). */
+          others: z.array(z.string().max(200)).max(10).catch([]).default([]),
+          /** Anyone or anything shown twice that should appear once, a ghost included (quality checks). */
+          duplicates: z.array(z.string().max(200)).max(10).catch([]).default([]),
+        }),
+      )
+      .min(1),
+  ),
 });
 export type JudgeOutput = z.infer<typeof JudgeOutputSchema>;
 
