@@ -496,7 +496,8 @@ Protocol (REST, see [api/rest.md](../api/rest.md#editor-jobs)):
 
 A tab that is running an editor job shows it in the jobs panel ("in this tab") and asks for confirmation
 before it is closed. Without an open tab, editor jobs wait in `queued`; MCP results say so
-(`waitingFor: "editor"`), and `ui_sessions` lists which tabs have an engine available.
+(`waitingFor: "editor"`), and `ui_sessions` lists which tabs have an engine available. A studio that agents drive
+runs a tab of its own next to the server ([deployment](../deployment.md#editor-jobs)).
 
 ## Editor UI
 

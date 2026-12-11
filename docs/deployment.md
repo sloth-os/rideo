@@ -250,6 +250,25 @@ that is set in the environment wins and shows locked there; one that is not can 
 | `RIDEO_EDITOR_LEASE_SEC` | `60` | how long a tab holds an editor job without a heartbeat |
 | `RIDEO_EDITOR_FILE_MAX_BYTES` | `4294967296` | largest file an editor job may stage (a render part, the soundtrack) |
 
+An export waits in `queued` until a studio tab of its project claims it
+([editor jobs](design/editor.md#editor-jobs)). A studio that agents drive, with nobody's browser open, needs a tab
+of its own, and that tab belongs next to the server: a tab uploads its parts (about 100 MB for every 30 s of 1080p),
+so across a slow link the export is mostly upload. The hiking film (304 s, 1080p, December 11, 2026) would have
+taken about two hours from a tab across a 1 Mbit/s link; a headless Chromium on the server rendered it in 12 minutes,
+and the server finished it (encoding, watermark, Content Credentials) in 11 more:
+
+```sh
+# the studio's public URL, subpath included (the studio's router starts at it); no port is published
+docker run -d --name rideo-export-tab --add-host studio.example.com:host-gateway --shm-size 2g \
+  --entrypoint /headless-shell/headless-shell chromedp/headless-shell:<version> \
+  --no-sandbox --use-gl=angle --use-angle=swiftshader --remote-debugging-port=9223 \
+  https://studio.example.com/p/<projectId>/exports
+```
+
+With `RIDEO_API_TOKEN` set the tab needs the token in its storage (`rideo.token`) before the studio loads, so
+drive it with a script instead (Playwright's `addInitScript`). Remove the container when the export is done: it
+claims the project's other editor jobs too.
+
 ## Connecting mm-gateway
 
 Rideo needs image and video backends, plus a **proxy** entry for the LLM domain, in the gateway config:

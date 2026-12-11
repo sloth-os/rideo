@@ -1848,7 +1848,7 @@ lengths, not its frames ([improvement 74](../improvements.md)).
 
 ## The hiking film in the studio (December 11, 2026)
 
-The hiking film made again in the studio with what the tests above found: rideo `3bfb9c8` to `d1b64e8` on the demo
+The hiking film made again in the studio with what the tests above found: rideo `3bfb9c8` to `c1b7c8c` on the demo
 server, 1920×1080, HappyWan for the takes and Seedream 5.5 for the frames, [reference mode](multi-shot.md#reference-mode),
 [set plates](storyboard.md#set-plates), prompt version 6 and the previz stage off. The planner that places everyone in
 relation to the set planned the 11 scenes again: 82 shots, 306 s.
@@ -1872,7 +1872,7 @@ rewritten lines ask for more than Seedream draws, so the frames were not drawn a
 | 6 | 8 | 26 | 2 renders | 6.1 | 5 | 7 | 6 | 4 | 5 |
 | 7 | 7 | 26 | 1 render | 6.9 | 6 | 6 | 6 | 9 | 8 |
 | 8 | 8 | 28 | 1 render | 6.9 | 5 | 8 | 7 | 9 | 6 |
-| 9 | 11 | 45 | lost (below) | | | | | | |
+| 9 | 11 | 45 | 1 render (its first was lost, below) | 5.9 | 4 | 7 | 5 | 9 | 8 |
 | 10 | 6 | 24 | 1 render | 6.2 | 5 | 6 | 6 | 8 | 7 |
 | 11 | 7 | 26 | 1 render | 6.4 | 4 | 6 | 7 | 9 | 7 |
 
@@ -1885,10 +1885,10 @@ What it showed:
   the same side in a shot and its reverse. Character issues are mostly scale (a small monkey reaching a panda's
   chest); sound issues a music bed under two scenes and impacts without weight.
 - **A second render buys nothing the review sees.** The six scenes allowed a second render (`sequenceRenders` 2) all
-  used it: a segment failed its checks in the first. The five scenes whose takes all came from one render reviewed
-  6.46 on average, the five put together from two or three renders 6.42, continuity 4.8 in both, for twice the
-  renders (about 25 minutes and $5–6 each at 1080P). New projects render a scene once and keep it whole, and a scene
-  from references makes no shot again alone ([reference mode](multi-shot.md#reference-mode)).
+  used it: a segment failed its checks in the first. The six scenes whose takes all came from one render reviewed
+  6.37 on average (continuity 4.7), the five put together from two or three renders 6.42 (continuity 4.8), for twice
+  the renders (about 25 minutes and $5–6 each at 1080P). New projects render a scene once and keep it whole, and a
+  scene from references makes no shot again alone ([reference mode](multi-shot.md#reference-mode)).
 - **A render outlasted the studio's wait.** At four at once a HappyWan scene took 19 to 21 minutes, past the 1,200 s
   the studio waited for a video task; the first renders of two scenes were lost. Raising the wait in the studio's
   settings reloaded the studio mid-job: its job history was gone and about six renders already started (about $30)
@@ -1896,3 +1896,42 @@ What it showed:
 - **A scene's request outgrew its take.** Scene 9 (11 shots, 45 s, a request of 21,460 characters) rendered and was
   paid for, then could not be saved: a take kept at most 20,000 characters of its request. It keeps 40,000
   (`TAKE_PROMPT_MAX`, `d1b64e8`).
+- **Colour: the story's spread, and one cast.** Measured as in
+  [a film longer than 45 s](multi-shot.md#a-film-longer-than-45-s-measured) (`signalstats` over each scene's first and
+  last takes), the scenes' mean hue runs from 85° to 215° and their warmth (V−U) from −3 to +14, but the film moves
+  through six places from early morning to golden hour, so most of the spread is the story's: matching every scene to
+  the first, which took a golden cast out of a scene made in the first scene's light, would flatten that day. Scenes
+  that share a place and a light mostly agree (the four in the boulder clearing, early to late afternoon, within 9 to
+  14 of warmth); the two golden-hour scenes at the summit do not (+10.9 and −2.9: the last scene reads cool). A match
+  between scenes of one place and light, not to the first scene, is what is left to build.
+- **Four takes held their scenes out of the cut.** The cut assembles approved clips only, and a clip cannot be
+  approved while a selected take failed its identity check, was not verified or is stale. Three takes were left
+  unverified: the identity judge numbered its frames `frameIndex`, the check did not read that, and its repair came
+  back as nobody in the frame at 0, a non-verdict (read since `3f4b1df`). One failed on a single judged frame (Pip
+  squinting at the start of scene 10). Each was looked at by eye and overridden with what was seen
+  (`POST …/takes/:takeId/override`); scene 1's fifth shot took its other take, which passed. The workflow gates
+  (storyboard, pilot, production, cut) were left unapproved: assembly and export do not ask for them.
+- **The cut** (82 takes, 304 s) was reviewed 6.8, not passing: takes 9.3, scenes 6.4, continuity 4.8, sound 6.8.
+  76 of the 82 takes pass every check; the other six have a camera that does not do what the shot plans (two), a sign
+  plank floating with no post, someone in a shot that is not theirs (two), a second copy of an ear at the frame's
+  edge, or music in the take (two). Its 40 recommendations each make one shot again; in a scene from references a
+  shot made alone loses the scene's continuity ([reference mode](multi-shot.md#reference-mode)), so they were not
+  applied: the scene is the unit to make again.
+- **The export** (304.3 s, 1920×1080 at 24 fps, 403 MB; −14.1 LUFS integrated, true peak −0.8 dBFS, loudness range
+  16 LU) waited two hours for a studio tab, then rendered in 12 minutes in a tab on the server and was finished in 11
+  more ([deployment](../deployment.md#editor-jobs)). Looked at directly, a frame every 4 s: the four characters keep
+  their looks for all five minutes and the story reads in order (the trailhead, the forest, the bridge, the clearing
+  where the monkeys join, the steps, the summit). What the frames show wrong is the summit's light, cutting between
+  golden hour and plain daylight, and one cut inside scene 8 that blends two shots for a few frames (Rosie's face
+  over the wide).
+- **The feedback** on the export scored 5.5: storytelling 5, continuity 4, character 5, temporal 6, physics 5, realism
+  6, cinematography 6, editing 5, dialogue 8, sound 8.6. Sound and dialogue reached 8; every other score is 4 to 6,
+  below the 6.0 to 6.4 of the October demo films (Wan 3.0, shot by shot from storyboard frames). Of its 171 issues (5
+  critical, 74 major), 39 are continuity and 24 character. It finds the story well built and all 33 lines heard word
+  for word and in order, and the film let down by turns it tells but does not show (the step Sammy copies is never
+  taken, the four never sit together), people who vanish or swap sides between shots, a baby monkey drawn too large in
+  six scenes, late afternoon drawn as midday, and music in eight of the eleven scenes, which HappyWan adds though
+  every request says `No BGM, no music, no song, no humming` (once, at its end). A scene from references holds its
+  cast and its place from shot to shot, as the tests above found by eye, but it follows each shot's plan loosely, and
+  the reviews hold every shot to its plan: what is left between these scores and 8 is the take keeping to its shot's
+  plan inside the scene's render, which another render does not buy.

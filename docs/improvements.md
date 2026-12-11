@@ -720,3 +720,17 @@ operator's `max_input_images: 10` and `price.per_image` for the name, and the pr
 too). *Built* in mm-gateway `d58daef` (December 11, 2026): the aggregator's name is Seedream 5.5 in the catalogue,
 `same_as` for any other, list prices for Seedream 5.5, HappyWan and Wan 3.0, a video's cost from its reported seconds
 ([image models](design/ai-gateway.md#image-models)); the studio takes the gateway's cost before `RIDEO_PRICES`.
+
+**76. Music the video model adds anyway** (S) — in the hiking film made in the studio (December 11, 2026), HappyWan
+put a score under eight of the eleven scenes though each scene's request says `No BGM, no music, no song, no humming`:
+once, at the end of 14,000 to 21,500 characters, before the list of what to avoid. The export's feedback counted it
+against sound in each, and the cut review flagged two takes for it; the score is meant to come later, one cue a scene
+([post audio](design/post-audio.md#score-one-cue-per-scene)). *How:* the line near the start of the request, where the
+model reads the scene's structure, against the end, on three scenes, listened to; failing that, keep the take's voices
+and effects and drop its music in post (a separated stem).
+
+**77. An export nobody's tab renders** (S) — the hiking film's export waited two hours in `queued`: no studio tab
+was open to claim it, and a tab across a slow link would have spent two hours uploading its parts. A tab next to the
+server rendered it in 12 minutes ([editor jobs](deployment.md#editor-jobs)). *How:* the Exports page and the
+project's jobs say what an export waits for (`waitingFor: "editor"`, as MCP does), and a studio that agents drive
+names a tab to run beside it in its deployment.

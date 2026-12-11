@@ -88,9 +88,9 @@ model's sequences start from references (`sequenceStartOf`; a model that takes b
   ([measured](#happywan-the-scene-in-one-request-in-reference-mode-measured)). `settings.generation.sequenceRenders`
   (1, also for new projects; at most 3) renders it again while a shot fails, each shot keeping its best segment over
   the renders. In the studio (the hiking film, December 11, 2026) the six scenes allowed a second render all used it,
-  and it bought nothing the scene review could see: the five scenes whose takes came from one render reviewed 6.46 on
-  average and the five put together from two or three renders 6.42, continuity 4.8 in both, for twice the renders
-  ([measured](first-pass.md#the-hiking-film-in-the-studio-december-11-2026)).
+  and it bought nothing the scene review could see: the six scenes whose takes came from one render reviewed 6.37 on
+  average (continuity 4.7) and the five put together from two or three renders 6.42 (continuity 4.8), for twice
+  the renders ([measured](first-pass.md#the-hiking-film-in-the-studio-december-11-2026)).
 
 Measured on HappyWan; Wan 3.0 takes the same request (references, `Image N`, up to 30 s) but was not measured this
 way: a project on Wan 3.0 can keep `frame`. A scene's request is long (the hiking film's: 14,000–21,500 characters
