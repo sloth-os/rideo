@@ -275,7 +275,8 @@ export const EnvSchema = z
     RIDEO_MUSIC_MODEL: str('auto'),
     RIDEO_GATEWAY_POLL_MS: num(2000),
     RIDEO_GATEWAY_TIMEOUT_IMAGE_SEC: num(300),
-    RIDEO_GATEWAY_TIMEOUT_VIDEO_SEC: num(1200),
+    // a whole scene in one request takes HappyWan 20 minutes with four at once (docs/design/multi-shot.md#reference-mode)
+    RIDEO_GATEWAY_TIMEOUT_VIDEO_SEC: num(3600),
     RIDEO_GATEWAY_TIMEOUT_MUSIC_SEC: num(600),
     // AI endpoints through the gateway proxy (docs/design/settings.md#provider-endpoints-and-api-keys): the base URL
     // (or domain) and key of each; defaults and fallbacks are in SETTING_ENDPOINTS.

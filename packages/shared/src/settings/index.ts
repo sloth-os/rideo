@@ -219,8 +219,9 @@ export const SETTING_FIELDS: readonly SettingField[] = [
     env: 'RIDEO_GATEWAY_TIMEOUT_VIDEO_SEC',
     group: 'gateway',
     label: 'Video timeout (seconds)',
+    help: 'How long a video task may take: a whole scene on HappyWan took 20 minutes with four at once.',
     kind: 'number',
-    placeholder: '1200',
+    placeholder: '3600',
     advanced: true,
   },
   {

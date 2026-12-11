@@ -28,6 +28,9 @@ describe('config', () => {
     expect(loadConfig({ RIDEO_LLM_TIMEOUT_SEC: '1' }).llmTimeoutMs).toBe(10_000);
     expect(c.watermark.strength).toBe(16);
     expect(c.lanes).toMatchObject({ control: 16, video: 2, media: 1 });
+    // a whole scene in one HappyWan request took 20 minutes with four at once (docs/design/multi-shot.md#reference-mode)
+    expect(c.gateway.timeoutsSec).toEqual({ image: 300, video: 3600, music: 600 });
+    expect(loadConfig({ RIDEO_GATEWAY_TIMEOUT_VIDEO_SEC: '1200' }).gateway.timeoutsSec.video).toBe(1200);
     expect(c.gateway.models).toEqual({
       image: 'auto',
       video: 'auto',
