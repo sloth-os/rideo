@@ -129,6 +129,33 @@ limits say `supports_video_edit` or `supports_video_extension` get one. A poll t
 Before it, a Wan 3.x or HappyWan task reported no duration at all. What one request per scene does for HappyWan's
 continuity is in [multi-shot.md](multi-shot.md#happywan-the-scene-in-one-request-in-reference-mode-measured).
 
+### Image models
+
+The demo's frames come from Seedream 5.5. Its 68 requests of the storyboard tests (December 11, 2026,
+[first-pass](first-pass.md#storyboards-at-8-december-11-2026)), read from the gateway's DEBUG log beside the
+[BytePlus image generation API reference](https://docs.byteplus.com/en/docs/ModelArk/1541523):
+
+- **As documented.** `model`, `prompt`, `image` (two to eight `data:image/jpeg;base64,…` or `data:image/png;…` URIs,
+  lowercase format; 5.5 takes up to ten), `size` as `WxH` (the reference's second method: 1280x720, 2560x1440 and 3840x2160, all within
+  921,600–8,294,400 pixels, 3840×2160 the largest 16:9) and `watermark: false` (the default is true). All 68 answered
+  200 in 14–25 s with one image at exactly the size asked, `output_format: png` and `background: opaque`, and
+  `usage` as documented: `input_images`, `generated_images: 1` and `output_tokens` = width × height / 256.
+- **Fields sent as null.** The Ark SDK also sends `seed`, `guidance_scale`, `optimize_prompt`,
+  `optimize_prompt_options`, `sequential_image_generation(_options)`, `tools`, `response_format`, `output_format` and
+  `layer_decomposition` as JSON `null`. The reference lists no seed, guidance scale or `optimize_prompt` for a current
+  Seedream and says 5.5 has no group generation, web search or streaming; the provider ignores the nulls today.
+- **A name the catalogue does not know.** The aggregator calls the model `doubao-seedream-5.5`; the gateway's
+  catalogue has `doubao-seedream-5-5-261028`. For the unknown name the gateway reports permissive limits (no
+  `max_input_images`, no sizes) and no price, so the studio sends at most four images
+  ([`DEFAULT_MAX_INPUT_IMAGES`](../../packages/shared/src/prompt/index.ts)) and every image is ledgered as `unpriced`
+  (cost 0). Until the gateway can point a name at a catalogue entry, give it in the gateway's management
+  configuration: `catalog_models: {"doubao-seedream-5.5": {"modality": "image", "max_input_images": 10, "price":
+  {"per_image": …}}}`, and the same price in `RIDEO_PRICES`, which prices `doubao-seedream-5.0-pro` but not 5.5.
+- **Prompt length.** The reference recommends at most 600 English words; the studio's frame prompts ran 832–1,172.
+- **Transparency.** 5.5's `background` defaults to `auto`, so a PNG may come back with alpha when a prompt reads
+  like a cut-out; none of the studio's images has (frames and references all RGB).
+- **Rate.** 50 images a minute per account since December 5, 2026.
+
 ## Proxy usage (LLM, vision, STT, embeddings)
 
 ```ts

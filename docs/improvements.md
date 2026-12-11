@@ -685,3 +685,26 @@ sound, not heard). *How:* each character's voice as `reference_audio` in every s
 with the voice in Audio 1"; HappyWan takes up to 10 clips, 45 s together), from the cast's locked voice or a line cut
 from the first scene; tried on three scenes, listened to.
 
+
+**74. Storyboards that reach 8** (M) — drawn directly on Seedream 5.5 (December 11, 2026), scene 1 of the hiking film
+followed its lines in 13 of 14 frames with even light when each frame was drawn alone from a short prompt with one
+light, only the cast in frame (two views each, `Only Sammy is in this frame.`), the location and props as their own
+references and a plate of the empty set as the last; the studio's own frames of the scene, from prompts of up to
+1,172 words with two contradicting suns and three references, were reviewed 6.8 with continuity 4
+([measured](design/first-pass.md#storyboards-at-8-december-11-2026)). *How:* (1) a frame prompt under 600 words: the
+scene's facts once, the shot's staging, no previz instructions, no "continues from the previous shot"; (2) one light:
+the desk's `Light:` sentence only when it agrees with the scene's continuity, the same for its facing; (3) only the
+characters in frame, named by image number, two views each, and `Only … is in this frame.`; (4) a plate per location
+and time of day: the location's and props' references drawn once, empty, in the film's look and light, staged as the
+plan's set pieces stand, then the last reference of each of the scene's frames; (5) frames at 2560×1440; (6) frames
+drawn alone, not as a sheet, whose wide panel drew another forest in all three tries. On the plan's side: one
+geography per scene that nobody crosses, positions as relations to the set (left of the post, at the start of the
+trail), not fractions of the frame.
+
+**75. The image model's real limits** (S) — the demo's gateway lists Seedream 5.5 under the aggregator's name
+`doubao-seedream-5.5`, which its catalogue does not know: it reports no limits and no price, so the studio sends at
+most four images where the model takes ten, and its images cost nothing in either ledger
+([the requests](design/ai-gateway.md#image-models)). *How:* in mm-gateway, an override that points a name at a
+catalogue entry (`catalog_models.<name>.same_as`), so an aggregator's name gets the entry's limits; until then the
+operator's `max_input_images: 10` and `price.per_image` for the name, and the price in `RIDEO_PRICES` (HappyWan's
+too).

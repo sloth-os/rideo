@@ -1761,8 +1761,85 @@ What is not yet shown, and what each needs:
 | The reviewer's own scores | these takes were judged by eye, not by `clip.review` | the scene review, three watches averaged, on takes made this way inside the studio ([improvement 72](../improvements.md)) |
 | Dialogue and sound | lines fall in their shots and wordless shots are silent, but words, lip sync and voices were not heard; Sammy's pitch measured lower in scene 2 than in scene 1 | each character's voice clip as reference audio in every scene's request ([improvement 73](../improvements.md)), then a listen |
 | Take-to-take variance | one take of two had a second-long blocking slip; HappyWan has no seed | two takes a scene, the better kept by the review |
-| The stages before the video | screenplays 8.1–8.2 with feasibility 7–7.7, storyboards 6.6–7.3 | the screenplay told what HappyWan can film (45 s, references, no first frame); a storyboard that no longer feeds the takes either drawn from them or left out of the gates |
+| The stages before the video | screenplays 8.1–8.2 with feasibility 7–7.7, storyboards 6.6–7.3 | the screenplay told what HappyWan can film (45 s, references, no first frame); storyboards drawn as [below](#storyboards-at-8-december-11-2026): short prompts with one light, only the cast in frame, a plate of the empty set, a plan with one geography ([improvement 74](../improvements.md)) |
 
 So 8 on every score is within reach for the film itself, by the scene-in-one-request route; it is not yet a measured
 result of the studio's reviews, and the dialogue and sound dimensions are the least certain.
 
+
+## Storyboards at 8 (December 11, 2026)
+
+The studio's storyboard of the hiking film's scene 1 (seven shots, Seedream 5.5) scored 6.8 in its review: continuity
+4, composition 6.7, coverage 6.7, character 7.3, feasibility 7, storytelling 7.7, pacing 8. The sign's size and its
+plank's height changed from frame to frame, Rosie stood on the trail her plan kept her off, a low sun glowed from the
+right in three frames and from the left in two, the over-the-shoulder frame showed the post its plan kept out, and
+Rosie faced the lens in her single. Its requests explain most of it:
+
+- **Prompts of 832 to 1,172 words.** Seedream's API reference recommends at most 600 English words: "excessively long
+  prompts may scatter information, causing the model to overlook details". The scene's paragraph (about 200 words)
+  came first in every frame, then the shot's own staging, its checks and the previz's instructions.
+- **Two suns and two facings in one prompt.** The scene said "the sun is low in the east behind the camera"; the
+  desk's line after it (`Blocking: … Light: …`, [previz facts](previz.md)) said "the sun comes from the right" in two
+  frames, "ahead of the camera, behind the scene" in the over-the-shoulder and "behind the camera, on the right" in
+  three more. Its `Rosie is right of frame, facing the camera` met the shot's "never square to lens" and the still's
+  "anyone looking into the camera" in the same prompt.
+- **Three reference images.** The demo's gateway lists Seedream 5.5 under the aggregator's name
+  `doubao-seedream-5.5`, which its catalogue does not know, so it reports no `max_input_images` and the studio falls
+  back to four inputs (`DEFAULT_MAX_INPUT_IMAGES`): the previz frame, one view of each panda (two of a panda alone),
+  and the meadow and the sign merged into one sheet. Seedream 5.5 takes ten
+  ([the gateway's requests](ai-gateway.md#image-models)).
+
+**Tested directly** on Seedream 5.5 through mm-gateway, the scene's frames made eleven ways (68 images, 14–25 s
+each, and frames cut from a take), each frame read by eye against its line and the storyboard rubric, and the light
+measured without a model: the spread of the frames' mean hue and luma, and which top corner is the brighter by more
+than 12 levels (where a low sun glows). No studio review was run on them: the readings below are not
+`clip.review` scores, and each arm was drawn once or twice.
+
+| Arm | How | Frames on their line | Hue sd / luma sd | Brighter top corner |
+|---|---|---|---|---|
+| Studio | its prompts, three references and the previz, 1280×720, checked and drawn again up to three times | reviewed 6.8 | 5.6 / 4.8 | R-LLRLR, glows up to V−U 45 |
+| A | the studio's prompts without the previz | its failures again | 6.9 / 3.0 | LLLRLRL |
+| B | about 200 words, both pandas (two views each), meadow, sign; 2560×1440 | 5 of 7: Rosie in Sammy's single, a second sign | 7.1 / 2.6 | L-L---- |
+| C | B with a plate: the set drawn empty once, its last reference | 6 of 7: Rosie in Sammy's single | 6.5 / 2.0 | LLLLLLL |
+| D | B as one 3×3 sheet, 3840×2160, panels 1,260×696 | 7 of 7, the wide panel in another forest | 6.1 / 9.8 | -L-L--L |
+| E | frames cut from the scene's HappyWan take | 6 of 7 (the point not at the shot's middle) | 22.9 / 14.8 | R----RR |
+| **G** | C with only the cast in frame and `Only Sammy is in this frame.`, a plan with one geography; drawn twice | **13 of 14: one second sign** | **3.1 / 0.9, 2.1 / 1.3** | LLRLLLL, LL-LLLL |
+| H | G's plan as one sheet with the plate; drawn twice | 13 of 14, the wide panel in another forest both times | 10.4 / 7.4, 7.5 / 6.6 | mixed |
+| I | H's panels drawn again at 2560×1440, each panel its first reference | 5 of 7: the other forest kept, a second sign, a panel reframed | 8.2 / 5.9 | L-RLLLL |
+
+B to E followed a plan of mine in which Sammy, left of the post in the first shot, sets off along a trail on its right
+past Rosie, so he crossed her between shots; G to I's plan puts Rosie on the grass left of the post and Sammy at the
+start of the trail right of it from the first frame to the last. What each change did:
+
+- **The plate holds the set and the light.** With the empty set as a reference, the frames kept one sign of one size
+  in one place in 20 of 21 (C, G twice) and the light from one side; without it a second sign or a third panda
+  appeared. The plate wins over the prompt: drawn with the post back at the tree line, it made the post small in every
+  frame of a plan that asked for a plank a head above the pandas.
+- **Only the cast in frame.** With both pandas' references and description in every request, Rosie walked into
+  Sammy's single in both B and C; with only Sammy's views and `Only Sammy is in this frame.` the cast was right in 14
+  of 14 frames.
+- **A geography nobody has to cross.** The plan says where each one stands in relation to the set (left of the post,
+  at the start of the trail), and keeps it from shot to shot.
+- **Frames drawn alone, not a sheet.** A sheet's panels follow their lines as well and cost a seventh, but its
+  establishing wide drew another forest (pointed pines, a large mountain, colder light) in all three sheets, and
+  drawing its panels again at full size kept that forest and added a second sign.
+- **2560×1440 costs nothing more.** Seedream is billed by the image generated (`usage.generated_images`; the
+  `output_tokens` beside it, width × height / 256, grow with the size), and these frames took no longer than the
+  studio's at 1280×720.
+
+**The studio's own plan, drawn this way** (prompts cleaned: one sun, no desk line, no "continues from the previous
+shot", 377–567 words; only the cast in frame; the meadow, the sign and a plate): the light was even across the seven
+frames (all brighter on the left, warmth within V−U 13–23), the over-the-shoulder frame was clean and Rosie's single
+looked off frame left toward Sammy. Without the plate a third panda, a second sign, a glow and a sitting Rosie came
+back. With either plate, including one drawn from the plan with the post in the open meadow, a panda still stood on
+the trail in three or four frames, the plank never rose a head above the pandas and the last shot's pair stood close
+together: the plan places them in screen fractions (`Rosie on the far grass line at 0.66`) and asks for Rosie right
+of a post whose trail leaves it toward the right but off that trail, which no frame managed.
+
+So every storyboard score at 8 is a matter of two things. The frames: under 600 words with one light, only the cast
+in frame with two views each and `Only … is in this frame`, the meadow and the props as their own references, a
+plate of the empty set per location as the last reference, 2560×1440, drawn alone. Read by eye against the rubric,
+G's frames reach 8 on composition, continuity, character, storytelling and feasibility. The plan: one geography per
+scene that nobody crosses, positions said as relations to the set (not fractions of the frame), and the coverage
+the reviewer asks for (an establishing view, shot and reverse, reactions), which no drawing adds; pacing is in its
+lengths, not its frames ([improvement 74](../improvements.md)).

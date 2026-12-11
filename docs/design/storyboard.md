@@ -131,6 +131,11 @@ canvas is the only way its frames can see each other ([why](first-pass.md#a-scen
 `rideo_storyboard_sheets_total{outcome}` counts sheets by how they were cut (`gutters`, `cells`) or `failed`;
 `rideo_storyboard_sheet_panels_total{result}` counts panels `kept` or `redrawn`.
 
+On Seedream 5.5 (8,294,400 pixels, so a 3×3 sheet's panels are about 1,260×696), frames drawn alone with a plate of
+the empty set as a reference and only the cast in frame followed their lines as well as a sheet's panels and kept
+the set, where every sheet's establishing panel drew another forest
+([measured](first-pass.md#storyboards-at-8-december-11-2026), [improvement 74](../improvements.md)).
+
 ## Video pass
 
 In the shot pipeline (`shot.generate`), a previz shot re-renders its clip from references and never starts from a
