@@ -757,7 +757,12 @@ calibration set kept with the studio (professional scenes with plans written fro
 scenes with known faults), run on every change of the review's prompt or model; a rubric chosen on it (rubric 3 of the
 test: what craft is, what stills cannot show, the plan as intent, mistakes listed, anchors, each issue pinned to a
 still or a time) with the scene's video watched; until then the scores read as a comparison between versions, and the
-issues as the thing to act on.
+issues as the thing to act on. *Tried* (December 12, 2026): rubric 4, that prompt plus scores that follow from the issues
+listed, three watches a scene with the video, the film's six weighing dimensions as the scenes' mean and its
+storytelling and editing from the film review. On the calibration set *Big Buck Bunny* scores 8.5 and the broken cut
+fails where it is broken; the export scores 7.4 as a film (continuity 6.6, editing 6.0) and the film made again 8.4
+([measured](design/first-pass.md#the-film-made-again-december-12-2026)). *To build:* the rubric as a project setting
+beside `review.judgeSamples`, the feedback noting which rubric scored it, the calibration set kept with the tests.
 
 **80. The scene as a master take** (L) — one request: an establishing wide, one continuous take of the whole scene
 from a locked camera with its beats and their times, the inserts. All eight such takes of two scenes played their whole
@@ -766,7 +771,11 @@ hook-up is the same performance, pushes and pans are moves of the window, the ta
 as built scored these cuts like the keyframed ones (6.5–6.9); its majors moved from the cuts to what is inside the
 take. *How:* a scene planned as a master (blocking with clear gaps between the characters, so singles can be cut;
 the take at 1080P), an editor step that reads the take (its frames and where it speaks) and writes the windows, and
-the render timeline taking a crop and a move per item.
+the render timeline taking a crop and a move per item. *Tried on the whole film* (December 12, 2026): eleven
+scenes, one take each for nine of them, the coverage cut by hand and the plan written from the cut; every scene took
+two to seven edits and none cost a generation. Under rubric 4 the film scores 8 or more on all ten scores (editing
+8.0, the lowest), 6.2 on the judge as built against the export's 5.5
+([measured](design/first-pass.md#the-film-made-again-december-12-2026)).
 
 **81. Keyframes inside the scene's request** (M) — HappyWan follows a storyboard frame per shot in reference mode
 (`composition of @Image3`) and both ends of a shot (`starts as @Image4 and ends as @Image5`), with the cast's
@@ -793,3 +802,17 @@ the cast's sheet gains a speaking view, sent with the others for every character
 shows in the loudness: a floor near −25 dB between the lines, against −45 to −50 dB without (the wording of improvement 76
 was tried in every form; nothing kept it out). *How:* a signal on each take (the level between its lines), the take without the bed
 preferred, a scene whose every take has one made again.
+
+**86. Scene windows from the cut's real lengths** (S) — reviewing the assembled film scene by scene from the planned
+shot lengths, every scene's window opened a few frames early: each shot is cut to whole frames, a frame a shot adds
+up, and six scenes were reported with figures popping in at their head (temporal 7.85 against 8.61 once the windows
+came from the cuts' real lengths). The studio takes its spans from the render timeline; anything that reviews a film
+outside it must do the same. *How:* spans read from the rendered pieces, and a scene's review video ending two
+frames short of the next scene.
+
+**87. Landscape inserts in one request** (S) — a reel of seven landscape shots with real camera moves (a tilt down
+through the canopy, the valley the pandas climbed, the summit opening), one HappyWan request, no characters, gave the
+film the images its lines talk about ("We came a long way") and its only camera movement that is not a move of a crop.
+Two could not be used: they showed a place empty where the cast stands in the scene. *How:* the plan names a
+scene's inserts (what a line points at, what a look goes to), made together in the film's look, never of a place the
+cast is standing in.

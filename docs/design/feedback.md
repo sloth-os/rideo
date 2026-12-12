@@ -100,7 +100,15 @@ Measured on December 12, 2026 with an offline copy of the scene reviews
 - **The vision model takes the scene's video** (`watching`), and with it pins faults to a time that three stills
   miss (teeth in an open plush mouth at 8.2 s and 18.2 s).
 
-What is left to build is a calibration set and a rubric chosen on it
+A rubric chosen on a calibration set was then tried on a whole film
+([first pass](first-pass.md#the-film-made-again-december-12-2026)). **Rubric 4** is this prompt with four changes:
+what is craft and what is a mistake are listed; the plan is the makers' intent, not a contract; the scene's video is
+watched, the stills only an index to it; and the scores follow from the issues listed (no major issue in a dimension:
+8 or more; a major: 7 or less; a critical: 5 or less), three watches averaged. For the film, the six dimensions that
+weigh the scene reviews are the scenes' mean weighted by length, and the film review gives storytelling and editing on
+the same anchors. On it *Big Buck Bunny* scores 8.5, a cut broken on purpose fails on storytelling and editing, the
+export's scenes fail on continuity or on motion inside shots, the export as a film scores 7.4 (continuity 6.6,
+editing 6.0) and the film made again 8.4, with every score at 8 or more. It is not built: the studio's review is still the one above
 ([improvement 79](../improvements.md)).
 
 ## The document

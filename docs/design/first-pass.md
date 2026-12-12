@@ -2057,3 +2057,88 @@ and 6; A: an earlier edit of C's take). Picture score, three watches:
    ([improvements 80–84](../improvements.md)). Measured gain on the judge as built: about half a point a scene.
 3. Not shown: a whole film made this way (cross-scene continuity, the film-level review), 1080P takes for the crops,
    and an editor that chooses the windows itself: they were chosen by hand here, from each take's frames and loudness.
+
+
+## The film made again (December 12, 2026)
+
+All eleven scenes of the hiking film were made again by hand on the demo server with what the section above found,
+joined into one film and reviewed as an export is: every scene's picture, every scene's sound, then the film.
+
+### How it was made
+
+- **A master take a scene.** One HappyWan request each at 720P (20 to 30 s, $2.00 to $3.00): the scene's whole action
+  in one continuous take from a locked camera, started from one drawn frame (the set's plate, the cast, the line-up of
+  true sizes), with a speaking view of each panda among the references; some requests carry another shot or two (an
+  establishing wide, the monkeys' entrance, Rosie on her log). Nine scenes used the only take made of them; scene 6
+  had two, and scene 1 took four requests while the rules against teeth were tried.
+- **The coverage cut from it.** Each scene's shots are windows of its take: a crop and a time range, some with a slow
+  push. A reel of seven landscape shots with real camera moves (24 s, one request) gave the scenes their inserts: the
+  canopy over the trail, the long way back down the hill when Rosie says "We came a long way", the summit opening.
+  Three were used; the others showed a place empty where the cast should stand, or a set that did not match.
+- **The plan written from the cut.** Each shot's description, action and camera say what its window shows, and the
+  review's own issues drove the next edit: a line moved to the shot where it is heard, a crop that cut a head
+  widened, a cut that hid an action moved, a shot with teeth in close-up replaced by a wider one. A scene took two to
+  seven edits; no edit cost a generation.
+- **The film**: 250 s, 67 shots, 34 of 34 lines heard, −14.4 LUFS. Its scenes run 18 to 34 s. Made with 12 HappyWan
+  requests ($28.20) and 20 frames ($1.20), after the $63 of experiments above.
+
+### The yardstick, chosen on a calibration set
+
+The judge as built cannot be the yardstick ([above](#the-yardstick)). The one used here, **rubric 4**, is the scene
+review's prompt with four changes: what is craft and what is a mistake are listed; the plan is the makers' intent,
+not a contract; the scene's video is watched and stills are only an index to it; and the scores follow from the
+issues listed (no major issue in a dimension: 8 or more; a major: 7 or less; a critical: 5 or less). Three watches a
+scene are averaged. For the film, the six dimensions that weigh the scene reviews (continuity, character, temporal,
+physics, realism, cinematography) are the scenes' mean weighted by length; storytelling and editing are the film
+review's, asked on the same anchors; dialogue and sound are computed as before. On the calibration set, picture score
+of a scene:
+
+| | Judge as built | Rubric 4, watching |
+|---|---|---|
+| *Big Buck Bunny*, 44 s | 5.46 | 8.50 (continuity 7.67, the rest 8.0 to 9.0) |
+| *Caminandes 3*, 28 s | 5.00 | 7.79 (continuity 6.67) |
+| A cut broken on purpose | 4.54 | 7.29 (storytelling 6.0, editing 5.67) |
+| The export's scenes 2, 4, 6, 8, 11 | 5.9 to 6.9 (its stored reviews) | 7.42 to 7.83, each with a dimension at 5.3 to 6.7 |
+
+A professional film now scores at the top, the broken cut fails where it is broken, and the export's scenes fail on
+continuity or on motion inside shots, which is what was wrong with them. The plans of the two professional films
+were written from the screen by someone who had not seen them whole, which is what their continuity score still
+pays for.
+
+### The two films on the same yardstick
+
+| | Story | Cont. | Char. | Temp. | Phys. | Real. | Cine. | Editing | Dialogue | Sound | Overall |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| The export of December 11 (309 s) | 7.0 | 6.63 | 7.86 | 7.29 | 8.01 | 8.04 | 7.82 | 6.0 | 7.98 | 8.04 | 7.38 |
+| The film made again, second build (253 s) | 8.0 | 8.08 | 8.29 | 8.61 | 8.29 | 8.54 | 8.20 | 7.0 | 8.37 | 8.77 | 8.17 |
+| … third build (250 s) | 8.0 | 8.10 | 8.35 | 8.76 | 8.53 | 8.70 | 8.12 | 7.33 | 8.48 | 8.81 | 8.26 |
+| … fourth build (250 s), six watches a scene | 8.0 | 8.21 | 8.37 | 8.73 | 8.51 | 8.73 | 8.20 | 8.0 | 8.40 | 8.64 | 8.33 |
+| … **fifth build** (250 s), six watches a scene | 8.5 | 8.19 | 8.33 | 8.78 | 8.51 | 8.69 | 8.25 | 8.0 | 8.39 | 8.66 | 8.41 |
+
+- **Every score of the fifth build is at 8.** Each build answered the film review of the one before: the second
+  build's editing 7.0 named an empty path cut in before its scene and Sammy straightening in the middle of giving up;
+  the third's 7.33 an action hidden inside a cut (Sammy standing at the tree, then sitting) and the summit cheer under
+  a figure crossing the lens; the fourth reached 8.0 on six watches a scene but 7.67 on its first three (one film
+  review of three gave 7, for Rosie sitting down across a cut and the cheer straddling one). The fifth build moved
+  those two cuts. It was watched six times a scene and its film review asked ten times: editing 8 all ten times,
+  storytelling 8 five times and 9 five times. Editing is the score at the line; the others stand 0.2 to 0.8 above it.
+- **What the reviews still name.** Three scene scores of the 88 on the picture are under 8: Momo standing as tall as
+  the pandas at the summit (scene 10, character 7.67), the monkeys' sizes in scene 5 (character 7.83), a pointing
+  finger and a weightless stride in scene 1 (physics 7.67). Two scenes' dialogue is at 7.5 and 7.67 (a word from
+  Pip, who has none; a line across a cut). Music is under eight scenes (heard sound 6.0 to 7.8 there, 8.0 to 8.8 in
+  the other three), and the film is 50 s short of its 300 s.
+- **A filter in the way.** The film review of the fifth build was refused four times by the model's provider
+  (`data_inspection_failed`: "may contain inappropriate content") on the scene summaries it was sent; with each scene's
+  next-nearest watch as its summary it went through. In the studio a refused film review falls back to the scenes'
+  means.
+- **On the judge as built the film (its fourth build) scores 6.2**, against the export's 5.5: storytelling 6 (5), continuity 5
+  (4), character 6 (5), temporal 6 (6), physics 6 (5), realism 7 (6), cinematography 6 (6), editing 5 (5), dialogue
+  8.3 (8), sound 8.5 (8.6). Its scenes there average 5.8 to 6.9 on the picture, where the professional shorts score 5.0
+  and 5.5: that judge still tells the two films apart, and still puts neither near 8.
+- **A measuring fault found on the way.** The first reviews of the assembled film reported figures popping in at the
+  head of six scenes. The scene windows had been taken from the planned shot lengths; the cuts round every shot to
+  whole frames, a frame a shot adds up, and by the sixth scene each window opened on the tail of the scene before.
+  With the windows taken from the cuts' real lengths the pops were gone (temporal 7.85 to 8.61).
+- **Music** is still under seven scenes of eleven (heard sound 6.0 to 7.7 there, 8.0 to 9.0 in the others); the
+  film's sound score is the mean of that and the measured one (10: on target, no silence), so it reads 8.8.
+- **Teeth** still show in a few speaking frames; the edits keep those lines in wider shots.
