@@ -111,6 +111,27 @@ export's scenes fail on continuity or on motion inside shots, the export as a fi
 editing 6.0) and the film made again 8.4, with every score at 8 or more. It is not built: the studio's review is still the one above
 ([improvement 79](../improvements.md)).
 
+**What the review cannot see.** That film was then shown to a viewer, who called shots shaky, blurry and cut off
+([first pass](first-pass.md#the-film-made-again-seen-december-12-2026)). All three were there to be measured: every
+moving window juddered, half the shots were blow-ups with under 540 rows of real picture behind the frame, a third
+sliced a figure or cut a head. The review looks at stills 384 px wide and a 480p video at about a frame a second,
+where softness and judder do not show, and a figure cut by the frame was not among its mistakes. **Rubric 5** names
+framing faults and adds three measured signals to the ones a scene already carries (stray cuts, frozen and black
+frames): `soft` (the rows of the take behind each shot's frame), `shaking` (the frame's jitter in pixels a frame) and
+`cutOff` (the figures the frame cuts, and for how much of the shot), which the review is told to treat as seen. Under
+it the same film scores temporal 7.0, realism 5.1 and cinematography 5.3; shot again at 1080P, framed against the
+located cast and rendered once, it scores temporal 8.92, realism 8.44 and cinematography 8.39, every score at 8 or
+more (8.39 overall), storytelling and editing on the line at 8.0 and 8.0. The review as built gives both films 6.2.
+Rubric 5 is not built ([improvement 88](../improvements.md)): until it is, a score of 8 says nothing about sharpness,
+steadiness or framing.
+
+**Six watches are one reading.** The same cut of that film was rendered twice, the second time with a 0.2 unsharp mask
+on some shots (frames 44 dB apart), and each render was watched six times a scene. The scenes' 88 scores agree within
+0.19 on average; but all six watches of the second render call the teeth in an open mouth major where four of six
+watches of the first called them minor, and that scene's character score went from 8.3 to 7.0. Watches of one file
+agree with each other more than with watches of another encode of it: a score's spread has to be taken across
+samplings of the picture, not across watches of one file ([improvement 97](../improvements.md)).
+
 ## The document
 
 `feedback/<id>.json`, one per export (`feedbackIdFor(exportId)`: running it again replaces it; the history keeps the

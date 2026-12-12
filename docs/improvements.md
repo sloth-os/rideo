@@ -813,6 +813,84 @@ frames short of the next scene.
 **87. Landscape inserts in one request** (S) — a reel of seven landscape shots with real camera moves (a tilt down
 through the canopy, the valley the pandas climbed, the summit opening), one HappyWan request, no characters, gave the
 film the images its lines talk about ("We came a long way") and its only camera movement that is not a move of a crop.
-Two could not be used: they showed a place empty where the cast stands in the scene. *How:* the plan names a
-scene's inserts (what a line points at, what a look goes to), made together in the film's look, never of a place the
-cast is standing in.
+Two could not be used: they showed a place empty where the cast stands in the scene. *How:* the plan names a scene's
+inserts (what a line points at, what a look goes to), made together in the film's look, never of a place the cast is
+standing in. *Its camera moves judder: see improvement 92.*
+
+## The hiking film seen (December 2026)
+
+The fifth build of the film made again scored 8 on every score and its first viewer called shots shaky, blurry and
+cut off ([measured](design/first-pass.md#the-film-made-again-seen-december-12-2026)).
+
+**88. The picture measured, among the feedback's signals** (M) — the scene review looks at stills 384 px wide and a
+480p video at a frame a second: softness, judder and a head cut by the frame are below its sight or outside its list,
+and it gave 8 to a film with all three. *How:* three signals measured on the export beside the stray cuts and frozen
+frames it already carries: `soft` (the rows of the take behind each shot's frame, from the timeline's crop), `shaking`
+(the frame's jitter from its motion fields, a camera model fitted so that a moving figure is not read as a moving
+camera), `cutOff` (figures the frame cuts, from the cast located in the take); the review told to treat them as seen
+(rubric 5); the same three as gates before an export is offered. *Measured:* the fifth build falls to temporal 7.0,
+realism 5.1 and cinematography 5.3 under it.
+
+**89. A window moved at sub-pixel positions, a scene encoded once** (S) — a slow push rendered with ffmpeg's `zoompan`
+judders (0.42 px a frame on a still picture against 0.06 with the window resampled at sub-pixel positions), and the
+film went through four encodes. *How:* the render timeline's crop and move applied per frame at sub-pixel positions
+(the `perspective` filter evaluated per frame, or the browser's canvas transform), a scene's shots rendered in one
+pass from the takes, the film joined without encoding the picture again.
+
+**90. The frame set from who the shot is of** (M) — windows chosen by eye sliced a figure or cut a head in 22 of 67
+shots. *How:* the cast located in each take by the vision model (a frame every half second, padded to a square so
+that pixels and thousandths agree; never mixed across the take's own cuts); the editor step states each shot's
+subjects and a solver returns the tightest 16:9 window that keeps them whole or framed from the chest up and slices
+nobody else; a check on every cut; two near-identical windows of one take in a row merged, a cut between them being
+a jump.
+
+**91. Takes at the film's size, and a floor under the punch-in** (S) — 720P takes for a film shown at 1080 left 32
+of 67 shots under 540 rows of real picture. *How:* master takes at 1080P ($0.20 a second against $0.10), no window
+under 540 rows (a 2.0 punch-in), a closer shot the blocking cannot give asked for as its own shot of the request.
+An open upscaling model does not replace the rows: it sharpens edges and turns plush to wax. What is left of the
+softness of an enlarged window against the whole-frame shots beside it is met in the render: a luma unsharp mask after
+scaling, 0.7 × (enlargement − 1), which draws no halo at that strength.
+
+**92. HappyWan's repeated frame** (S) — every file from it shows each fourth frame twice (18 pictures a second in a
+24 fps file). Behind a locked camera nothing shows; a camera move of the model's own stutters six times a second.
+*How:* locked cameras for takes that will be cropped; a cadence check on every take; the model's own camera moves
+(landscape inserts) repaired by dropping the early frame of each pair and making it again between its neighbours
+(ffmpeg's motion-compensated interpolation: a tilt's steps of 0, 4, 7, 11 px become 5.7, 5.7, 4.0, 6.6); this
+replaces the camera moves improvement 87 asked of the insert reel.
+
+**93. Stray music taken out of a take** (M) — improvement 85 prefers the take without a music bed; with one take a
+scene there is none to prefer, and ten of eleven 1080P takes had music. *How:* the take's sound split into voices
+and the rest (an open MDX-Net model on the CPU; in the studio a stem-separation call through the gateway), the
+listening review's music marks, the sustained non-voice sound under a mark pulled down 40 dB and the take's own
+ambience laid back from its longest silent stretch; short effects kept; the original sound kept beside the take.
+*Left by that rule:* a cue's own short notes (three plucked notes before scene 6's melody, a chord under scene 1's
+last cut), which the listeners named and which went as stretches named by hand; the rule should take every non-voice
+sound in a stretch the listening review names as music, whatever its length.
+
+**94. Cuts in the take's silences** (S) — the takes' ambience sits near −50 dB and voices, laughs and music above
+−32 dB. *How:* the editor step reads the take's sound islands, puts a cut in a gap unless the sound runs on, ends a
+scene in one, and a check flags any cut whose 50 ms on both sides are loud.
+
+**95. A beat plays inside a shot** (S) — the film review's first note on the film shot again: payoffs falling inside
+cuts (a pratfall that began in one shot and had landed in the next, a jump to the feet, a sweep of a paw), and windows
+of one take cut together at nearly the same size, which read as jumps. A review that samples a frame a second sees a
+beat within half a second of a cut as missing, and an audience half sees it. *How:* the editor step locates each
+scripted beat in the take (the vision model, with times), keeps a beat's action at least 0.7 s clear of any cut, cuts
+after it lands, never joins two windows of one take whose sizes differ by less than a third, and breaks a hold that
+carries three beats with a shot of someone else.
+
+**96. What a gesture points at is shown, and a leaving is played in one frame** (S) — the film review's last notes on
+the film shot again, from three reviews of ten that kept storytelling at 7: a mother who points the way "into an
+unbroken treeline", and a friend "left behind" whom no shot showed being left (a close shot of him covered her climb,
+so she was simply further up at the next cut). A plate of the stone steps after the pointing arm and the climb played
+whole in the wide, with nothing shot again: ten reviews of ten at 8. *How:* the editor step lists what each scene's
+gestures and looks point at off-screen and what a later line refers back to; the plate reel carries a plate of each,
+placed after the gesture; a beat one character does to another (leaving, catching up, handing over) is played in a
+frame that holds both.
+
+**97. A score's spread across samplings of the picture** (S) — six watches of one file are one reading: a second
+render of the same cut, 44 dB from the first, turned a scene's teeth from minor (four watches of six) to major (six of
+six) and its character score from 8.3 to 7.0, while the scenes' other scores agreed within 0.19 on average. *How:*
+each watch of a scene gets its own sampling (still times shifted by a fraction of a second, the review video at two
+sizes), the feedback stores the spread across them beside each score, and two versions whose scores differ by less
+than that spread are reported as the same.
