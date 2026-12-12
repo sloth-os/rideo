@@ -2124,9 +2124,9 @@ pays for.
   storytelling 8 five times and 9 five times. Editing is the score at the line; the others stand 0.2 to 0.8 above it.
 - **What the reviews still name.** Three scene scores of the 88 on the picture are under 8: Momo standing as tall as
   the pandas at the summit (scene 10, character 7.67), the monkeys' sizes in scene 5 (character 7.83), a pointing
-  finger and a weightless stride in scene 1 (physics 7.67). Two scenes' dialogue is at 7.5 and 7.67 (a word from
-  Pip, who has none; a line across a cut). Music is under eight scenes (heard sound 6.0 to 7.8 there, 8.0 to 8.8 in
-  the other three), and the film is 50 s short of its 300 s.
+  finger and a weightless stride in scene 1 (physics 7.67). Two scenes' dialogue is at 7.5 and 7.67: the wordless
+  monkeys each say a word there (Pip a "Yeah!", Momo an "Oh, hello"). Music is under eight scenes (heard sound 6.0
+  to 7.8 there, 8.0 to 8.8 in the other three), and the film is 50 s short of its 300 s.
 - **A filter in the way.** The film review of the fifth build was refused four times by the model's provider
   (`data_inspection_failed`: "may contain inappropriate content") on the scene summaries it was sent; with each scene's
   next-nearest watch as its summary it went through. In the studio a refused film review falls back to the scenes'
