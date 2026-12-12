@@ -843,6 +843,9 @@ that pixels and thousandths agree; never mixed across the take's own cuts); the 
 subjects and a solver returns the tightest 16:9 window that keeps them whole or framed from the chest up and slices
 nobody else; a check on every cut; two near-identical windows of one take in a row merged, a cut between them being
 a jump.
+*Missed at first:* feet cut by a take's own frame (the model's own single of a seated panda ending at her boots, in
+three shots): the check read a figure at the take's edge as an entrance. It now measures how much of the figure is
+there, in head heights against the same character seen whole, and such a shot is framed tighter, from the lap up.
 
 **91. Takes at the film's size, and a floor under the punch-in** (S) — 720P takes for a film shown at 1080 left 32
 of 67 shots under 540 rows of real picture. *How:* master takes at 1080P ($0.20 a second against $0.10), no window
@@ -894,3 +897,11 @@ six) and its character score from 8.3 to 7.0, while the scenes' other scores agr
 each watch of a scene gets its own sampling (still times shifted by a fraction of a second, the review video at two
 sizes), the feedback stores the spread across them beside each score, and two versions whose scores differ by less
 than that spread are reported as the same.
+
+**98. A line at a size where its mouth reads, and a request before what it asks for** (S) — two faults of the edit
+that the film review named before anything in the takes: a line heard "over a closed mouth" (Sammy's mouth opens
+twice, briefly, on a two-phrase line; the wide that carried it, his head a fifth of the frame's height, showed neither
+at a frame a second), and a cutaway that asked for the game again after the second game had been played. *How:* the
+editor step reads when the speaker's mouth is open in the take (the located heads, a frame every tenth of a second on
+lines) and plays a line whose openings are short at a size where the head fills at least a third of the frame's
+height; cutaways taken from another part of the take are placed by what they say, not by where they were shot.

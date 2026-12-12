@@ -2194,12 +2194,17 @@ The three scores that fall are the three things the viewer named.
   half second. Asked for boxes in thousandths of the frame it scaled one frame in two wrongly; given the frame
   padded to a 1000×1000 picture, where pixels and thousandths are the same numbers, its boxes were right in every
   frame checked. Boxes are never mixed across a take's own cuts.
-- **Framing checked against the figures.** For a window at a moment a character is *out*, *in* (whole), *framed*
-  (head whole, the body cut by the bottom edge only, below the chin and above the feet), *clipped* (under 12 % of it
-  outside a side), *sliced* or *head cut*. A cut passes when nobody is sliced or head-cut at any moment of it. The
-  same rules run backwards give a window: the tightest 16:9 frame that keeps the shot's subjects whole or framed
-  over the cut's time and slices nobody else, so an edit states who a shot is of and the frame follows. It often
-  answers that a single is not there to be had (four friends on one rock: every valid frame holds all four).
+- **Framing checked against the figures.** For a window at a moment a character is *out*, *in* (whole), *framed* (head
+  whole, the body cut by the bottom edge only, below the chin and above the feet), *clipped* (under 12 % of it outside
+  a side), *sliced* or *head cut*. A cut passes when nobody is sliced or head-cut at any moment of it. The same rules
+  run backwards give a window: the tightest 16:9 frame that keeps the shot's subjects whole or framed over the cut's
+  time and slices nobody else, so an edit states who a shot is of and the frame follows. It often answers that a
+  single is not there to be had (four friends on one rock: every valid frame holds all four). On the whole frame of a
+  take the check at first only noted a figure at the take's own edge (an entrance, an exit), and three shots passed it
+  that should not have: the model's own single of Rosie on her log ends at her boots. They were found by eye in the
+  film, and the check now counts a figure whose head is whole and whose body runs to the take's bottom edge as feet
+  cut when nearly all of it is there (its height in head heights, against the same character seen whole in that take)
+  for more than a third of the shot.
 - **Rows behind the frame.** The take's height divided by the punch-in. The gate is 540.
 - **Shake.** The camera's motion fitted to the motion fields of the take's whole frame as a zoom plus a shift, on the
   60 % of fields that agree best (a figure moving in front of a locked camera drops out), times the punch-in. The
@@ -2260,13 +2265,13 @@ On the file:
 
 | | Fifth build | Sixth build |
 |---|---|---|
-| Frame | 1280×720, 2.3 Mbit/s, four encodes | 1920×1080, 9.7 Mbit/s, one encode |
+| Frame | 1280×720, 2.3 Mbit/s, four encodes | 1920×1080, 9.8 Mbit/s, one encode |
 | Length, shots | 250 s, 67 | 245 s, 66 |
 | Shots that slice a figure or cut a head | 22 | 0 |
-| Shots with fewer than 540 rows of the take behind the frame | 32 (126 s), the closest 288 | 0: 30 are the whole frame (111 s), 15 have 720 to 1079 rows (65 s), 21 have 540 to 719 (69 s) |
+| Shots with fewer than 540 rows of the take behind the frame | 32 (126 s), the closest 288 | 0: 26 are the whole frame (99 s), 19 have 720 to 1079 rows (76 s), 21 have 540 to 719 (71 s) |
 | Shots that shake (over 0.25 px a frame) | 18: the 15 moved windows (0.30 to 0.85) and the 3 inserts (0.6 to 3.2) | 0: the four windows moved on takes measure 0.00, the five plates 0.02 to 0.20 once repaired |
 | Scenes where a listener names music | 7 of 11 | none |
-| Lines heard, loudness | 34 of 34, −14.4 LUFS | 34 of 34, −14.3 LUFS |
+| Lines heard, loudness | 34 of 34, −14.4 LUFS | 36 of 36 (the bridge line counted as its two phrases, the cheer's "Yeah!" written in), −14.3 LUFS |
 
 Under rubric 5, with what was measured on each film among its signals (the sixth build: six watches a scene, three
 listens, five film reviews of the first two cuts and ten of each cut after):
@@ -2279,20 +2284,23 @@ listens, five film reviews of the first two cuts and ten of each cut after):
 | third cut (249 s) | 7.9 | 8.32 | 8.37 | 8.93 | 8.50 | 8.47 | 8.37 | 7.9 | 8.92 | 9.13 | 8.39 |
 | fourth cut (246 s) | 7.7 | 8.42 | 8.38 | 8.93 | 8.54 | 8.43 | 8.42 | 7.8 | 8.88 | 9.12 | 8.36 |
 | fifth cut (245 s) | 8.0 | 8.28 | 8.46 | 8.93 | 8.46 | 8.36 | 8.34 | 8.0 | 8.75 | 9.10 | 8.39 |
-| **the fifth cut, sharpened: the film** | 8.0 | 8.31 | 8.26 | 8.92 | 8.61 | 8.44 | 8.39 | 8.0 | 8.70 | 9.13 | 8.39 |
+| the fifth cut, sharpened | 8.0 | 8.31 | 8.26 | 8.92 | 8.61 | 8.44 | 8.39 | 8.0 | 8.70 | 9.13 | 8.39 |
+| sixth cut (245 s) | 8.0 | 8.36 | 8.23 | 8.91 | 8.58 | 8.41 | 8.43 | 7.8 | 8.70 | 9.13 | 8.37 |
+| seventh cut (245 s) | 7.9 | 8.39 | 8.24 | 8.92 | 8.54 | 8.41 | 8.43 | 7.9 | 8.70 | 9.15 | 8.37 |
+| **eighth cut (245 s): the film** | 8.0 | 8.35 | 8.26 | 8.92 | 8.52 | 8.41 | 8.45 | 8.0 | 8.70 | 9.15 | 8.39 |
 
-- **What the viewer named is gone from the file and from the scores**: realism 5.1 to 8.44, cinematography 5.3 to
-  8.39, temporal 7.0 to 8.92. Nothing is listed in `shaking` or `cutOff`; `soft` lists the 21 shots between 540
-  and 719 rows, which the reviews count as minor ("a touch softer than the wides beside it").
-- **Sound rose with the music gone**: heard sound 7.3 to 8.3 on average, 9.13 with the measured half. What the
+- **What the viewer named is gone from the file and from the scores**: realism 5.1 to 8.41, cinematography 5.3 to
+  8.45, temporal 7.0 to 8.92. Nothing is listed in `shaking` or `cutOff`; `soft` lists the 21 shots between 540 and
+  719 rows, which the reviews count as minor ("a touch softer than the wides beside it").
+- **Sound rose with the music gone**: heard sound 7.3 to 8.3 on average, 9.15 with the measured half. What the
   listeners still named as music once the takes were cleaned were a cue's own short notes, which the rule leaves
   alone: three plucked notes at the head of scene 6's cue (all three listeners) and a chord under scene 1's last cut
   (one of three). The two stretches were named by hand and taken out the same way, the film's picture coming out bit
-  for bit the same, and no listener names music in any scene now. Scene 6's sound went from 7.3 to 8.3 and its
-  dialogue from 8.7 to 7.7: with the notes gone all three listeners name the cheer "Yeah!" the script does not have,
-  where one had. Scene 4 is at 7.3 on both: the rustle that turns the pandas' heads is faint, effort sounds and a gasp
-  sit beside the lines, and one listener of three hears Sammy's line in a voice too like Rosie's. The film's dialogue
-  and sound in the table are with these last listens.
+  for bit the same, and no listener names music in any scene now. Scene 6's sound went from 7.3 to 8.3, and to 9.0
+  once the scene was put in order (below). Its dialogue is at 7.7 and scene 4's at 7.3, each because one listener of
+  three hears a line of Sammy's in a voice too like Rosie's; scene 4's sound is at 7.3 (the rustle that turns the
+  pandas' heads is faint, effort sounds and a gasp sit beside the lines). The film's dialogue and sound in the table
+  are with the last listens.
 - **Storytelling and editing are what each cut answered**, and they sit on the line, not above it. First cut, 7.2 and
   7.0: the film's biggest laugh fell inside a cut (Sammy upright at the end of one shot, flat on his back at the start
   of the next), the line about the mountains never got its mountains, an 11 s hold in scene 6 and the closing shot sat
@@ -2307,12 +2315,22 @@ listens, five film reviews of the first two cuts and ten of each cut after):
   moved by more than a point: all six watchers of scene 1 now call the teeth in Rosie's open mouth major, where four
   of the first six called them minor (character there 8.3 to 7.0), on frames that differ by a 0.2 unsharp mask (44 dB
   apart). Six watches of one file agree with each other more than with six watches of another encode of it: the spread
-  of a score is across renders, not across watches.
-- **On the studio's own review** (stills, the prompts as built) the film reads 6.2 overall (storytelling 5.0,
-  editing 5.0, continuity 6.0, dialogue 8.8, sound 9.1). The film the viewer called shaky, blurry and cut off read
-  6.2 too (measured on its fourth build, two scenes' edits earlier), and the studio's export 5.5. That review gives
-  two professional shorts 5.0 and 5.5, and it gives the same score to a film with a third of its shots cut off and
-  to one with none.
+  of a score is across renders, not across watches. Three cuts followed, each for a fault the film still had. Sixth:
+  the takes' own single of Rosie on her log ended at her boots in three shots; framed from the lap up, storytelling 8
+  from ten and editing 8 from eight of ten, the two at 7 naming the clearing again (four scenes, a third of the film,
+  on the same masters). Seventh: scene 4's middle shot a medium wide instead of the master a second time; scene 6 put
+  in the order ask, game, clap, cheer (Rosie's "Do it again, Sammy!" had come after the second game), the cheer going
+  up inside its shot and its "Yeah!" written into the lines: one review of ten at 7 on each, and both named a line in
+  scene 3 heard over a closed mouth, "the single flaw a viewer will actively notice". It was the edit's: on "One step.
+  Then one more step." Sammy's mouth opens twice, briefly, and the wide that carried the line showed neither at a
+  frame a second. Eighth: the first phrase on Sammy's face, the wide for the second: 8 and 8 from ten of ten. Over the
+  fifty film reviews from the fifth cut on, storytelling is 8 in forty-nine and editing in forty-seven: a set of ten
+  reads 7.8 to 8.0.
+- **On the studio's own review** (stills, the prompts as built) the sixth build reads 6.2 overall (measured on its
+  fifth cut: storytelling 5.0, editing 5.0, continuity 6.0, dialogue 8.8, sound 9.1). The film the viewer called
+  shaky, blurry and cut off read 6.2 too (measured on its fourth build, two scenes' edits earlier), and the studio's
+  export 5.5. That review gives two professional shorts 5.0 and 5.5, and it gives the same score to a film with a
+  third of its shots cut off and to one with none.
 - **What the reviews still name, cut after cut**, all of it in the takes: Momo standing nearly as tall as the pandas
   in scenes 9 and 10 (the request's sentence on sizes held in the clearing, not there); the four at the summit facing
   the camera with the sun behind them; Pip's head tilting toward Sammy's arm and never resting on it; Rosie's
@@ -2323,4 +2341,4 @@ listens, five film reviews of the first two cuts and ten of each cut after):
   clearing.
 - **Cost of this round**: 15 HappyWan requests at 1080P, $69.60 (the pilot $4.80, ten scenes $47.60, the plates
   $2.40, three second takes $14.80). The reviews and the locating of the cast are not counted. None of it is built
-  into the studio: the tools ran beside it on the demo server (improvements 88 to 97).
+  into the studio: the tools ran beside it on the demo server (improvements 88 to 98).

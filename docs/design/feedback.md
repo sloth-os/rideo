@@ -120,10 +120,10 @@ framing faults and adds three measured signals to the ones a scene already carri
 frames): `soft` (the rows of the take behind each shot's frame), `shaking` (the frame's jitter in pixels a frame) and
 `cutOff` (the figures the frame cuts, and for how much of the shot), which the review is told to treat as seen. Under
 it the same film scores temporal 7.0, realism 5.1 and cinematography 5.3; shot again at 1080P, framed against the
-located cast and rendered once, it scores temporal 8.92, realism 8.44 and cinematography 8.39, every score at 8 or
-more (8.39 overall), storytelling and editing on the line at 8.0 and 8.0. The review as built gives both films 6.2.
-Rubric 5 is not built ([improvement 88](../improvements.md)): until it is, a score of 8 says nothing about sharpness,
-steadiness or framing.
+located cast and rendered once, it scores temporal 8.92, realism 8.41 and cinematography 8.45, every score at 8 or
+more (8.39 overall), storytelling and editing on the line (8 from forty-nine and forty-seven of its last fifty film
+reviews). The review as built gives both films 6.2. Rubric 5 is not built ([improvement 88](../improvements.md)):
+until it is, a score of 8 says nothing about sharpness, steadiness or framing.
 
 **Six watches are one reading.** The same cut of that film was rendered twice, the second time with a 0.2 unsharp mask
 on some shots (frames 44 dB apart), and each render was watched six times a scene. The scenes' 88 scores agree within
