@@ -78,6 +78,9 @@ export const REAL_PROJECT_SETTINGS = {
   pilotDurationSec: 10,
   storyboard: { enabled: false, production: false },
   consistency: { threshold: 0.5, maxAttempts: 2 },
+  // The scene filmed shot by shot: the catalog caps the video model at one shot's length, which no master take of a
+  // scene fits (docs/testing.md#real-models-e2ereal); master takes have their tests on the mock gateway.
+  generation: { sceneTake: 'cuts' },
   // One draft, one review of the screenplay with one judge answer, one watch of the scene, and no automatic revisions
   // or fixes: the suite checks the reviews run, not the story. The reviews of the cast, the takes and the cut, the
   // scene review's fixes (two shots made again and the scene watched again: 16-20 minutes on the real models), and

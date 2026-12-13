@@ -865,7 +865,12 @@ hosts, the duration override, the missing variables and the redacted log.
 The suite checks the plumbing, not the quality, so its project asks for one screenplay draft and one judge answer per
 review, and watches its scene once without applying the watch's fixes (`REAL_PROJECT_SETTINGS`, `review.sceneFixes` 0),
 whatever new projects default to: more of them cost minutes on the real models, and have their own tests on the mock
-gateway (`first-pass.test.ts`, `review-samples.test.ts`, `clip-review.test.ts`). The fixes, two shots made again and the
+gateway (`first-pass.test.ts`, `review-samples.test.ts`, `clip-review.test.ts`). Its scene is filmed shot by shot
+(`generation.sceneTake: 'cuts'`): the catalog caps the video model at one shot's length, which no
+[master take](design/coverage.md) of a scene fits, so a plan made for one would only be told to fit the scene into
+one shot's length; master takes have their tests on the mock gateway (`coverage.test.ts`, `cover-cut.test.ts`,
+`e2e/coverage.spec.ts`). The scene watched before the edit is scored on the rubric new projects get, the
+[anchored one](design/feedback.md#the-yardstick), so its prompt meets a real model here. The fixes, two shots made again and the
 scene watched a second time, took 16 to 20 of `story.spec.ts`'s minutes, and with them it ran past its hour (November
 2026). It keeps the checks of each frame against its shot (`frame.reconcile`, about 3 minutes a call) and of each
 reference (`reference.check`, about 2), the only place they run on real models in CI, so `story.spec.ts` took about 45

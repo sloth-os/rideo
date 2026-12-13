@@ -209,5 +209,7 @@ describe("the suite's project", () => {
     const parsed = ProjectSettingsPatchSchema.parse(REAL_PROJECT_SETTINGS);
     expect(parsed).toMatchObject(REAL_PROJECT_SETTINGS);
     expect(parsed.review).toMatchObject({ screenplayDrafts: 1, judgeSamples: 1, sceneFixes: 0 });
+    // shot by shot: no master take of a scene fits the catalog's one-shot length
+    expect(parsed.generation).toMatchObject({ sceneTake: 'cuts' });
   });
 });
