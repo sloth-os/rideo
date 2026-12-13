@@ -134,7 +134,7 @@ settings. It decides, for every shot of the group, the seconds it plays and its 
    before it and before the first line heard of the shot after it (0.15 s clear of each).
 3. Within `SNAP_SEC` (0.6 s) of where it then stands, a cut moves to the nearest point of a gap between sound
    islands, a twentieth of a second inside it; with no gap in reach it stays, and the shot's notes say that it cuts
-   inside a sound.
+   inside a sound, also when the take has no gap at all (a sound from its first frame to its last).
 4. No shot is left shorter than `MIN_SHOT_SEC` (1 s).
 
 **Its window**
@@ -158,7 +158,7 @@ The solver and the check are the same rules run both ways ([framing from the fig
 
 | State | Meaning | |
 |---|---|---|
-| `out` | nothing of it in the window | fine |
+| `out` | nothing of it in the window, or at most 2 % of its box (a located box's edge is not exact) | fine |
 | `in` | the whole figure inside | fine |
 | `framed` | the head whole, the body cut by the bottom edge only, below the chin and with more than 12 % of the figure left out | fine: a medium or a close framing |
 | `edge` | on a whole frame: the figure touches the take's own edge | a note: an entrance, an exit |

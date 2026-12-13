@@ -131,14 +131,17 @@ describe('master takes and coverage', () => {
     expect(close.subjects).toEqual([b]);
     expect(close.rows).toBeGreaterThanOrEqual(540);
     expect(close.rows).toBeLessThan(1080);
-    // the window holds its character's head and leaves the other one out
+    // the window holds its character's head and leaves the other one out: at most 2 % of its box inside, as a
+    // located box's edge is not exact (docs/design/coverage.md#framing-from-the-figures)
     const frame = master.cast!.frames.find((f) => f.t >= close.in)!;
     const [head, other] = [frame.cast[b]!.head!, frame.cast[a]!.body];
     const w = close.window!.from;
     expect(head[0]).toBeGreaterThan(w.x);
     expect(head[2]).toBeLessThan(w.x + w.w);
     expect(head[1]).toBeGreaterThan(w.y);
-    expect(other[2] < w.x || other[0] > w.x + w.w).toBe(true);
+    const ix = Math.max(0, Math.min(other[2], w.x + w.w) - Math.max(other[0], w.x));
+    const iy = Math.max(0, Math.min(other[3], w.y + w.h) - Math.max(other[1], w.y));
+    expect((ix * iy) / ((other[2] - other[0]) * (other[3] - other[1]))).toBeLessThanOrEqual(0.02);
 
     const metrics = await (await fetch(`${stack.url}/metrics`)).text();
     expect(metrics).toMatch(/rideo_master_takes_total\{outcome="cut"\} 1/);

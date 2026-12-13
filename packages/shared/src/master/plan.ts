@@ -200,19 +200,17 @@ export function coverageBoundaries(
       t = clamp((lo + hi) / 2, floor, Math.max(floor, ceiling));
       note(i, 'its first line follows the line before it without a gap');
     }
-    if (gaps.length) {
-      let best: number | null = null;
-      for (const [a, b] of gaps) {
-        // The nearest point of the gap, a twentieth of a second inside it
-        const inner: [number, number] = b - a >= 0.15 ? [a + 0.05, b - 0.05] : [(a + b) / 2, (a + b) / 2];
-        const c = clamp(t, inner[0], inner[1]);
-        if (Math.abs(c - t) > SNAP_SEC || c < Math.min(lo, hi) - 1e-9 || c > Math.max(lo, hi) + 1e-9)
-          continue;
-        if (best === null || Math.abs(c - t) < Math.abs(best - t)) best = c;
-      }
-      if (best !== null) t = best;
-      else if (sound!.islands.some(([a, b]) => t > a && t < b)) note(i, 'it cuts in inside a sound');
+    let best: number | null = null;
+    for (const [a, b] of gaps) {
+      // The nearest point of the gap, a twentieth of a second inside it
+      const inner: [number, number] = b - a >= 0.15 ? [a + 0.05, b - 0.05] : [(a + b) / 2, (a + b) / 2];
+      const c = clamp(t, inner[0], inner[1]);
+      if (Math.abs(c - t) > SNAP_SEC || c < Math.min(lo, hi) - 1e-9 || c > Math.max(lo, hi) + 1e-9) continue;
+      if (best === null || Math.abs(c - t) < Math.abs(best - t)) best = c;
     }
+    if (best !== null) t = best;
+    // No gap in reach, or none at all (a sound from the take's first frame to its last)
+    else if (sound?.islands.some(([a, b]) => t > a && t < b)) note(i, 'it cuts in inside a sound');
     boundaries.push(round3(clamp(t, floor, Math.max(floor, ceiling))));
   }
   boundaries.push(round3(totalSec));

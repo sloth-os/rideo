@@ -411,6 +411,12 @@ describe('where the take is cut (docs/design/coverage.md#the-editor-step)', () =
     expect(notes).toEqual({ 1: ['it cuts in inside a sound'], 2: ['it cuts in inside a sound'] });
   });
 
+  it('says so too when the take has no gap at all, a sound from its first frame to its last', () => {
+    const { boundaries, notes } = coverageBoundaries(shots, 12, sound([[0, 12]]));
+    expect(boundaries).toEqual([0, 4, 8, 12]);
+    expect(notes).toEqual({ 1: ['it cuts in inside a sound'], 2: ['it cuts in inside a sound'] });
+  });
+
   it('never leaves a shot under a second', () => {
     const heard = sound(
       [],
