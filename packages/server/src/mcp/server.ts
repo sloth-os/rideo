@@ -15,6 +15,7 @@ import {
   CharacterUpdateInputSchema,
   CommentTargetSchema,
   ConsentInputSchema,
+  CoverWindowSchema,
   CreateProjectInputSchema,
   clipBlockers,
   DeliveryAspectSchema,
@@ -56,6 +57,7 @@ import {
   SearchKindSchema,
   SearchQuerySchema,
   SettingsUpdateInputSchema,
+  ShotRecutInputSchema,
   StartFrameSchema,
   slugify,
   sortedClips,
@@ -881,6 +883,34 @@ function buildServer(studio: Studio): McpServer {
         .describe('What the blocking must change'),
     },
     (a, actor) => studio.previz.stage(actor, a.projectId, a.clipId, { source: a.source, notes: a.notes }),
+  );
+  tool(
+    'shot_recut',
+    "Cut a shot's take again from its scene's master take, without a generation (job): give `subjects` (character ids: the window is fitted to them again), or `window` (fractions of the take's frame; null for the whole frame), and optionally other seconds of the take (`in`, `out`). A window that cuts a figure is refused (`coverage_cuts_a_figure`) unless `force` is true.",
+    {
+      projectId: PROJECT,
+      clipId: z.string(),
+      shotId: z.string(),
+      subjects: z.array(z.string()).min(1).max(12).optional(),
+      window: CoverWindowSchema.nullable().optional(),
+      in: z.number().nonnegative().optional().describe('Seconds of the master take where the shot starts'),
+      out: z.number().positive().optional().describe('Seconds of the master take where the shot ends'),
+      force: z.boolean().optional(),
+    },
+    (a, actor) =>
+      studio.clips.recutShot(
+        actor,
+        a.projectId,
+        a.clipId,
+        a.shotId,
+        ShotRecutInputSchema.parse({
+          ...(a.subjects ? { subjects: a.subjects } : {}),
+          ...(a.window !== undefined ? { window: a.window } : {}),
+          ...(a.in !== undefined ? { in: a.in } : {}),
+          ...(a.out !== undefined ? { out: a.out } : {}),
+          ...(a.force ? { force: true } : {}),
+        }),
+      ),
   );
   // Take edits and extensions (docs/design/take-editing.md)
   tool(

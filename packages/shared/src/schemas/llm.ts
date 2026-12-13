@@ -358,6 +358,54 @@ export const FocusOutputSchema = z.object({
 });
 export type FocusOutput = z.infer<typeof FocusOutputSchema>;
 
+/**
+ * Where each character is in one frame of a master take (docs/design/coverage.md#where-everyone-is): boxes in pixels
+ * of the square picture the frame is sent in (`LOCATE_PICTURE` on a side), left, top, right, bottom.
+ */
+const PictureBox = z.tuple([z.coerce.number(), z.coerce.number(), z.coerce.number(), z.coerce.number()]);
+export const CoverageLocateOutputSchema = z.object({
+  characters: z
+    .array(
+      z.object({
+        name: z.string().max(200),
+        body: PictureBox,
+        head: PictureBox.nullish().catch(null),
+      }),
+    )
+    .max(30)
+    .catch([]),
+});
+export type CoverageLocateOutput = z.infer<typeof CoverageLocateOutputSchema>;
+/** The side of the square picture a frame is located in: pixels and thousandths are the same numbers. */
+export const LOCATE_PICTURE = 1000;
+export const LOCATE_FRAME_LABEL = 'Frame';
+
+/** What is heard in a master take, with times (docs/design/coverage.md#what-is-heard). */
+const Seconds = z.coerce.number().min(0).max(3600).catch(0);
+export const CoverageHearOutputSchema = z.object({
+  lines: z
+    .array(
+      z.object({
+        who: z.string().max(200).catch(''),
+        text: z.string().max(2000),
+        start: Seconds,
+        end: Seconds,
+      }),
+    )
+    .max(200)
+    .catch([]),
+  music: z
+    .object({
+      present: z.boolean().catch(false),
+      stretches: z
+        .array(z.object({ start: Seconds, end: Seconds, what: z.string().max(300).catch('') }))
+        .max(100)
+        .catch([]),
+    })
+    .catch({ present: false, stretches: [] }),
+});
+export type CoverageHearOutput = z.infer<typeof CoverageHearOutputSchema>;
+
 /** The best thumbnails among candidate frames, best first (docs/design/finishing.md#thumbnails). */
 export const ThumbnailPickOutputSchema = z.object({
   picks: z
@@ -469,6 +517,8 @@ export const LLM_TASKS = [
   'brief.adapt',
   'previz.block',
   'previz.review',
+  'coverage.locate',
+  'coverage.hear',
 ] as const;
 export type LlmTaskId = (typeof LLM_TASKS)[number];
 
@@ -595,6 +645,11 @@ export interface ClipPlanInput extends DialogueDirection, MakerFacts {
    * (docs/design/multi-shot.md#planning-for-sequences).
    */
   sequence?: { maxShots: number; maxDurationSec: number };
+  /**
+   * The scene is filmed as one master take and its shots cut from it (docs/design/coverage.md#the-request): the plan
+   * is made of framings of one continuous action, within the model's longest take.
+   */
+  masterTake?: { maxDurationSec: number };
 }
 
 export interface MediaDescribeInput {
@@ -683,6 +738,19 @@ export interface FocusInput {
   shot: string;
   characters: string[];
   frames: { index: number; t: number }[];
+}
+
+export interface CoverageLocateInput {
+  /** The characters to look for: each one's name and what it looks like. */
+  cast: { name: string; look: string }[];
+  /** The side of the square picture, in pixels. */
+  picture: number;
+}
+
+export interface CoverageHearInput {
+  /** The characters, each with its voice (or that it has no words). */
+  cast: { name: string; voice: string }[];
+  durationSec: number;
 }
 
 export interface ThumbnailPickInput {
@@ -940,6 +1008,12 @@ export interface FeedbackSceneInput {
     unexpectedCuts: number[];
     frozen: { start: number; end: number }[];
     black: { start: number; end: number }[];
+    /**
+     * Measured on the full-size picture, for the anchored rubric (docs/design/feedback.md#the-yardstick): the shots
+     * (by index) that are blow-ups, with the rows of the take behind the frame, and the figures a frame cuts.
+     */
+    soft?: { shot: number; rows: number }[];
+    cutOff?: { shot: number; who: string; what: string; share: number }[];
   };
   stripCount: number;
   /** The model hears the scene as a video with its sound (`feedback.listen`). */

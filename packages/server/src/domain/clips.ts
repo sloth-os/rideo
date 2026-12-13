@@ -17,10 +17,13 @@ import {
   type ProjectSettings,
   plural,
   type Resource,
+  recutCover,
   type Screenplay,
   type Shot,
+  type ShotRecutInput,
   type ShotUpdateInput,
   shotsWithoutTakes,
+  type TakeCover,
   type Timeline,
   takeState,
   takeSwapOps,
@@ -288,6 +291,69 @@ export class ClipService extends Service {
       projectId,
       kind: 'take.edit',
       params: { clipId, shotId, takeId, ...input },
+      actor,
+      branch: await this.branchOf(projectId),
+      priority: 10,
+    });
+  }
+
+  /**
+   * A shot's take cut again from its scene's master take, without a generation (`shot.recut`,
+   * docs/design/coverage.md#cutting-a-shot-again): other subjects, a window given by hand, or other seconds. A window
+   * that cuts a figure is refused unless `force` is set.
+   */
+  async recutShot(
+    actor: Actor,
+    projectId: string,
+    clipId: string,
+    shotId: string,
+    input: ShotRecutInput,
+  ): Promise<Job> {
+    const docs = await this.docs(projectId);
+    const clip = docs.clips[clipId];
+    if (!clip) throw notFound(`clip ${clipId}`);
+    const shot = this.requireShot(clip, shotId);
+    const take = shot.takes.find((t) => t.id === shot.selectedTakeId);
+    const master = take?.cover ? clip.masters.find((m) => m.id === take.cover!.masterId) : undefined;
+    if (!take?.cover || !master) {
+      this.deps.metrics.coverageRecuts.inc({ outcome: 'refused' });
+      throw new AppError('coverage_no_master', "the shot's take was not cut from a master take");
+    }
+    const unknown = (input.subjects ?? []).filter((id) => !docs.characters[id]);
+    if (unknown.length) throw invalid(`unknown characters: ${unknown.join(', ')}`);
+    const settings = docs.project.settings;
+    const next = recutCover({
+      current: take.cover,
+      change: input,
+      take: {
+        durationSec: master.video.durationSec ?? master.request.durationSec,
+        width: master.video.width ?? settings.resolution.width,
+        height: master.video.height ?? settings.resolution.height,
+      },
+      film: settings.resolution,
+      cast: master.cast,
+      settings: settings.coverage,
+    });
+    if (!next.ok) {
+      this.deps.metrics.coverageRecuts.inc({ outcome: 'refused' });
+      throw invalid(next.detail);
+    }
+    const cut = next.cover.framing.filter((i) => i.what === 'sliced' || i.what === 'headcut');
+    if (cut.length && !input.force) {
+      this.deps.metrics.coverageRecuts.inc({ outcome: 'refused' });
+      throw new AppError(
+        'coverage_cuts_a_figure',
+        'the window cuts a figure',
+        cut.map((i) => ({
+          path: 'window',
+          message: `${(i.characterId && docs.characters[i.characterId]?.name) || 'someone'}: ${i.what === 'headcut' ? 'the head is cut' : i.detail || 'the figure is cut'} for ${Math.round(i.share * 100)} % of the shot`,
+        })),
+      );
+    }
+    return this.deps.jobs.enqueue({
+      projectId,
+      kind: 'shot.recut',
+      params: { clipId, shotId, takeId: take.id, cover: takeCoverOf(master.id, next.cover) },
       actor,
       branch: await this.branchOf(projectId),
       priority: 10,
@@ -616,4 +682,21 @@ export class ClipService extends Service {
     await this.deps.jobs.cancel(projectId, batch.id, 'batch paused', { cascade: false });
     return { cancelled: batch.id };
   }
+}
+
+/** What a take keeps of a cover (docs/design/coverage.md#documents). */
+export function takeCoverOf(
+  masterId: string,
+  cover: Pick<TakeCover, 'in' | 'out' | 'window' | 'subjects' | 'rows' | 'framing' | 'notes'>,
+): TakeCover {
+  return {
+    masterId,
+    in: cover.in,
+    out: cover.out,
+    window: cover.window,
+    subjects: cover.subjects,
+    rows: cover.rows,
+    framing: cover.framing,
+    notes: cover.notes,
+  };
 }

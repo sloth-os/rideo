@@ -11,12 +11,14 @@ import {
   framedGroupJoins,
   isAcceptable,
   type Job,
+  MASTER_GROUP_MAX_SHOTS,
   needsOwnRequest,
   newId,
   nextUnwrittenBeats,
   normalizePlannedShots,
   plannedDuration,
   planShotGroups,
+  plansForMasterTake,
   plural,
   promptVersionOf,
   reviewEnabled,
@@ -100,6 +102,11 @@ export async function clipPlan(deps: HandlerDeps, ctx: JobContext) {
               },
             }
           : {}),
+        // A scene filmed as one master take is planned as framings of one continuous action
+        // (docs/design/coverage.md#the-request)
+        ...(plansForMasterTake(settings, limits)
+          ? { masterTake: { maxDurationSec: limits?.max_duration_seconds ?? maxSec * 2 } }
+          : {}),
       }
     : {};
   const out = await deps.llm.planClip(
@@ -151,6 +158,8 @@ export async function clipPlan(deps: HandlerDeps, ctx: JobContext) {
             approvedBy: null,
             review: null,
             boardReview: null,
+            // The masters were takes of the shots the plan replaces
+            masters: [],
           }
         : {
             id: newId('clip'),
@@ -167,6 +176,7 @@ export async function clipPlan(deps: HandlerDeps, ctx: JobContext) {
             deskState: null,
             previz: null,
             plate: null,
+            masters: [],
           };
       tx.set(docPath.clip(next.id), next);
       return next;
@@ -223,14 +233,20 @@ export async function clipGenerate(deps: HandlerDeps, ctx: JobContext) {
   // A sequence started from references is the scene in one request: no frame starts it, so an approved storyboard
   // frame or a previz clip does not hold a shot out of it (docs/design/multi-shot.md#reference-mode)
   const fromReferences = sequenceStartOf(settings, limits) === 'references';
+  // A master take is one performance: when one of its shots needs a take, the scene's shots are all asked for again,
+  // in one take, and no cut of the model bounds the group (docs/design/coverage.md#the-request)
+  const master = plansForMasterTake(settings, limits);
+  const pool = master ? [...clip.shots].sort((a, b) => a.index - b.index) : todo;
   // A sequence carries the takes' own voices and each of its segments is checked like a single take
   // (docs/design/multi-shot.md#splitting-and-verification); native dialogue is conditioned shot by shot
-  const units =
-    maxShots >= 2 && settings.generation.multiShot !== 'off' && dialogueMode(settings) !== 'native'
-      ? planShotGroups(todo, {
-          maxShots,
+  const groups =
+    (master || maxShots >= 2) &&
+    settings.generation.multiShot !== 'off' &&
+    dialogueMode(settings) !== 'native'
+      ? planShotGroups(pool, {
+          maxShots: master ? MASTER_GROUP_MAX_SHOTS : maxShots,
           maxDurationSec: limits?.max_duration_seconds ?? 10,
-          eligible: (id) => !needsOwnRequest(todo.find((s) => s.id === id)!, { previz: !fromReferences }),
+          eligible: (id) => !needsOwnRequest(pool.find((s) => s.id === id)!, { previz: !fromReferences }),
           // An approved storyboard frame is where its shot starts: such a shot may open a group, never join one
           joins: fromReferences
             ? undefined
@@ -238,7 +254,9 @@ export async function clipGenerate(deps: HandlerDeps, ctx: JobContext) {
                 boardState(next, docs) !== 'approved' &&
                 (!limits?.exclusive_frames_and_references || framedGroupJoins(first, next)),
         })
-      : todo.map((s) => [s.id]);
+      : pool.map((s) => [s.id]);
+  // Only the groups in which a shot needs a take are made
+  const units = groups.filter((unit) => unit.some((id) => todo.some((s) => s.id === id)));
   const jobs: Job[] = [];
   let prev: Job | null = null;
   // Version 2: the clip's first shot goes first, so the others can match its place and light
@@ -247,7 +265,7 @@ export async function clipGenerate(deps: HandlerDeps, ctx: JobContext) {
   const anchorFirst = promptVersionOf(settings) >= 2 && todo[0]?.index === firstIndex && units.length > 1;
   for (const unit of units) {
     throwIfAborted(ctx.signal);
-    const shot = todo.find((s) => s.id === unit[0])!;
+    const shot = pool.find((s) => s.id === unit[0])!;
     if (shot.continuity === 'continuous' && prev) await ctx.waitFor([prev.id]);
     else if (anchorFirst && jobs.length === 1) await ctx.waitFor([jobs[0]!.id]);
     const j =

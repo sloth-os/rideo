@@ -11,6 +11,7 @@ import {
   newId,
   type Take,
   type TakeAudio,
+  type TakeCover,
   type TakeDerivation,
   takePassesChecks,
 } from '@rideo/shared';
@@ -50,7 +51,8 @@ export async function finishTake(
     report: ConsistencyReport;
     keyframe: MediaRef | null;
     fallbackDurationSec: number;
-    parent?: { video: MediaRef; derivation: TakeDerivation };
+    /** An edit or an extension of another take (a take cut again from its master has no parent take: it is cut from the master). */
+    parent?: { video: MediaRef; derivation: TakeDerivation & { op: 'edit' | 'extend' } };
   },
 ): Promise<FinishedTake> {
   const projectId = ctx.job.projectId;
@@ -171,6 +173,10 @@ export async function commitTake(
      * stays as it was (docs/design/ai-review.md#scenes-before-the-edit).
      */
     selectIfPasses?: boolean;
+    /** How the take was cut from its scene's master take (docs/design/coverage.md). */
+    cover?: TakeCover | null;
+    /** A shot cut again: the new take is the shot's take whatever its checks said of the old one. */
+    select?: boolean;
   },
 ): Promise<Take> {
   const take: Take = {
@@ -193,6 +199,7 @@ export async function commitTake(
     contentCredentials: t.contentCredentials ?? null,
     override: null,
     focus: null,
+    cover: t.cover ?? null,
     ...(t.video?.durationSec ? { durationSec: t.video.durationSec } : {}),
   };
   const derived = t.derivedFrom
@@ -216,7 +223,8 @@ export async function commitTake(
             Object.fromEntries(t.characters.map((c) => [c.id, c])),
             Object.fromEntries(t.elements.map((e) => [e.id, e])),
           ));
-      if (selectable || (!shot.selectedTakeId && take.video)) shot.selectedTakeId = take.id;
+      if (selectable || (t.select && take.video) || (!shot.selectedTakeId && take.video))
+        shot.selectedTakeId = take.id;
       if (!t.selectIfPasses || shot.selectedTakeId === take.id)
         shot.status = take.video && take.consistency.status === 'passed' ? 'ready' : 'needs_review';
       shot.lastError = null;

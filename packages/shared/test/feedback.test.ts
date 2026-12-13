@@ -20,8 +20,13 @@ import {
   fixOutcome,
   framingRuns,
   meanAttempts,
+  meanOfAnswers,
+  measuredPicture,
   mergeSceneOutputs,
+  newId,
   overallScore,
+  ProjectSettingsPatchSchema,
+  ProjectSettingsSchema,
   parsePrices,
   parseSignalLog,
   retakeCounts,
@@ -31,6 +36,7 @@ import {
   shotSpans,
   signalIssues,
   soundScore,
+  TakeCoverSchema,
   TelemetryInputSchema,
   type Timeline,
   takePassesChecks,
@@ -909,5 +915,157 @@ describe('what changed since the last feedback (docs/design/feedback.md#what-cha
     expect(md).toContain('## What changed since the last feedback');
     expect(md).toContain('2 shots have a new take: 1 better, 1 the same, 0 worse');
     expect(md).toContain('- C1·S2: 4 → 1 (better)');
+  });
+});
+
+describe('the yardstick (docs/design/feedback.md#the-yardstick)', () => {
+  const scores = (base: number, over: Record<string, number> = {}) => ({
+    storytelling: base,
+    continuity: base,
+    character: base,
+    temporal: base,
+    physics: base,
+    realism: base,
+    cinematography: base,
+    editing: base,
+    ...over,
+  });
+  const answer = (base: number, title: string, over: Record<string, number> = {}): FeedbackSceneOutput => ({
+    scores: scores(base, over),
+    summary: title,
+    strengths: [],
+    issues: [{ shot: 0, dimension: 'physics', severity: 'minor', title, detail: '' }],
+    recommendations: [],
+    transcript: [],
+  });
+
+  it('averages the watches of a scene, keeps the words of the nearest and the spread of each score', () => {
+    expect(meanOfAnswers([])).toBeNull();
+    const one = answer(8, 'only');
+    expect(meanOfAnswers([one])).toEqual({ answer: one, spread: {} });
+    const mean = meanOfAnswers([answer(7, 'low'), answer(8, 'middle', { editing: 9 }), answer(9, 'high')])!;
+    expect(mean.answer.scores.physics).toBe(8);
+    expect(mean.answer.scores.editing).toBeCloseTo(8.33, 2);
+    // The words of the answer nearest the mean: one list of issues, not three
+    expect(mean.answer.summary).toBe('middle');
+    expect(mean.answer.issues.map((i) => i.title)).toEqual(['middle']);
+    expect(mean.spread).toMatchObject({ physics: 2, editing: 2 });
+  });
+
+  it('lists the blow-ups and the figures a frame cuts from the takes’ covers', () => {
+    const { c1, clips, timeline } = fixture();
+    const mira = f.character({ name: 'Mira' });
+    const masterId = newId('take');
+    const take1 = c1.shots[1]!.takes[0]!;
+    take1.cover = TakeCoverSchema.parse({
+      masterId,
+      in: 0,
+      out: 5,
+      window: { from: { x: 0.2, y: 0.1, w: 0.44, h: 0.44 } },
+      rows: 475,
+      framing: [
+        { characterId: mira.id, what: 'headcut', share: 0.6, at: 1 },
+        { characterId: null, what: 'headroom', share: 1, at: 0 },
+        { characterId: mira.id, what: 'clipped', share: 0.4, at: 2 },
+      ],
+    });
+    c1.shots[2]!.takes[0]!.cover = TakeCoverSchema.parse({ masterId, in: 5, out: 10, rows: 1080 });
+    c1.shots[3]!.takes[0]!.cover = TakeCoverSchema.parse({
+      masterId,
+      in: 10,
+      out: 15,
+      window: { from: { x: 0.3, y: 0.2, w: 0.7, h: 0.7 } },
+      rows: 756,
+      framing: [{ characterId: newId('character'), what: 'sliced', share: 0.5, at: 11 }],
+    });
+    const spans = shotSpans(timeline, clips);
+    const measured = measuredPicture(spans, clips, { [mira.id]: mira });
+    // A whole frame of a take as large as the film is not soft; a take of its own (no cover) is not measured
+    expect(measured.soft).toEqual([
+      { shot: 'C1·S2', start: 5, end: 10, rows: 475 },
+      { shot: 'C1·S4', start: 15, end: 20, rows: 756 },
+    ]);
+    expect(measured.cutOff).toEqual([
+      { shot: 'C1·S2', start: 5, end: 10, who: 'Mira', what: 'headcut', share: 0.6 },
+      { shot: 'C1·S4', start: 15, end: 20, who: 'someone', what: 'sliced', share: 0.5 },
+    ]);
+    // Under 540 rows a shot is an issue of its own; a figure the frame cuts always is
+    const issues = signalIssues(FeedbackSignalsSchema.parse({ durationSec: 25, ...measured }), spans);
+    expect(issues.map((i) => [i.dimension, i.severity, i.shot, i.title])).toEqual([
+      ['realism', 'major', 'C1·S2', 'Soft picture: 475 rows behind the frame'],
+      ['cinematography', 'major', 'C1·S2', 'The frame cuts Mira’s head'],
+      ['cinematography', 'major', 'C1·S4', 'The frame slices someone'],
+    ]);
+  });
+
+  it('takes the film’s storytelling and editing from its review and the rest from the scenes, under the anchored rubric', () => {
+    const { c1, c2, clips, timeline } = fixture();
+    const spans = shotSpans(timeline, clips);
+    const scenes: SceneReview[] = [
+      {
+        clipId: c1.id,
+        index: 0,
+        title: c1.title,
+        start: 0,
+        end: 20,
+        spans: spans.slice(0, 4),
+        output: answer(8, 'first'),
+        spread: { continuity: 1 },
+      },
+      {
+        clipId: c2.id,
+        index: 1,
+        title: c2.title,
+        start: 20,
+        end: 25,
+        spans: spans.slice(4),
+        output: answer(9, 'second'),
+        spread: { continuity: 0.5 },
+      },
+    ];
+    const film = {
+      scores: scores(6, { storytelling: 8.5, editing: 7.5 }),
+      summary: 'A walk up a hill.',
+      strengths: [],
+      recommendations: [],
+      lessons: [],
+    };
+    const signals = FeedbackSignalsSchema.parse({ durationSec: 25 });
+    const stock = assembleFeedback({ scenes, film, signals, retrospective: [] });
+    expect(stock.scores.continuity).toBe(6);
+    const anchored = assembleFeedback({
+      scenes,
+      film,
+      signals,
+      retrospective: [],
+      rubric: 'anchored',
+      filmSpread: { storytelling: 0.5, continuity: 3 },
+    });
+    expect(anchored.scores.storytelling).toBe(8.5);
+    expect(anchored.scores.editing).toBe(7.5);
+    // The scenes' mean weighted by length: (8 × 20 + 9 × 5) / 25
+    expect(anchored.scores.continuity).toBe(8.2);
+    expect(anchored.scores.cinematography).toBe(8.2);
+    // The spread: the film reviews' for what they judge, the scenes' for the rest
+    expect(anchored.spread).toEqual({ storytelling: 0.5, continuity: 0.9 });
+    expect(anchored.scenes.map((x) => x.spread)).toEqual([{ continuity: 1 }, { continuity: 0.5 }]);
+  });
+
+  it('is stock in the schema, a setting REST and MCP can change, and recorded on the feedback', () => {
+    const settings = ProjectSettingsSchema.parse({});
+    expect(settings.review).toMatchObject({ rubric: 'stock', watchScenes: false, judgeSamples: 1 });
+    expect(ProjectSettingsPatchSchema.parse({ review: { rubric: 'anchored', watchScenes: true } })).toEqual({
+      review: { rubric: 'anchored', watchScenes: true },
+    });
+    expect(ProjectSettingsPatchSchema.safeParse({ review: { rubric: 'strict' } }).success).toBe(false);
+    const fb = FeedbackSchema.parse({
+      id: feedbackIdFor('exp_01m5qvveq6y41x74'),
+      exportId: 'exp_01m5qvveq6y41x74',
+      status: 'succeeded',
+      createdAt: '2026-12-12T00:00:00.000Z',
+      updatedAt: '2026-12-12T00:00:00.000Z',
+    });
+    expect(fb).toMatchObject({ rubric: 'stock', samples: 1, watched: false, spread: {} });
+    expect(fb.signals).toMatchObject({ soft: [], cutOff: [] });
   });
 });

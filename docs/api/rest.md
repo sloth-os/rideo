@@ -51,6 +51,8 @@ Errors are RFC 9457 problem details (`application/problem+json`) with a stable `
 | `setting_locked` | 409 | a setting set in the environment cannot be changed in Settings ([settings](../design/settings.md#surfaces)) |
 | `gateway_not_configured` | 409 | work that needs mm-gateway while none is configured ([without mm-gateway](../design/settings.md#without-mm-gateway)) |
 | `storage_offline` | 503 | the project is kept in a browser that has no tab open (retryable; [browser storage](../design/browser-storage.md#routing-on-the-server)) |
+| `coverage_no_master` | 409 | cutting a shot again whose take was not cut from a master take, or whose master is no longer kept ([coverage](../design/coverage.md#cutting-a-shot-again)) |
+| `coverage_cuts_a_figure` | 422 | a recut whose window cuts a figure, without `force` (`errors[]` names the figures) |
 | `feedback_stale` | 409 | a feedback recommendation whose shot or scene no longer exists, or that was already applied or dismissed ([feedback](../design/feedback.md#actions)) |
 
 Under a subpath every path below starts with the base path, e.g. `/rideo/api/projects` ([subpath](../design/subpath.md)).
@@ -329,6 +331,7 @@ storage no longer has are all `404 not_found`.
 | POST | `/api/projects/:id/timeline/items/:itemId/extend` | `{edge: "start" \| "end", seconds: 1–5, prompt?}` | `Job` (`timeline.extend`) |
 | POST | `/api/projects/:id/timeline/items/:itemId/mask` | `{subject?: "the person", invert?}` | `202 Job` (`mask.generate`): a matte of the subject becomes the video item's `mask` (`segmentation_unavailable`; items up to 2 minutes of source) |
 | POST | `/api/projects/:id/clips/:clipId/shots/:shotId/regenerate` | – | `Job` |
+| POST | `/api/projects/:id/clips/:clipId/shots/:shotId/recut` | `{subjects?: characterId[], window?: {from: {x,y,w,h}, to?, ease} \| null, in?, out?, force?}` (at least one of subjects, window, in or out) | `Job` (`shot.recut`: the shot's take cut again from its master take, no generation; `coverage_no_master`, `coverage_cuts_a_figure`, [coverage](../design/coverage.md#cutting-a-shot-again)) |
 | POST | `/api/projects/:id/clips/:clipId/shots/reorder` | `{shotIds}` (every shot once) | `Clip` |
 | POST | `/api/projects/:id/clips/:clipId/shots/:shotId/board/generate` | – | `Job` (`shot.board`) |
 | POST | `/api/projects/:id/clips/:clipId/shots/:shotId/board/approve` | `{approved}` | `Clip` (`board_unapprovable`) |

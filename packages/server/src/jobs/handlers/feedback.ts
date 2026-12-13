@@ -17,10 +17,13 @@ import {
   FeedbackSchema,
   type FeedbackShotSpan,
   type FeedbackSignals,
+  type FeedbackSpread,
   feedbackMarkdown,
   fixEstimate,
   framingRuns,
   meanAttempts,
+  meanOfAnswers,
+  measuredPicture,
   mergeSceneOutputs,
   type ProjectDocs,
   plural,
@@ -48,6 +51,8 @@ const SCENE_CONCURRENCY = 3;
 /** The largest scene video sent inline (Qwen-Omni takes base64 under 10 MB, docs/design/ai-gateway.md). */
 const SCENE_VIDEO_MAX_BYTES = 7 * 1024 * 1024;
 const SCENE_AUDIO_KBPS = 48;
+/** How far apart the stills of two watches of a scene are, as a share of each shot. */
+const STRIP_SHIFT = 0.06;
 
 /** The timeline the export rendered: its own render timeline when it has one, else the cut at its commit. */
 async function exportTimeline(deps: HandlerDeps, projectId: string, exp: Export): Promise<Timeline> {
@@ -74,10 +79,12 @@ export async function strip(
   range: { start: number; end: number },
   out: string,
   signal: AbortSignal,
+  /** A shift of the three points, as a share of the shot: each watch of a scene samples its own stills. */
+  shift = 0,
 ): Promise<Buffer> {
   const { start, end } = range;
   const len = Math.max(0.1, end - start);
-  const times = STRIP_AT.map((f) => Math.max(0, start + f * len));
+  const times = STRIP_AT.map((f) => Math.max(0, start + Math.min(0.97, Math.max(0.03, f + shift)) * len));
   const args: string[] = [];
   for (const t of times) args.push('-ss', t.toFixed(3), '-i', file);
   const scaled = times.map((_, i) => `[${i}:v]scale=${STRIP_WIDTH}:-2,setsar=1[v${i}]`).join(';');
@@ -153,8 +160,14 @@ export function sceneInput(
   clipId: string,
   spans: FeedbackShotSpan[],
   neighbours: { previous: string | null; next: string | null },
-  signals: Pick<FeedbackSignals, 'unexpectedCuts' | 'frozen' | 'black'>,
+  signals: Pick<FeedbackSignals, 'unexpectedCuts' | 'frozen' | 'black'> &
+    Partial<Pick<FeedbackSignals, 'soft' | 'cutOff'>>,
   listening = false,
+  /**
+   * `watching`: the picture's reviewer gets the scene's video, so every shot says where it is in it; `measured`: what
+   * was measured on the full-size picture goes with the signals (the anchored rubric reads it).
+   */
+  opts: { watching?: boolean; measured?: boolean } = {},
 ): FeedbackSceneInput {
   const clip = docs.clips[clipId]!;
   const sp = docs.screenplay;
@@ -219,7 +232,9 @@ export function sceneInput(
           line: d.line,
         })),
         characters: shot.characterIds.map((id) => names.get(id) ?? id),
-        ...(listening ? { video: { from: round2(span.start - start), to: round2(span.end - start) } } : {}),
+        ...(listening || opts.watching
+          ? { video: { from: round2(span.start - start), to: round2(span.end - start) } }
+          : {}),
         take: take
           ? {
               consistency: takeState(take, shot, docs.characters, docs.elements),
@@ -240,6 +255,20 @@ export function sceneInput(
       unexpectedCuts: signals.unexpectedCuts.filter((c) => c.at >= start && c.at < end).map((c) => c.at),
       frozen: signals.frozen.filter((r) => r.end > start && r.start < end),
       black: signals.black.filter((r) => r.end > start && r.start < end),
+      ...(opts.measured
+        ? {
+            soft: spans.flatMap((span, shot) =>
+              (signals.soft ?? [])
+                .filter((x) => x.shot === span.label && Math.abs(x.start - span.start) < 0.01)
+                .map((x) => ({ shot, rows: x.rows })),
+            ),
+            cutOff: spans.flatMap((span, shot) =>
+              (signals.cutOff ?? [])
+                .filter((x) => x.shot === span.label && Math.abs(x.start - span.start) < 0.01)
+                .map((x) => ({ shot, who: x.who, what: x.what, share: x.share })),
+            ),
+          }
+        : {}),
     },
     stripCount: listening ? 0 : spans.length,
     listening,
@@ -318,6 +347,8 @@ export async function exportFeedback(deps: HandlerDeps, ctx: JobContext) {
         rushedLines: rushedLines(spans, docs.clips),
         takes: takeSignals(spans, docs.clips, docs.characters, docs.elements),
         dialogue: null,
+        // What the stills cannot show: the blow-ups and the figures a frame cuts (docs/design/feedback.md#the-yardstick)
+        ...measuredPicture(spans, docs.clips, docs.characters),
       };
       throwIfAborted(ctx.signal);
 
@@ -331,8 +362,18 @@ export async function exportFeedback(deps: HandlerDeps, ctx: JobContext) {
       const watching = deps.config.gateway.configured;
       // With an audio-visual model, each scene is watched with its sound (docs/design/feedback.md#how-a-film-is-watched).
       const listening = watching && !!deps.llm.omni && probe.hasAudio;
+      // The yardstick, how many times each scene is watched and the film reviewed, and whether the picture's
+      // reviewer gets the scene's video (docs/design/feedback.md#the-yardstick)
+      const reviewing = docs.project.settings.review;
+      const rubric = reviewing.rubric;
+      const samples = watching ? reviewing.judgeSamples : 1;
+      const videoWatched = watching && reviewing.watchScenes;
+      // The anchored rubric reads what was measured on the full-size picture
+      const withMeasured = rubric === 'anchored';
+      let watchedAsVideo = false;
       let done = 0;
-      const scenes: SceneReview[] = await pool(groups, watching ? SCENE_CONCURRENCY : 1, async (g, k) => {
+      const atOnce = watching ? Math.max(1, Math.round(SCENE_CONCURRENCY / samples)) : 1;
+      const scenes: SceneReview[] = await pool(groups, atOnce, async (g, k) => {
         const clip = docs.clips[g.clipId]!;
         const review: SceneReview = {
           clipId: g.clipId,
@@ -345,25 +386,60 @@ export async function exportFeedback(deps: HandlerDeps, ctx: JobContext) {
         };
         if (!watching) return review;
         const neighbours = { previous: groups[k - 1]?.clipId ?? null, next: groups[k + 1]?.clipId ?? null };
-        // The picture from strips (the vision model) and, with an audio-visual model, the sound from the scene's video,
-        // at the same time (docs/design/feedback.md#how-a-film-is-watched, step 3)
-        const picture = (async () => {
+        // The picture from strips and the scene's video (the vision model) and, with an audio-visual model, the sound
+        // from the same video, at the same time (docs/design/feedback.md#how-a-film-is-watched, step 3); the video is
+        // cut once
+        const cut =
+          videoWatched || listening
+            ? sceneVideo(deps, file, review, join(dir, `scene-${k}.mp4`), ctx.signal).catch((err) => {
+                if (ctx.signal.aborted) throw err;
+                log.warn({ clipId: g.clipId, err: (err as Error).message.slice(0, 300) }, 'no scene video');
+                return null;
+              })
+            : Promise.resolve(null);
+        // Its readers may have stopped before awaiting it (a cancelled job): never an unhandled rejection
+        cut.catch(() => undefined);
+        // Each watch samples its own stills, a little before or after the others' (docs/design/feedback.md#watched-more-than-once)
+        const watch = async (n: number) => {
           throwIfAborted(ctx.signal);
+          const shift = (n - (samples - 1) / 2) * STRIP_SHIFT;
           const strips: { label: string; data: Buffer }[] = [];
           for (const [i, span] of g.spans.entries())
             strips.push({
               label: `${i}: ${span.label} (${span.start.toFixed(1)}–${span.end.toFixed(1)} s)`,
-              data: await strip(deps, file, span.clean, join(dir, `strip-${k}-${i}.jpg`), ctx.signal),
+              data: await strip(
+                deps,
+                file,
+                span.clean,
+                join(dir, `strip-${k}-${n}-${i}.jpg`),
+                ctx.signal,
+                shift,
+              ),
             });
+          const video = videoWatched ? await cut : null;
           return deps.llm.feedbackScene(
-            sceneInput(docs, g.clipId, g.spans, neighbours, signals),
+            sceneInput(docs, g.clipId, g.spans, neighbours, signals, false, {
+              watching: !!video,
+              measured: withMeasured,
+            }),
             strips,
             ctx.signal,
+            video ?? undefined,
+            rubric,
           );
+        };
+        const picture = (async () => {
+          const answers = await Promise.allSettled(Array.from({ length: samples }, (_, n) => watch(n)));
+          if (ctx.signal.aborted) throw ctx.signal.reason ?? new Error('aborted');
+          const seen = answers.flatMap((a) => (a.status === 'fulfilled' ? [a.value] : []));
+          // One watch that failed leaves the others; none left is the scene's error
+          if (!seen.length) throw (answers[0] as PromiseRejectedResult).reason;
+          if (seen.some((a) => a.watched === 'video')) watchedAsVideo = true;
+          return meanOfAnswers(seen)!;
         })();
         const heard = listening
           ? (async () => {
-              const video = await sceneVideo(deps, file, review, join(dir, `scene-${k}.mp4`), ctx.signal);
+              const video = await cut;
               if (!video) return null;
               const input = sceneInput(docs, g.clipId, g.spans, neighbours, signals, true);
               return deps.llm.feedbackListen(input, video, ctx.signal);
@@ -386,7 +462,8 @@ export async function exportFeedback(deps: HandlerDeps, ctx: JobContext) {
             'listening to the scene failed',
           );
         const heardOut = listenedTo.status === 'fulfilled' ? listenedTo.value : null;
-        review.output = mergeSceneOutputs(seen.status === 'fulfilled' ? seen.value : null, heardOut);
+        review.output = mergeSceneOutputs(seen.status === 'fulfilled' ? seen.value.answer : null, heardOut);
+        if (seen.status === 'fulfilled') review.spread = seen.value.spread;
         review.listened = !!heardOut;
         done++;
         ctx.progress(
@@ -404,6 +481,7 @@ export async function exportFeedback(deps: HandlerDeps, ctx: JobContext) {
       // 4. The film (text only).
       const usage = await deps.usage.ledger.get(projectId);
       let film: FeedbackFilmOutput | null = null;
+      let filmSpread: FeedbackSpread = {};
       if (watching && scenes.some((s) => s.output)) {
         ctx.progress(0.88, 1, 'reviewing the whole film');
         const sp = docs.screenplay;
@@ -467,17 +545,26 @@ export async function exportFeedback(deps: HandlerDeps, ctx: JobContext) {
             failedJobs: deps.jobs.list(projectId, { status: 'failed' }).length,
           },
         };
-        try {
-          film = await deps.llm.feedbackFilm(input, ctx.signal);
-        } catch (err) {
-          if (ctx.signal.aborted) throw err;
-          log.warn({ err: (err as Error).message, exportId, feedbackId }, 'film feedback failed');
-        }
+        // The film reviewed as many times as its scenes were watched; its scores are their mean
+        const answers = await Promise.allSettled(
+          Array.from({ length: samples }, () => deps.llm.feedbackFilm(input, ctx.signal, rubric)),
+        );
+        if (ctx.signal.aborted) throw ctx.signal.reason ?? new Error('aborted');
+        const reviews = answers.flatMap((a) => (a.status === 'fulfilled' ? [a.value] : []));
+        const failed = answers.find((a) => a.status === 'rejected') as PromiseRejectedResult | undefined;
+        if (failed)
+          log.warn(
+            { err: (failed.reason as Error).message, exportId, feedbackId, kept: reviews.length },
+            'film feedback failed',
+          );
+        const mean = meanOfAnswers(reviews);
+        film = mean?.answer ?? null;
+        filmSpread = mean?.spread ?? {};
       }
 
       // 5. Assembly, the retrospective and the report.
       ctx.progress(0.95, 1, 'writing the feedback');
-      const assembled = assembleFeedback({ scenes, film, signals, retrospective: [] });
+      const assembled = assembleFeedback({ scenes, film, signals, retrospective: [], rubric, filmSpread });
       // What each fix is expected to cost (docs/design/feedback.md#what-a-fix-costs)
       const attempts = meanAttempts(docs.clips);
       assembled.recommendations = assembled.recommendations.map((r) => {
@@ -526,6 +613,9 @@ export async function exportFeedback(deps: HandlerDeps, ctx: JobContext) {
         model: watching ? deps.llm.vision.model : null,
         listener: listened ? (deps.llm.omni?.model ?? null) : null,
         listened,
+        rubric,
+        samples,
+        watched: watchedAsVideo,
         timelineCommit: exp.timelineCommit,
         durationSec,
         ...assembled,
@@ -564,12 +654,17 @@ export async function exportFeedback(deps: HandlerDeps, ctx: JobContext) {
       for (const d of FEEDBACK_DIMENSIONS) {
         const v = feedback.scores[d.id];
         if (typeof v === 'number') deps.metrics.feedbackScore.observe({ dimension: d.id }, v);
+        const spread = feedback.spread[d.id];
+        if (typeof spread === 'number') deps.metrics.feedbackSpread.observe({ dimension: d.id }, spread);
       }
       log.info(
         {
           exportId,
           feedbackId,
           overall: feedback.overall,
+          rubric: feedback.rubric,
+          samples: feedback.samples,
+          watched: feedback.watched,
           issues: feedback.issues.length,
           recommendations: feedback.recommendations.length,
           retakes: retakes.length,

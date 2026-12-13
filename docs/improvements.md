@@ -763,6 +763,9 @@ storytelling and editing from the film review. On the calibration set *Big Buck 
 fails where it is broken; the export scores 7.4 as a film (continuity 6.6, editing 6.0) and the film made again 8.4
 ([measured](design/first-pass.md#the-film-made-again-december-12-2026)). *To build:* the rubric as a project setting
 beside `review.judgeSamples`, the feedback noting which rubric scored it, the calibration set kept with the tests.
+*Built* (December 12, 2026): `settings.review.rubric` (`anchored` for new projects) for the export's scene and film
+reviews and the scene review before the edit, the six weighing scores from the scenes, the rubric on every feedback
+([the yardstick](design/feedback.md#the-yardstick)). The calibration set is not kept with the tests yet.
 
 **80. The scene as a master take** (L) — one request: an establishing wide, one continuous take of the whole scene
 from a locked camera with its beats and their times, the inserts. All eight such takes of two scenes played their whole
@@ -776,6 +779,11 @@ scenes, one take each for nine of them, the coverage cut by hand and the plan wr
 two to seven edits and none cost a generation. Under rubric 4 the film scores 8 or more on all ten scores (editing
 8.0, the lowest), 6.2 on the judge as built against the export's 5.5
 ([measured](design/first-pass.md#the-film-made-again-december-12-2026)).
+*Built* (December 12, 2026): `settings.generation.sceneTake: 'master'` (new projects) in reference mode: one take
+from a locked camera a group, read (the cast located, the sound's islands, the lines heard), and every shot cut from
+it on the server through the editor step's window, so the render timeline and its three renderers are unchanged; a
+shot can be cut again without a generation ([coverage](design/coverage.md)). The editor step does not read the
+picture for beats (improvement 95).
 
 **81. Keyframes inside the scene's request** (M) — HappyWan follows a storyboard frame per shot in reference mode
 (`composition of @Image3`) and both ends of a shot (`starts as @Image4 and ends as @Image5`), with the cast's
@@ -830,12 +838,18 @@ frames it already carries: `soft` (the rows of the take behind each shot's frame
 camera), `cutOff` (figures the frame cuts, from the cast located in the take); the review told to treat them as seen
 (rubric 5); the same three as gates before an export is offered. *Measured:* the fifth build falls to temporal 7.0,
 realism 5.1 and cinematography 5.3 under it.
+*Built* (December 12, 2026): `soft` and `cutOff` from the takes' covers, read by the anchored rubric and raised as
+issues of their own ([the yardstick](design/feedback.md#the-yardstick)). `shaking` and the gates before an export are
+not built.
 
 **89. A window moved at sub-pixel positions, a scene encoded once** (S) — a slow push rendered with ffmpeg's `zoompan`
 judders (0.42 px a frame on a still picture against 0.06 with the window resampled at sub-pixel positions), and the
 film went through four encodes. *How:* the render timeline's crop and move applied per frame at sub-pixel positions
 (the `perspective` filter evaluated per frame, or the browser's canvas transform), a scene's shots rendered in one
 pass from the takes, the film joined without encoding the picture again.
+*Built* (December 12, 2026) for shots cut from a master: `perspective` per frame, encoded once from the model's file at
+CRF 12 when the window moves ([the cut](design/coverage.md#the-cut)). The render's own moves and a film joined without
+a second encode are not.
 
 **90. The frame set from who the shot is of** (M) — windows chosen by eye sliced a figure or cut a head in 22 of 67
 shots. *How:* the cast located in each take by the vision model (a frame every half second, padded to a square so
@@ -846,6 +860,9 @@ a jump.
 *Missed at first:* feet cut by a take's own frame (the model's own single of a seated panda ending at her boots, in
 three shots): the check read a figure at the take's edge as an entrance. It now measures how much of the figure is
 there, in head heights against the same character seen whole, and such a shot is framed tighter, from the lap up.
+*Built* (December 12, 2026): `coverage.locate`, `solveWindow` and `lintFraming` in the editor step and on every cut,
+near-identical windows in a row merged, a recut refused when it cuts a figure
+([framing from the figures](design/coverage.md#framing-from-the-figures)).
 
 **91. Takes at the film's size, and a floor under the punch-in** (S) — 720P takes for a film shown at 1080 left 32
 of 67 shots under 540 rows of real picture. *How:* master takes at 1080P ($0.20 a second against $0.10), no window
@@ -853,6 +870,8 @@ under 540 rows (a 2.0 punch-in), a closer shot the blocking cannot give asked fo
 An open upscaling model does not replace the rows: it sharpens edges and turns plush to wax. What is left of the
 softness of an enlarged window against the whole-frame shots beside it is met in the render: a luma unsharp mask after
 scaling, 0.7 × (enlargement − 1), which draws no halo at that strength.
+*Built* (December 12, 2026): master takes at the project's resolution, `coverage.maxPunch` (2) and `coverage.sharpen`
+(0.7) in the project settings ([coverage](design/coverage.md#settings)).
 
 **92. HappyWan's repeated frame** (S) — every file from it shows each fourth frame twice (18 pictures a second in a
 24 fps file). Behind a locked camera nothing shows; a camera move of the model's own stutters six times a second.
@@ -873,6 +892,8 @@ sound in a stretch the listening review names as music, whatever its length.
 **94. Cuts in the take's silences** (S) — the takes' ambience sits near −50 dB and voices, laughs and music above
 −32 dB. *How:* the editor step reads the take's sound islands, puts a cut in a gap unless the sound runs on, ends a
 scene in one, and a check flags any cut whose 50 ms on both sides are loud.
+*Built* (December 12, 2026): the editor step moves a cut out of the lines heard and into the nearest gap between the
+take's sound islands, and notes a cut it could not move ([the editor step](design/coverage.md#the-editor-step)).
 
 **95. A beat plays inside a shot** (S) — the film review's first note on the film shot again: payoffs falling inside
 cuts (a pratfall that began in one shot and had landed in the next, a jump to the feet, a sweep of a paw), and windows
@@ -881,6 +902,8 @@ beat within half a second of a cut as missing, and an audience half sees it. *Ho
 scripted beat in the take (the vision model, with times), keeps a beat's action at least 0.7 s clear of any cut, cuts
 after it lands, never joins two windows of one take whose sizes differ by less than a third, and breaks a hold that
 carries three beats with a shot of someone else.
+*Partly built* (December 12, 2026): heard lines keep the cuts out of speech and near-identical windows are merged; the
+beats are not located in the picture.
 
 **96. What a gesture points at is shown, and a leaving is played in one frame** (S) — the film review's last notes on
 the film shot again, from three reviews of ten that kept storytelling at 7: a mother who points the way "into an
@@ -897,6 +920,9 @@ six) and its character score from 8.3 to 7.0, while the scenes' other scores agr
 each watch of a scene gets its own sampling (still times shifted by a fraction of a second, the review video at two
 sizes), the feedback stores the spread across them beside each score, and two versions whose scores differ by less
 than that spread are reported as the same.
+*Built* (December 12, 2026): an export's feedback watches each scene and reviews the film `review.judgeSamples` times,
+each watch with its stills shifted, and stores and shows the spread
+([watched more than once](design/feedback.md#watched-more-than-once)). The review video at a second size is not.
 
 **98. A line at a size where its mouth reads, and a request before what it asks for** (S) — two faults of the edit
 that the film review named before anything in the takes: a line heard "over a closed mouth" (Sammy's mouth opens

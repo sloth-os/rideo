@@ -2340,5 +2340,23 @@ listens, five film reviews of the first two cuts and ten of each cut after):
   ears, small in the review's 384 px stills. The film is 55 s short of its 300 s target, a third of it in one
   clearing.
 - **Cost of this round**: 15 HappyWan requests at 1080P, $69.60 (the pilot $4.80, ten scenes $47.60, the plates
-  $2.40, three second takes $14.80). The reviews and the locating of the cast are not counted. None of it is built
-  into the studio: the tools ran beside it on the demo server (improvements 88 to 98).
+  $2.40, three second takes $14.80). The reviews and the locating of the cast are not counted. The tools ran beside
+  the studio on the demo server (improvements 88 to 98).
+
+### Built into the studio
+
+What made the sixth build is now how a new project makes and judges a film:
+
+| What the sixth build did by hand | In the studio, for new projects |
+|---|---|
+| one 1080P take of each scene from a locked camera, its beats with their times | `generation.sceneTake: master` on a model that plays a scene from references ([coverage](coverage.md#the-request)) |
+| the cast located in each take, the sound's islands, the lines and music heard | the take is read before any cut ([the take is read](coverage.md#the-take-is-read)) |
+| windows solved against the located figures, cuts in the silences, no cut between near-identical windows | the editor step ([the editor step](coverage.md#the-editor-step)), with `coverage.maxPunch` 2 |
+| one encode, sub-pixel moves, enlarged windows sharpened 0.7 × (m − 1) | the cut ([the cut](coverage.md#the-cut)), `coverage.sharpen` 0.7 |
+| a window that sliced a figure found by looking, and cut again | every cut checked, *Frame again* without a generation ([cutting a shot again](coverage.md#cutting-a-shot-again)) |
+| rubric 5, the scene's video watched, the film's six scores from its scenes, several watches | `review.rubric: anchored`, `review.watchScenes`, `review.judgeSamples` 3 ([the yardstick](feedback.md#the-yardstick)) |
+| `soft` and `cutOff` among the review's signals | measured from each take's cover; `shaking` is not |
+
+Not built: the stray music taken out of a take, the repeated frame repaired, the plates and inserts, a speaking view of
+each character, an editor that places beats from the picture, and the calibration set kept with the tests
+([improvements](../improvements.md)). A film made this way has not yet been measured in the studio itself.

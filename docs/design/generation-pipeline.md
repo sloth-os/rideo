@@ -36,7 +36,8 @@ type Job = {
 | `clip.plan` | llm | break a scene into shots sized to model limits |
 | `clip.generate` | control | enqueue `shot.generate` for every shot without a passing take (or `shot.group` for consecutive shots a multi-shot model renders together) and wait |
 | `shot.generate` | video | the shot pipeline below |
-| `shot.group` | video | several consecutive shots in one multi-shot request, split at the cuts, one verified take per shot ([multi-shot](multi-shot.md)) |
+| `shot.group` | video | several consecutive shots in one multi-shot request, split at the cuts, one verified take per shot ([multi-shot](multi-shot.md)); or one master take of them from a locked camera, read, and every shot cut from it through its window ([coverage](coverage.md)) |
+| `shot.recut` | media | a shot's take cut again from its master take, with no generation ([coverage](coverage.md#cutting-a-shot-again)) |
 | `batch.generate` | control | extend, plan and generate until the target length |
 | `music.generate` | music | SDK music task → resource |
 | `score.generate` | music | score the cut: a cue per scene planned by the LLM, generated with the music model, laid on the Music track ([post audio](post-audio.md)) |

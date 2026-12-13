@@ -2,8 +2,14 @@ import { z } from 'zod';
 import { CameraMoveIdSchema } from '../directing';
 import { StageReviewSchema, StageVerdictSchema } from './ai-review';
 import { ActorSchema, IdSchema, IsoDateSchema, MediaRefSchema } from './common';
+import { TakeCastSchema, TakeCoverSchema, TakeSoundSchema } from './coverage';
 import { DESK_UNIT_LIMITS, DeskStateUnitUseSchema } from './desk';
-import { FeedbackIssueSchema, FeedbackRecommendationSchema, FeedbackScoresSchema } from './feedback';
+import {
+  FeedbackIssueSchema,
+  FeedbackRecommendationSchema,
+  FeedbackScoresSchema,
+  ReviewRubricSchema,
+} from './feedback';
 import { ContentCredentialsStampSchema } from './provenance';
 import { FocusPointSchema } from './timeline';
 
@@ -240,10 +246,13 @@ export type TakeAudio = z.infer<typeof TakeAudioSchema>;
 export const EditKindSchema = z.enum(['restyle', 'relight', 'replace', 'angle', 'remove']);
 export type EditKind = z.infer<typeof EditKindSchema>;
 
-/** The parent of a derived take: an edit or an extension of another take of the shot. */
+/**
+ * The parent of a derived take: an edit or an extension of another take of the shot, or the take it was cut again in
+ * place of (`recut`, docs/design/coverage.md#cutting-a-shot-again).
+ */
 export const TakeDerivationSchema = z.object({
   takeId: IdSchema,
-  op: z.enum(['edit', 'extend']),
+  op: z.enum(['edit', 'extend', 'recut']),
   kind: EditKindSchema.optional(),
   instruction: z.string().max(1000).optional(),
   seconds: z.number().positive().max(10).optional(),
@@ -275,8 +284,11 @@ export const TakeSchema = z.object({
       .object({
         index: z.number().int().nonnegative(),
         of: z.number().int().min(2),
-        /** `aligned`: some cuts were found and the others kept their planned times (docs/design/multi-shot.md#splitting-and-verification). */
-        cut: z.enum(['detected', 'aligned', 'planned']),
+        /**
+         * `aligned`: some cuts were found and the others kept their planned times (docs/design/multi-shot.md#splitting-and-verification);
+         * `master`: the shot was cut from a master take (docs/design/coverage.md).
+         */
+        cut: z.enum(['detected', 'aligned', 'planned', 'master']),
       })
       .nullable()
       .default(null),
@@ -303,6 +315,8 @@ export const TakeSchema = z.object({
   error: z.string().max(2000).optional(),
   /** Where the subject is over the take, for auto-reframe (docs/design/finishing.md#auto-reframe-and-cut-downs). */
   focus: z.array(FocusPointSchema).max(20).nullable().default(null),
+  /** How the take was cut from its scene's master take (docs/design/coverage.md); null: it is a render of its own. */
+  cover: TakeCoverSchema.nullable().default(null),
 });
 export type Take = z.infer<typeof TakeSchema>;
 
@@ -428,6 +442,8 @@ export const ClipReviewSchema = z.object({
   watched: z.enum(['video', 'frames']).default('frames'),
   /** The audio-visual model listened to the scene. */
   heard: z.boolean().default(false),
+  /** The yardstick that scored it, the export feedback's own (docs/design/feedback.md#the-yardstick). */
+  rubric: ReviewRubricSchema.default('stock'),
   /** `clipReviewVerdict` (docs/design/ai-review.md#the-clip-gate); null for reviews from before it. */
   verdict: StageVerdictSchema.nullable().default(null),
   summary: z.string().max(3000).default(''),
@@ -606,6 +622,34 @@ export const ClipPlateSchema = z.object({
 });
 export type ClipPlate = z.infer<typeof ClipPlateSchema>;
 
+/**
+ * A master take of a scene (docs/design/coverage.md): one continuous take of a group of its shots, kept as the model
+ * made it, with what was read from it. The shots' takes are cut from it.
+ */
+export const ClipMasterSchema = z.object({
+  id: IdSchema,
+  video: MediaRefSchema,
+  /** The shots it plays, in order. */
+  shotIds: z.array(IdSchema).min(1).max(60),
+  jobId: IdSchema.optional(),
+  createdAt: IsoDateSchema,
+  request: z.object({
+    videoModel: z.string().max(200).optional(),
+    prompt: z.string().max(TAKE_PROMPT_MAX),
+    seed: z.number().int(),
+    durationSec: z.number().positive(),
+    referenceCount: z.number().int().nonnegative(),
+  }),
+  gatewayTaskIds: z.array(z.string().max(200)).max(20).default([]),
+  /** Where the cast is over the take; null: not located. */
+  cast: TakeCastSchema.nullable().default(null),
+  /** Where the take is loud and what is heard in it; null: not read. */
+  sound: TakeSoundSchema.nullable().default(null),
+});
+export type ClipMaster = z.infer<typeof ClipMasterSchema>;
+/** The masters a clip keeps: the newest of each group of shots, and those a take still names. */
+export const CLIP_MASTERS_MAX = 12;
+
 export const ClipSchema = z.object({
   id: IdSchema,
   index: z.number().int().nonnegative(),
@@ -626,6 +670,8 @@ export const ClipSchema = z.object({
   previz: ClipPrevizSchema.nullable().default(null),
   /** The scene's set drawn empty for its storyboard frames (docs/design/storyboard.md#set-plates); null: none. */
   plate: ClipPlateSchema.nullable().default(null),
+  /** The scene's master takes (docs/design/coverage.md). */
+  masters: z.array(ClipMasterSchema).max(CLIP_MASTERS_MAX).default([]),
 });
 export type Clip = z.infer<typeof ClipSchema>;
 

@@ -104,6 +104,26 @@ export type StoryboardSettings = z.infer<typeof StoryboardSettingsSchema>;
 export const SequenceStartSchema = z.enum(['frame', 'references']);
 export type SequenceStart = z.infer<typeof SequenceStartSchema>;
 
+/**
+ * How a group of a scene's shots is asked of a model that plays a scene from references
+ * (docs/design/coverage.md): `cuts`, a sequence with hard cuts, split where they fall; `master`, one continuous take
+ * from a locked camera, its shots cut from it as windows.
+ */
+export const SceneTakeSchema = z.enum(['cuts', 'master']);
+export type SceneTake = z.infer<typeof SceneTakeSchema>;
+
+/** How shots are cut from a master take (docs/design/coverage.md#settings). */
+export const CoverageSettingsSchema = z.object({
+  /** The largest enlargement of a window: 2 leaves half the take's rows behind the frame. */
+  maxPunch: z.number().min(1).max(3).default(2),
+  /** The unsharp amount of a window enlarged twice; less in proportion below it, none on a whole frame. */
+  sharpen: z.number().min(0).max(1.5).default(0.7),
+  /** A long whole-frame shot becomes a slow push toward everyone in it. */
+  push: z.boolean().default(true),
+});
+export type CoverageSettings = z.infer<typeof CoverageSettingsSchema>;
+export const DEFAULT_COVERAGE_SETTINGS: CoverageSettings = CoverageSettingsSchema.parse({});
+
 /** The Director's desk stage (docs/design/previz.md#the-stage). */
 /** A model id on the text endpoint (`auto`: the text model). */
 export const PrevizModelIdSchema = z
@@ -253,6 +273,11 @@ export const ProjectSettingsSchema = z.object({
        */
       sequenceRenders: z.number().int().min(1).max(3).default(1),
       /**
+       * A scene started from references as a sequence with hard cuts, or as one master take its shots are cut from
+       * (docs/design/coverage.md): `cuts` in the schema, `master` for new projects.
+       */
+      sceneTake: SceneTakeSchema.default('cuts'),
+      /**
        * 1: prompts as before; 2: continuity-aware prompts (docs/design/continuity.md#prompt-version); 3: and every frame's
        * framing spelled out (docs/design/first-pass.md#framings-spelled-out).
        */
@@ -269,10 +294,13 @@ export const ProjectSettingsSchema = z.object({
       rerenderMissedCuts: false,
       sequenceStart: 'frame',
       sequenceRenders: 1,
+      sceneTake: 'cuts',
       promptVersion: 1,
       enhancePrompt: null,
       modelMusic: false,
     }),
+  /** How shots are cut from a master take (docs/design/coverage.md#settings). */
+  coverage: CoverageSettingsSchema.default(DEFAULT_COVERAGE_SETTINGS),
   /** Feedback on exports (docs/design/feedback.md#when-it-runs). */
   feedback: z.object({ auto: z.boolean().default(true) }).default({ auto: true }),
   /** AI review of the screenplay and the storyboard (docs/design/ai-review.md#the-gates). */

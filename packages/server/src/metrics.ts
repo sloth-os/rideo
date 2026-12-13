@@ -182,6 +182,14 @@ export class Metrics {
       [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
     ),
   );
+  /** How far a sampled feedback's answers were apart (docs/design/feedback.md#watched-more-than-once). */
+  readonly feedbackSpread = this.add(
+    new Histogram(
+      'rideo_feedback_spread',
+      'Spread of the film scores of feedback sampled more than once (highest less lowest), by dimension',
+      [0.25, 0.5, 1, 1.5, 2, 3, 5],
+    ),
+  );
   readonly feedbackRecommendations = this.add(
     new Counter(
       'rideo_feedback_recommendations_total',
@@ -555,6 +563,31 @@ export class Metrics {
     new Counter(
       'rideo_storyboard_sheet_panels_total',
       'Panels of scene sheets kept as frames or redrawn alone',
+    ),
+  );
+  /** Master takes and the shots cut from them (docs/design/coverage.md#observability). */
+  readonly masterTakes = this.add(
+    new Counter(
+      'rideo_master_takes_total',
+      'Master takes made, by outcome (cut: its shots were cut by windows; whole: its cast could not be located)',
+    ),
+  );
+  readonly coverageShots = this.add(
+    new Counter(
+      'rideo_coverage_shots_total',
+      'Shots cut from a master take, by framing (whole, window, push, fallback)',
+    ),
+  );
+  readonly coverageCutFigures = this.add(
+    new Counter(
+      'rideo_coverage_cut_figures_total',
+      'Takes cut from a master whose frame still cuts a figure',
+    ),
+  );
+  readonly coverageRecuts = this.add(
+    new Counter(
+      'rideo_coverage_recuts_total',
+      'Shots cut again from their master, by outcome (cut, refused)',
     ),
   );
   /** Set plates (docs/design/storyboard.md#set-plates): drawn, kept from before, or none to draw. */

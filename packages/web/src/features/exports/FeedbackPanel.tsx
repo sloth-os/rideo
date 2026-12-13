@@ -38,17 +38,34 @@ function dimensionLabel(id: string): string {
   return FEEDBACK_DIMENSIONS.find((d) => d.id === id)?.label ?? id;
 }
 
-/** Who watched the film, who heard it, and how many of the script's lines were heard (docs/design/feedback.md). */
+/**
+ * Who watched the film, who heard it, how many of the script's lines were heard (docs/design/feedback.md), and the
+ * yardstick: the rubric and how many times each scene was watched (docs/design/feedback.md#the-yardstick).
+ */
 function Heard({ fb }: { fb: Feedback }) {
   if (!fb.model) return null;
   const d = fb.signals.dialogue;
+  // A feedback from before the yardstick has none of its fields (documents are read as they were written)
+  const samples = fb.samples ?? 1;
   return (
     <p className="text-[12px] text-muted" data-testid="feedback-heard">
       Watched by {fb.model}
+      {fb.watched ? ' as video' : ''}
       {fb.listened && fb.listener ? ` and heard by ${fb.listener}` : ''}
       {d?.lines ? ` · ${d.heard} of ${plural(d.lines, 'line')} heard` : ''}
+      {fb.rubric === 'anchored' || samples > 1 ? (
+        <span data-testid="feedback-yardstick">
+          {fb.rubric === 'anchored' ? ' · anchored rubric' : ''}
+          {samples > 1 ? ` · each scene watched ${samples} times` : ''}
+        </span>
+      ) : null}
     </p>
   );
+}
+
+/** How far a sampled score's answers were apart, when they were (docs/design/feedback.md#watched-more-than-once). */
+function spreadText(v: number | null | undefined): string {
+  return typeof v === 'number' && v > 0 ? `±${(v / 2).toFixed(1)}` : '';
 }
 
 /**
@@ -90,6 +107,7 @@ function ScoreBars({ fb }: { fb: Feedback }) {
     <ul className="grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2" aria-label="Scores">
       {FEEDBACK_DIMENSIONS.map((d) => {
         const v = fb.scores[d.id];
+        const spread = spreadText(fb.spread?.[d.id]);
         return (
           <li
             key={d.id}
@@ -115,6 +133,15 @@ function ScoreBars({ fb }: { fb: Feedback }) {
             <span className="w-8 text-right font-mono tabular-nums">
               {typeof v === 'number' ? v.toFixed(1) : '–'}
             </span>
+            {spread ? (
+              <span
+                className="w-8 font-mono text-[11px] text-muted tabular-nums"
+                title="Half the distance between the highest and the lowest of the samples"
+                data-testid={`feedback-spread-${d.id}`}
+              >
+                {spread}
+              </span>
+            ) : null}
           </li>
         );
       })}
@@ -593,11 +620,17 @@ export function FeedbackDialog({
                 ) : null}
                 {s.summary ? <p className="text-[12px] text-muted break-words">{s.summary}</p> : null}
                 <div className="flex flex-wrap gap-1">
-                  {Object.entries(s.scores).map(([d, v]) => (
-                    <Badge key={d} tone={scoreTone(v as number)}>
-                      {dimensionLabel(d)} {(v as number).toFixed(1)}
-                    </Badge>
-                  ))}
+                  {Object.entries(s.scores).flatMap(([d, v]) =>
+                    // A dimension the scene was not scored on is stored as null
+                    typeof v === 'number'
+                      ? [
+                          <Badge key={d} tone={scoreTone(v)}>
+                            {dimensionLabel(d)} {v.toFixed(1)}
+                            {spreadText((s.spread as Record<string, number | undefined> | undefined)?.[d])}
+                          </Badge>,
+                        ]
+                      : [],
+                  )}
                 </div>
               </li>
             ))}

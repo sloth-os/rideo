@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   ClipPlanOutputSchema,
+  CoverageHearOutputSchema,
+  CoverageLocateOutputSchema,
   FeedbackSceneOutputSchema,
   FocusOutputSchema,
   FrameCaptionOutputSchema,
@@ -25,7 +27,9 @@ import addFormats from 'ajv-formats';
 import { isAxiosError } from 'axios';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type RunningMockGateway, startMockGateway } from '../src';
+import { synthesizeFrame } from '../src/media';
 import { encodePng } from '../src/png';
+import { signatureColor } from '../src/signature';
 
 const spec = JSON.parse(
   readFileSync(join(import.meta.dirname, '../openapi/mm-gateway.openapi.json'), 'utf8'),
@@ -435,6 +439,59 @@ describe('proxy LLM formats', () => {
     expect(hold.held()).toBe(0);
     // Released for good: the next call answers at once
     expect(await ping()).toBe('OK');
+  });
+
+  it('locates the cast in a frame of a master take and hears what a test says is heard (docs/design/coverage.md)', async () => {
+    // The mock's own frame of two figures, padded to the square picture the task is sent
+    const frame = synthesizeFrame(1000, 562, 7, [signatureColor('Sammy'), signatureColor('Rosie')]);
+    const data = Buffer.alloc(1000 * 1000 * 4);
+    frame.data.copy(data);
+    for (let i = 562 * 1000 * 4 + 3; i < data.length; i += 4) data[i] = 255;
+    const picture = {
+      type: 'image_url',
+      image_url: {
+        url: `data:image/png;base64,${encodePng({ width: 1000, height: 1000, data }).toString('base64')}`,
+      },
+    };
+    const input = {
+      cast: [
+        { name: 'Sammy', look: 'a panda in blue' },
+        { name: 'Rosie', look: 'a panda in pink' },
+      ],
+      picture: 1000,
+    };
+    const located = CoverageLocateOutputSchema.parse(await chat('coverage.locate', input, [picture]));
+    expect(located.characters.map((c) => c.name)).toEqual(['Sammy', 'Rosie']);
+    // The figures stand a third and two thirds across the frame: a head circle on a torso 2.6 units wide
+    const [sammy, rosie] = located.characters;
+    expect((sammy!.body[0] + sammy!.body[2]) / 2).toBeCloseTo(333, -1);
+    expect((rosie!.body[0] + rosie!.body[2]) / 2).toBeCloseTo(667, -1);
+    expect(sammy!.body[3]).toBeLessThan(562);
+    expect(sammy!.head![3] - sammy!.head![1]).toBeCloseTo((sammy!.body[2] - sammy!.body[0]) / 1.3, -1);
+    // someone the frame does not show is left out
+    const three = { ...input, cast: [...input.cast, { name: 'Momo', look: 'a monkey' }] };
+    expect(
+      CoverageLocateOutputSchema.parse(await chat('coverage.locate', three, [picture])).characters,
+    ).toHaveLength(2);
+    expect(CoverageLocateOutputSchema.parse(await chat('coverage.locate', input)).characters).toEqual([]);
+
+    const video = {
+      type: 'video_url',
+      video_url: { url: `data:;base64,${Buffer.from('mp4').toString('base64')}` },
+    };
+    const hearing = { cast: [{ name: 'Sammy', voice: 'a warm voice' }], durationSec: 12 };
+    expect(CoverageHearOutputSchema.parse(await chat('coverage.hear', hearing, [video]))).toEqual({
+      lines: [],
+      music: { present: false, stretches: [] },
+    });
+    const heard = {
+      lines: [{ who: 'Sammy', text: 'Hello, tree.', start: 3.5, end: 5 }],
+      music: { present: true, stretches: [{ start: 8, end: 12, what: 'a melody' }] },
+    };
+    gw.heardLines(heard);
+    expect(CoverageHearOutputSchema.parse(await chat('coverage.hear', hearing, [video]))).toEqual(heard);
+    gw.heardLines(null);
+    expect(CoverageHearOutputSchema.parse(await chat('coverage.hear', hearing, [video])).lines).toEqual([]);
   });
 
   it('hears a take’s lines unless the speaker mumbles or the gateway muffles the check, and hears a scene', async () => {

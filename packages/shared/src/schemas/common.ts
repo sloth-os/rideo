@@ -149,6 +149,10 @@ export const ERROR_CODES = [
   'desk_failed',
   /** docs/design/library.md#errors: an `If-Match` or `basedOn` that is not the item's */
   'library_conflict',
+  /** docs/design/coverage.md#cutting-a-shot-again: the shot's take was not cut from a master take */
+  'coverage_no_master',
+  /** docs/design/coverage.md#cutting-a-shot-again: the window asked for cuts a figure */
+  'coverage_cuts_a_figure',
   'internal_error',
 ] as const;
 export const ErrorCodeSchema = z.enum(ERROR_CODES);

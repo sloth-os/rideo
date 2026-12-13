@@ -27,6 +27,7 @@ import {
   objectsFromArray,
   REASONING_OFF_TASKS,
   SYSTEM_PROMPTS,
+  SYSTEM_PROMPTS_ANCHORED,
   SYSTEM_PROMPTS_V2,
 } from '../../src/ai/tasks';
 import { AppError } from '../../src/errors';
@@ -342,8 +343,11 @@ describe('LLM adapters speak each upstream through the gateway proxy', () => {
     );
     expect(seen[1]!.reasoning).toBeUndefined();
     expect(REASONING_OFF_TASKS.has('screenplay.generate')).toBe(false);
+    // the checks, the captions, and the readings of a master take (a frame every half second, docs/design/coverage.md)
     expect([...REASONING_OFF_TASKS].sort()).toEqual([
       'consistency.judge',
+      'coverage.hear',
+      'coverage.locate',
       'frame.caption',
       'sound.check',
       'voice.judge',
@@ -1292,5 +1296,29 @@ describe('who watches video (docs/design/ai-review.md#takes-watched-whole)', () 
     expect(JSON.parse((parts[0] as { text: string }).text.replace(/^INPUT:\n/, ''))).toMatchObject({
       watching: true,
     });
+  });
+
+  it('reviews scenes and the film with the anchored rubric when the project asks for it (docs/design/feedback.md#the-yardstick)', async () => {
+    const calls: { model: string; req: LlmRequest }[] = [];
+    const vision = answering('vision-x', { scores: PICTURE, summary: 'ok' }, calls);
+    const tasks = new LlmTasks(vision, vision);
+    const strips = [{ label: '0', data: Buffer.from('jpg') }];
+    await tasks.feedbackScene({ shots: [] } as never, strips);
+    await tasks.feedbackScene({ shots: [] } as never, strips, undefined, undefined, 'anchored');
+    await tasks.feedbackFilm({} as never, undefined, 'anchored');
+    await tasks.feedbackFilm({} as never);
+    const systems = calls.map((c) => c.req.system);
+    expect(systems[0]).toBe(SYSTEM_PROMPTS['feedback.scene']);
+    expect(systems[1]).toBe(SYSTEM_PROMPTS_ANCHORED['feedback.scene']);
+    expect(systems[2]).toBe(SYSTEM_PROMPTS_ANCHORED['feedback.film']);
+    expect(systems[3]).toBe(SYSTEM_PROMPTS['feedback.film']);
+    // The same task markers, so the gateway's routing and the mock see the same tasks
+    expect(systems[1]).toMatch(/^rideo-task: feedback\.scene\n/);
+    expect(systems[2]).toMatch(/^rideo-task: feedback\.film\n/);
+    // The scale is anchored, the scores follow from the issues, and the measured picture counts as seen
+    expect(systems[1]).toContain('8 = good, with a flaw or two that a general audience does not notice');
+    expect(systems[1]).toContain('a dimension with a major issue scores 7 or less');
+    expect(systems[1]).toContain('"soft" lists shots whose picture is a blow-up');
+    expect(systems[2]).toContain('The other six are computed from the scenes');
   });
 });

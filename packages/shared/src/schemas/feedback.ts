@@ -116,6 +116,25 @@ export function emptyScores(): FeedbackScores {
   return FeedbackScoresSchema.parse({});
 }
 
+const spreadOf = z.number().min(0).max(10).optional();
+/**
+ * How far the samples of a review were apart on each score, highest less lowest
+ * (docs/design/feedback.md#watched-more-than-once): only the scores that were sampled more than once.
+ */
+export const FeedbackSpreadSchema = z.object({
+  storytelling: spreadOf,
+  continuity: spreadOf,
+  character: spreadOf,
+  temporal: spreadOf,
+  physics: spreadOf,
+  realism: spreadOf,
+  cinematography: spreadOf,
+  editing: spreadOf,
+  dialogue: spreadOf,
+  sound: spreadOf,
+});
+export type FeedbackSpread = z.infer<typeof FeedbackSpreadSchema>;
+
 export const FeedbackSeveritySchema = z.enum(['critical', 'major', 'minor']);
 export type FeedbackSeverity = z.infer<typeof FeedbackSeveritySchema>;
 
@@ -243,6 +262,36 @@ export const RetrospectiveItemSchema = z.object({
 });
 export type RetrospectiveItem = z.infer<typeof RetrospectiveItemSchema>;
 
+/**
+ * The yardstick of the scene and film reviews (docs/design/feedback.md#the-yardstick): `stock`, the prompts as they
+ * were; `anchored`, the scale anchored on finished films, with what is measured on the full-size picture treated as
+ * seen and the film's scores taken from its scenes.
+ */
+export const ReviewRubricSchema = z.enum(['stock', 'anchored']);
+export type ReviewRubric = z.infer<typeof ReviewRubricSchema>;
+
+/** A shot whose picture is a blow-up: the rows of its take behind the frame, on the scale of a 1080-row film. */
+export const SoftShotSchema = z.object({
+  /** "C3·S2" */
+  shot: z.string().max(20),
+  start: z.number().nonnegative(),
+  end: z.number().nonnegative(),
+  rows: z.number().int().min(1).max(1080),
+});
+export type SoftShot = z.infer<typeof SoftShotSchema>;
+
+/** A figure the frame cuts in a shot (docs/design/coverage.md#the-checks). */
+export const CutOffFigureSchema = z.object({
+  shot: z.string().max(20),
+  start: z.number().nonnegative(),
+  end: z.number().nonnegative(),
+  who: z.string().max(200),
+  what: z.enum(['headcut', 'sliced']),
+  /** The part of the shot it lasts, 0–1. */
+  share: z.number().min(0).max(1),
+});
+export type CutOffFigure = z.infer<typeof CutOffFigureSchema>;
+
 /** What step 1 measures (docs/design/feedback.md#how-a-film-is-watched). */
 export const FeedbackSignalsSchema = z.object({
   durationSec: z.number().nonnegative().default(0),
@@ -337,6 +386,12 @@ export const FeedbackSignalsSchema = z.object({
     })
     .nullable()
     .default(null),
+  /**
+   * Measured on the full-size picture, which the review's stills cannot show (docs/design/feedback.md#the-yardstick):
+   * the shots that are blow-ups, and the figures a frame cuts.
+   */
+  soft: z.array(SoftShotSchema).max(500).default([]),
+  cutOff: z.array(CutOffFigureSchema).max(500).default([]),
 });
 export type FeedbackSignals = z.infer<typeof FeedbackSignalsSchema>;
 
@@ -347,6 +402,11 @@ export const SceneFeedbackSchema = z.object({
   start: z.number().nonnegative(),
   end: z.number().nonnegative(),
   scores: FeedbackScoresSchema.partial().default({}),
+  /**
+   * How far the watches of the scene were apart on each dimension, highest less lowest
+   * (docs/design/feedback.md#watched-more-than-once); empty when it was watched once.
+   */
+  spread: FeedbackSpreadSchema.default({}),
   summary: z.string().max(4000).default(''),
   error: z.string().max(1000).optional(),
 });
@@ -385,6 +445,14 @@ export const FeedbackSchema = z.object({
   durationSec: z.number().nonnegative().default(0),
   overall: z.number().min(0).max(10).nullable().default(null),
   scores: FeedbackScoresSchema.default(emptyScores()),
+  /** The yardstick that scored it (docs/design/feedback.md#the-yardstick). */
+  rubric: ReviewRubricSchema.default('stock'),
+  /** How many times each scene was watched and the film reviewed; the scores are their means. */
+  samples: z.number().int().min(1).max(5).default(1),
+  /** The scenes were watched as video, not only as stills. */
+  watched: z.boolean().default(false),
+  /** How far the samples were apart on each score of the film (docs/design/feedback.md#watched-more-than-once). */
+  spread: FeedbackSpreadSchema.default({}),
   summary: z.string().max(8000).default(''),
   strengths: z.array(z.string().max(400)).max(20).default([]),
   scenes: z.array(SceneFeedbackSchema).max(500).default([]),

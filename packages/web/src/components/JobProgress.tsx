@@ -30,6 +30,7 @@ const LABEL: Record<string, string> = {
   'storyboard.generate': 'Drawing the storyboard',
   'shot.board': 'Drawing a board frame',
   'shot.group': 'Generating shots together',
+  'shot.recut': 'Cutting a shot again',
   'take.edit': 'Editing a take',
   'take.extend': 'Extending a take',
   'timeline.extend': 'Extending the cut',

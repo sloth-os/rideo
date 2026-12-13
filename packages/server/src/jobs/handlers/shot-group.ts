@@ -6,15 +6,21 @@ import {
   attemptDone,
   betterAttempt,
   boardState,
+  CLIP_MASTERS_MAX,
   type Clip,
+  type ClipMaster,
   type ConsistencyReport,
+  compileMasterTakeRequest,
   compileMultiShotRequest,
   docPath,
   type Job,
+  masterTakeOf,
   missedCuts,
   multiShotBoundaries,
+  newId,
   orderedShotCharacters,
   orderedShotElements,
+  type PlannedCover,
   parseAnalysisLog,
   plural,
   promptVersionOf,
@@ -34,7 +40,8 @@ import { sceneChanges } from '../../media/temporal';
 import { throwIfAborted } from '../../util/abort';
 import { Semaphore } from '../../util/mutex';
 import type { JobContext } from '../queue';
-import { commitAs, docsFor, gatewayOptions, type HandlerDeps } from './common';
+import { commitAs, docsFor, gatewayOptions, type HandlerDeps, withPoster } from './common';
+import { coversOf, cutShot, hearTake, locateTake, takeCover } from './coverage';
 import { speakLines, takeAudio } from './dialogue';
 import { generateKeyframe, prepareShotReferences } from './keyframe';
 import { sceneReferenceOf } from './shot';
@@ -66,7 +73,22 @@ interface Segment {
   taskId: string;
   prompt: string;
   seed: number;
-  cut: 'detected' | 'aligned' | 'planned';
+  cut: 'detected' | 'aligned' | 'planned' | 'master';
+  /** A segment cut from a master take: its cover, and the render it was cut from (docs/design/coverage.md). */
+  cover?: PlannedCover;
+  render?: number;
+}
+
+/** A render kept as a master take: the file, the request that made it and what was read from it. */
+interface MasterRender {
+  raw: string;
+  prompt: string;
+  seed: number;
+  model: string;
+  taskId: string;
+  durationSec: number;
+  cast: ClipMaster['cast'];
+  sound: ClipMaster['sound'];
 }
 
 /** Cut times of a render with the footage analysis' scene filter (docs/design/multi-shot.md#splitting-and-verification). */
@@ -84,6 +106,10 @@ async function detectCuts(deps: HandlerDeps, local: string, durationSec: number,
  * `shot.group` (docs/design/multi-shot.md): consecutive shots rendered by a multi-shot model in one request, split
  * at the cuts, each segment checked like a single take of its own shot (R4, the quality checks, its lines heard) and
  * finished as that shot's take. A voiced or checked group is rendered once and its failing shots are made again alone.
+ *
+ * As a master take (docs/design/coverage.md) the group is one continuous take from a locked camera: the take is read
+ * (where everyone is, where it is loud, what is said), the editor step gives every shot its seconds and its window,
+ * and each shot's take is cut from the take through its window. The take is kept on the clip.
  */
 export async function shotGroup(deps: HandlerDeps, ctx: JobContext) {
   const { clipId, shotIds } = ctx.job.params as { clipId: string; shotIds: string[] };
@@ -123,6 +149,8 @@ export async function shotGroup(deps: HandlerDeps, ctx: JobContext) {
       // it is rendered again while a shot fails (docs/design/multi-shot.md#reference-mode); otherwise a voiced or
       // checked sequence is rendered once and its failing shots are made again alone
       const fromReferences = sequenceStartOf(settings, videoLimits.limits) === 'references';
+      // One continuous take its shots are cut from, when the project asks for it (docs/design/coverage.md)
+      const master = masterTakeOf(settings, videoLimits.limits);
       const renders = fromReferences
         ? settings.generation.sequenceRenders
         : voiced || qualityChecks
@@ -203,6 +231,12 @@ export async function shotGroup(deps: HandlerDeps, ctx: JobContext) {
         }
       }
       const firstFrameUri = keyframe ? await deps.media.pngDataUri(projectId, keyframe, 1920) : undefined;
+      // A master take starts as its first shot's approved storyboard frame, sent among the references
+      // (docs/design/coverage.md#the-request)
+      const startFrame =
+        master && first.board && boardState(first, docs) === 'approved' ? first.board.keyframe : null;
+      const startFrameUri = startFrame ? await deps.media.pngDataUri(projectId, startFrame, 1920) : undefined;
+      const masters = new Map<number, MasterRender>();
       const planned = shots.map((s) => s.durationSec);
       // Each segment's place and light are judged against the scene's first shot, as a single take's are
       const sceneReferences = await Promise.all(
@@ -223,22 +257,117 @@ export async function shotGroup(deps: HandlerDeps, ctx: JobContext) {
       const budget = Math.max(1, maxAttempts, renders);
       let rendered = 0;
       const renderSequence = async (index: number) => {
-        const req = compileMultiShotRequest(ctxs, {
-          firstFrameUri,
-          referenceUris: refs.referenceUris,
-          attempt: index,
-          model: settings.models.video,
-          limits: videoLimits.limits,
-          includeAudio: voiced,
-          start: fromReferences ? 'references' : 'frame',
-          referenceLabels: refs.referenceLabels.slice(0, refs.referenceUris.length),
-        });
+        const referenceLabels = refs.referenceLabels.slice(0, refs.referenceUris.length);
+        const req = master
+          ? compileMasterTakeRequest(ctxs, {
+              referenceUris: refs.referenceUris,
+              referenceLabels,
+              startFrameUri,
+              attempt: index,
+              model: settings.models.video,
+              limits: videoLimits.limits,
+              includeAudio: voiced,
+            })
+          : compileMultiShotRequest(ctxs, {
+              firstFrameUri,
+              referenceUris: refs.referenceUris,
+              attempt: index,
+              model: settings.models.video,
+              limits: videoLimits.limits,
+              includeAudio: voiced,
+              start: fromReferences ? 'references' : 'frame',
+              referenceLabels,
+            });
         const task = await deps.gateway.generateVideo(req, gatewayOptions(ctx, 'video', 'sequence', index));
         taskIds.push(task.id);
         const raw = join(dir, `sequence-${index}.mp4`);
         await deps.media.downloadTo(task.outputs![0]!.uri, raw, ctx.signal);
         const rawProbe = await deps.ff.probe(raw);
         const total = rawProbe.durationSec || planned.reduce((n, d) => n + d, 0);
+        if (master) {
+          // The take is read before any cut: where everyone is, where it is loud, what is said
+          // (docs/design/coverage.md#the-take-is-read); its own cuts, which it should not have, bound the positions
+          ctx.progress(0.8, 1, 'reading the master take');
+          const ownCuts = await detectCuts(deps, raw, total, ctx.signal);
+          const unionCast = unionCharacters;
+          const [cast, sound] = await Promise.all([
+            locateTake(deps, ctx, {
+              raw,
+              probe: rawProbe,
+              dir,
+              name: `master-${index}`,
+              cast: unionCast,
+              cuts: ownCuts,
+            }),
+            hearTake(deps, ctx, {
+              raw,
+              probe: rawProbe,
+              dir,
+              name: `master-${index}`,
+              cast: unionCast,
+              voiced,
+            }),
+          ]);
+          const covers = coversOf(
+            shots,
+            { cast, sound },
+            {
+              durationSec: total,
+              width: rawProbe.width ?? settings.resolution.width,
+              height: rawProbe.height ?? settings.resolution.height,
+            },
+            settings,
+            docs.characters,
+          );
+          masters.set(index, {
+            raw,
+            prompt: req.input[0]?.type === 'text' ? (req.input[0] as { text: string }).text : '',
+            seed: req.parameters?.seed ?? 0,
+            model: task.model,
+            taskId: task.id,
+            durationSec: total,
+            cast,
+            sound,
+          });
+          const cutByWindows = covers.some((c) => c.window !== null);
+          deps.metrics.masterTakes.inc({
+            outcome: cutByWindows || covers.every((c) => c.kind === 'whole') ? 'cut' : 'whole',
+          });
+          ctx.log.info(
+            {
+              clipId,
+              render: index,
+              located: cast?.frames.length ?? 0,
+              unlocated: cast?.failed ?? 0,
+              ownCuts: ownCuts.length,
+              lines: sound?.lines.length ?? 0,
+              music: sound?.music.length ?? 0,
+              floorDb: sound?.floorDb ?? null,
+              covers: covers.map((c) => ({
+                shot: c.shotId.slice(-4),
+                in: c.in,
+                out: c.out,
+                kind: c.kind,
+                rows: c.rows,
+                cuts: c.framing.length,
+                notes: c.notes,
+              })),
+            },
+            'cut the master take',
+          );
+          return {
+            req,
+            task,
+            raw,
+            rawProbe,
+            split: {
+              boundaries: [...covers.map((c) => c.in), total],
+              cut: 'master' as const,
+              found: shots.length - 1,
+            },
+            covers,
+          };
+        }
         const split = multiShotBoundaries(await detectCuts(deps, raw, total, ctx.signal), planned, total);
         ctx.log.info(
           {
@@ -251,7 +380,7 @@ export async function shotGroup(deps: HandlerDeps, ctx: JobContext) {
           },
           'split the render',
         );
-        return { req, task, raw, rawProbe, split };
+        return { req, task, raw, rawProbe, split, covers: null };
       };
       for (let attempt = 0; attempt < renders && rendered < budget; attempt++) {
         throwIfAborted(ctx.signal);
@@ -268,7 +397,8 @@ export async function shotGroup(deps: HandlerDeps, ctx: JobContext) {
           );
           ctx.progress(0.3, 1, `the render missed its cuts; render ${rendered + 1}/${budget}`);
         }
-        const { req, task, raw, rawProbe } = pick;
+        const { req, task, raw, rawProbe, covers } = pick;
+        const render = rendered - 1;
         const { boundaries, cut, found } = pick.split;
         // Each segment keeps its part of the sound
         const sound = voiced && rawProbe.hasAudio;
@@ -282,10 +412,28 @@ export async function shotGroup(deps: HandlerDeps, ctx: JobContext) {
         // Cut every segment, then check them four at a time: each check waits on the judge and the listener
         const cuts = shots.map((_, k) => ({
           local: join(dir, `seq-${attempt}-shot-${k}.mp4`),
-          from: k > 0 ? Math.max(0, boundaries[k]! - half) : 0,
-          to: k < shots.length - 1 ? boundaries[k + 1]! - half : boundaries[k + 1]!,
+          from: covers ? covers[k]!.in : k > 0 ? Math.max(0, boundaries[k]! - half) : 0,
+          to: covers ? covers[k]!.out : k < shots.length - 1 ? boundaries[k + 1]! - half : boundaries[k + 1]!,
         }));
-        for (const { local, from, to } of cuts)
+        // A master take's shots are cut through their windows at the film's size (docs/design/coverage.md#the-cut)
+        if (covers)
+          for (const [k, { local }] of cuts.entries()) {
+            await cutShot(deps, ctx, {
+              master: raw,
+              out: local,
+              cover: covers[k]!,
+              take: {
+                width: rawProbe.width ?? settings.resolution.width,
+                height: rawProbe.height ?? settings.resolution.height,
+              },
+              settings,
+              sound,
+            });
+            deps.metrics.coverageShots.inc({ framing: covers[k]!.kind });
+            if (covers[k]!.framing.some((i) => i.what === 'sliced' || i.what === 'headcut'))
+              deps.metrics.coverageCutFigures.inc();
+          }
+        for (const { local, from, to } of covers ? [] : cuts)
           await deps.ff.run(
             [
               '-ss',
@@ -403,6 +551,7 @@ export async function shotGroup(deps: HandlerDeps, ctx: JobContext) {
                 prompt: text,
                 seed: req.parameters?.seed ?? 0,
                 cut,
+                ...(covers ? { cover: covers[k]!, render } : {}),
               };
             } finally {
               checking.release();
@@ -422,6 +571,39 @@ export async function shotGroup(deps: HandlerDeps, ctx: JobContext) {
         );
       }
       const final = chosen ?? best.map((s) => s!);
+      // The master takes the kept segments were cut from stay on the clip (docs/design/coverage.md#the-end-state)
+      const masterIds = new Map<number, string>();
+      if (master) {
+        const kept: ClipMaster[] = [];
+        for (const index of new Set(final.flatMap((s) => (s.render === undefined ? [] : [s.render])))) {
+          const made = masters.get(index)!;
+          const doc = await keepMaster(deps, ctx, {
+            made,
+            dir,
+            name: `c${clip.index + 1}-master-${shots[0]!.index + 1}`,
+            title: docs.project.title,
+            clipId,
+            shotIds,
+            referenceCount: refs.referenceUris.length + (startFrameUri ? 1 : 0),
+          });
+          masterIds.set(index, doc.id);
+          kept.push(doc);
+        }
+        await commitAs(
+          deps,
+          ctx,
+          (tx) => {
+            const c = structuredClone(tx.require<Clip>(docPath.clip(clipId), `clip ${clipId}`));
+            const named = new Set(
+              c.shots.flatMap((s) => s.takes.flatMap((t) => (t.cover ? [t.cover.masterId] : []))),
+            );
+            // The masters a take still names, then the new ones; the oldest give way
+            c.masters = [...c.masters.filter((m) => named.has(m.id)), ...kept].slice(-CLIP_MASTERS_MAX);
+            tx.set(docPath.clip(clipId), c);
+          },
+          `Keep the master take of shots ${shots[0]!.index + 1}–${shots[shots.length - 1]!.index + 1} of clip ${clipId.slice(-4)}`,
+        );
+      }
       const startSource =
         keyframe && first.board?.keyframe.hash === keyframe.hash ? 'storyboard' : 'keyframe';
       // Every shot keeps its best segment as a take (watermark, C2PA, poster, last frame).
@@ -466,7 +648,8 @@ export async function shotGroup(deps: HandlerDeps, ctx: JobContext) {
             prompt: seg.prompt,
             seed: seg.seed,
             durationSec: done.video.durationSec ?? shot.durationSec,
-            firstFrameSource: k === 0 && keyframe ? startSource : 'none',
+            firstFrameSource:
+              k === 0 && keyframe ? startSource : k === 0 && startFrame ? 'storyboard' : 'none',
             referenceCount: refs.referenceUris.length,
             lastFrameSource: null,
             motionReference: null,
@@ -478,6 +661,8 @@ export async function shotGroup(deps: HandlerDeps, ctx: JobContext) {
           contentCredentials: done.contentCredentials,
           characters: shotCtx.characters,
           elements: shotCtx.elements ?? [],
+          cover:
+            seg.cover && seg.render !== undefined ? takeCover(masterIds.get(seg.render)!, seg.cover) : null,
           audio: spoken
             ? takeAudio(
                 {
@@ -548,6 +733,74 @@ export async function shotGroup(deps: HandlerDeps, ctx: JobContext) {
     ).catch(() => undefined);
     throw err;
   }
+}
+
+/**
+ * Stores a master take as the model made it (watermarked like every video the studio keeps) and returns its record
+ * (docs/design/coverage.md#the-end-state).
+ */
+async function keepMaster(
+  deps: HandlerDeps,
+  ctx: JobContext,
+  input: {
+    made: MasterRender;
+    dir: string;
+    name: string;
+    title: string;
+    clipId: string;
+    shotIds: string[];
+    referenceCount: number;
+  },
+): Promise<ClipMaster> {
+  const projectId = ctx.job.projectId;
+  const { made, dir, name, clipId } = input;
+  const settings = (await deps.projects.docs(projectId)).project.settings;
+  const id = newId('take');
+  const watermarkId = settings.watermark.enabled ? await deps.watermark.allocateId() : null;
+  let stored = made.raw;
+  if (watermarkId) {
+    stored = join(dir, `${name}-marked.mp4`);
+    // A light encode: the shots that are cut again later are cut from this file
+    await deps.watermark.embedVideo(made.raw, stored, {
+      id: watermarkId,
+      title: `${input.title} · ${name}`,
+      crf: 14,
+      preset: 'veryfast',
+      signal: ctx.signal,
+    });
+  }
+  let video = await deps.media.putFile(projectId, stored, { kind: 'masters', name, mime: 'video/mp4' });
+  video = await withPoster(deps, projectId, stored, video, ctx.signal);
+  if (watermarkId)
+    await deps.watermark.register({
+      id: watermarkId,
+      projectId,
+      asset: { kind: 'master', id, clipId },
+      media: { path: video.path, hash: video.hash },
+      embed: {
+        width: video.width ?? 0,
+        height: video.height ?? 0,
+        strength: deps.watermark.params.strength,
+        pair: deps.watermark.params.pair,
+      },
+    });
+  return {
+    id,
+    video,
+    shotIds: input.shotIds,
+    jobId: ctx.job.id,
+    createdAt: new Date().toISOString(),
+    request: {
+      videoModel: made.model || undefined,
+      prompt: made.prompt,
+      seed: made.seed,
+      durationSec: made.durationSec,
+      referenceCount: input.referenceCount,
+    },
+    gatewayTaskIds: [made.taskId],
+    cast: made.cast,
+    sound: made.sound,
+  };
 }
 
 async function markShots(

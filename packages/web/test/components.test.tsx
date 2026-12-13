@@ -1,4 +1,4 @@
-import { evaluateWorkflow, type Job } from '@rideo/shared';
+import { evaluateWorkflow, type Job, newId, TakeCoverSchema } from '@rideo/shared';
 import * as f from '@rideo/shared/testing';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
@@ -9,7 +9,7 @@ import { JobRow } from '../src/components/JobProgress';
 import { Badge, Dialog } from '../src/components/ui';
 import { WorkflowStepper } from '../src/components/WorkflowStepper';
 import { LoginPage } from '../src/features/account/LoginPage';
-import { LineageBadge, MultiShotBadge } from '../src/features/clips/TakeActions';
+import { CoverBadge, LineageBadge, MultiShotBadge } from '../src/features/clips/TakeActions';
 
 afterEach(cleanup);
 
@@ -229,6 +229,53 @@ describe('take badges', () => {
       />,
     );
     expect(screen.getByTestId('take-lineage').textContent).toBe('extended +2s');
+  });
+
+  it('says how a take cut from a master is framed, and warns when it cuts a figure or is soft (docs/design/coverage.md#the-checks)', () => {
+    const mira = f.character({ name: 'Mira' });
+    const take = f.readyShot([mira]).takes[0]!;
+    const { container, rerender } = render(<CoverBadge take={take} />);
+    expect(container.textContent).toBe('');
+    const cover = TakeCoverSchema.parse({ masterId: newId('take'), in: 2, out: 6.5 });
+    rerender(<CoverBadge take={{ ...take, cover }} />);
+    expect(screen.getByTestId('take-cover').textContent).toBe('whole frame');
+    expect(screen.getByTestId('take-cover').getAttribute('title')).toContain('2.0–6.5 s');
+    const window = TakeCoverSchema.parse({
+      ...cover,
+      window: { from: { x: 0.3, y: 0.1, w: 0.7, h: 0.7 } },
+      rows: 756,
+      notes: ['Ben stands too close to be left out: framed with Mira'],
+    });
+    rerender(<CoverBadge take={{ ...take, cover: window }} characters={{ [mira.id]: mira }} />);
+    expect(screen.getByTestId('take-cover').textContent).toBe('window · 756 rows');
+    expect(screen.getByTestId('take-cover').className).not.toContain('warning');
+    expect(screen.getByTestId('take-cover').getAttribute('title')).toContain('stands too close');
+    rerender(
+      <CoverBadge
+        take={{
+          ...take,
+          cover: {
+            ...window,
+            framing: [{ characterId: mira.id, what: 'headcut', detail: '', share: 0.4, at: 3 }],
+          },
+        }}
+        characters={{ [mira.id]: mira }}
+      />,
+    );
+    expect(screen.getByTestId('take-cover').className).toContain('warning');
+    expect(screen.getByTestId('take-cover').getAttribute('title')).toContain('cuts the head of Mira');
+    rerender(
+      <CoverBadge
+        take={{
+          ...take,
+          cover: { ...window, rows: 480, window: { ...window.window!, to: { x: 0, y: 0, w: 1, h: 1 } } },
+        }}
+      />,
+    );
+    expect(screen.getByTestId('take-cover').textContent).toBe('push · 480 rows');
+    expect(screen.getByTestId('take-cover').className).toContain('warning');
+    rerender(<LineageBadge take={{ ...take, derivedFrom: { takeId: 'tk_parent', op: 'recut' } }} />);
+    expect(screen.getByTestId('take-lineage').textContent).toBe('cut again');
   });
 });
 

@@ -48,6 +48,7 @@ import {
   ScreenplayPatchInputSchema,
   SelectTakeInputSchema,
   SelectVoiceInputSchema,
+  ShotRecutInputSchema,
   ShotUpdateInputSchema,
   StoryboardGenerateInputSchema,
   SuggestionDecisionsInputSchema,
@@ -754,6 +755,20 @@ export function registerRoutes(app: FastifyInstance, studio: Studio): void {
       },
     );
   });
+  // A shot cut again from its scene's master take (docs/design/coverage.md#cutting-a-shot-again)
+  app.post('/api/projects/:id/clips/:clipId/shots/:shotId/recut', async (req, reply) =>
+    reply
+      .code(202)
+      .send(
+        await studio.clips.recutShot(
+          actor(),
+          pid(req),
+          p(req, 'clipId'),
+          p(req, 'shotId'),
+          parse(ShotRecutInputSchema, req.body),
+        ),
+      ),
+  );
   // Take edits and extensions (docs/design/take-editing.md)
   app.post('/api/projects/:id/clips/:clipId/shots/:shotId/takes/:takeId/edit', async (req, reply) =>
     reply

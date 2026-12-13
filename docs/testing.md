@@ -83,6 +83,19 @@ RIDEO_TEST_WEBDAV_URL=http://rideo:rideo@localhost:8080/ npx vitest run --projec
   on the primary and free tracks with their graph, detached audio, mirror and key with their graph, the color tables,
   hue matrix and vignette, xfade's dip weights, slides, the circle and its 16-stop gradient, the wipe's edge, snap
   targets, spans and edit points, a freeze and the new transitions in EDL, XML, FCPXML and back from OTIO).
+- **shared, master takes and coverage** (`coverage.test.ts`): the framing states of a figure in a window (in, framed,
+  edge, clipped, sliced, head cut, feet cut by the take's own frame in head heights), figures between located frames
+  and never across a take's own cut, the lint over a shot's time, the solver (the tightest window within the cap that
+  cuts nobody, a neighbour who stands too close framed with the subject, none when a subject is at the edge), the rows
+  behind a window, the cut's filter strings (whole, still, moving with the frame counter from 1, sharpening in
+  proportion), cuts kept clear of heard lines and moved into gaps in the sound, `planCoverage` (wides whole, a close
+  shot a window, near-identical windows merged, a long hold a slow push), the master request (the beats with their
+  times, the lines with their punctuation, the start frame named, the camera locked), the settings and documents, the
+  sound's islands and floor, a recut.
+- **shared, the yardstick** (`feedback.test.ts`): sampled answers averaged with the words of the nearest and the spread
+  of each score; the blow-ups and the figures a frame cuts from the takes' covers, and their issues; under the anchored
+  rubric the film's storytelling and editing from the film review and the rest from the scenes; the settings and the
+  document's defaults.
 - **shared, continuity and feedback** (`continuity.test.ts`, `feedback.test.ts`): version 1 prompts byte-identical to
   before; version 2 keyframe and video prompts (the scene line, the continuation, compact identities, voices in the
   same words every time, `No dialogue.`, the music line, physics, exclusions in the text and a negative prompt cut at
@@ -549,6 +562,15 @@ starts, a file or a folder (by its newest file) more than a day old removed and 
   rendered again (`sequenceRenders: 2`) when a muffled line fails a segment, every shot passing and none made again
   alone; rendered once and kept whole, a shot that fails physics keeps its segment with the failure on its report and
   no shot is made alone.
+- **Master takes and coverage** (`coverage.test.ts`): on `mock-happywan-v1` with `sceneTake: master`, a scene is
+  one request with the camera locked and no frame, the take is kept on the clip with its cast located and its sound
+  read, and every shot's take is cut from it (contiguous seconds, the wide a slow push, the close shot a window that
+  holds its character's head and leaves the other out); heard lines move the cuts; a shot cut again from its master
+  (whole frame, other seconds, its subjects), a window that cuts a figure refused unless forced, a take of its own
+  refused; the anchored yardstick end to end: the scene review before the edit and the export's feedback read the
+  blow-ups, each scene watched twice as video, the scores from the scenes, the spread metric.
+  `cover-cut.test.ts` runs the cut's filters on native ffmpeg: a window's seconds, size and sound, a sub-pixel pan
+  that moves evenly every frame, the sound's islands and floor, the located frame padded to 1000×1000.
 - **Post audio** (`post-audio.test.ts`): an assembled cut ducks under its TTS lines; *score* lays one generated
   cue per scene (the direction reaches the prompt, instrumental requests); *effects* puts one spot per take on the
   Effects track after the Dialogue track through the mock's ElevenLabs sound generation; an export at broadcast
@@ -751,7 +773,8 @@ when a new stack starts. Specs:
 | `elements.spec.ts` | (desktop and mobile) the screenplay's location in the Elements view → generate, approve, lock; add a prop and link it to a scene in the Story view |
 | `provenance.spec.ts` | (desktop and mobile) uploading a likeness opens the consent dialog; a real person needs subject, grantor and date and marks the character; the disclosure setting labels the export; the export card and the public Verify page show the Content Credentials |
 | `responsive.spec.ts` | every main view on mobile: no horizontal overflow, navigation reachable, primary actions visible; the project header at 360, 390, 412, 640, 768, 1024 and 1440 px (device pixel ratio 1), on the main studio (auth none) and signed in on the accounts studio (OIDC, an administrator), with a long and a short title, on main and on a long-named branch: the title never wider than its text and never under 48 px (all of it when shorter), the stage badge whole from 640 px and hidden below, the branch badge's whole icon with the branch named in its tooltip, no box over another or off the screen, no sideways scroll; below 768 px the Library, Brand kits and Settings under More, from 768 px in the header |
-| `feedback.spec.ts` | (desktop and mobile) the project settings' continuity controls (dialogue level B1, continuity-aware prompts, quality checks, feedback after each export); a story export's feedback on its card (overall score, dimension bars, summary); *Show feedback*: scenes, an issue's *Play from here* seeking the export, a `regenerate_shot` recommendation applied (the shot regenerating, the recommendation marked applied) and another dismissed, the retrospective, the report download; no sideways scroll on phones |
+| `coverage.spec.ts` | (desktop and mobile) the project settings' Coverage controls (a scene's take, the largest punch-in, sharpening, the slow push; the window's controls off for shots one after another) and the review's yardstick (the rubric, each scene's video watched, the watches averaged), saved and read back; a scene made as one master take on the mock's HappyWan: every take's cover on its card, the close shot a window with its rows, *Frame again* to the whole frame cutting a selected take marked *cut again* with no generation; no sideways scroll |
+| `feedback.spec.ts` | (desktop and mobile) the project settings' continuity controls (dialogue level B1, continuity-aware prompts, quality checks, feedback after each export); a story export's feedback on its card (overall score, dimension bars, summary, watched as video on the anchored rubric three times a scene); *Show feedback*: scenes, an issue's *Play from here* seeking the export, a `regenerate_shot` recommendation applied (the shot regenerating, the recommendation marked applied) and another dismissed, the retrospective, the report download; no sideways scroll on phones |
 | `insights.spec.ts` | (desktop and mobile) the Insights view of a generated project: cost (with `RIDEO_PRICES` on the stack) by model and job kind, the story's model calls without a price counted in a warning whose noun and verb agree with the count, times per job kind, take quality, the feedback score and the retrospective; the studio's telemetry reaching `/metrics` (`rideo_web_vitals_seconds`), its request finished, not reported as failed (the `204` read to the end); no sideways scroll on phones |
 | `settings.spec.ts` | (desktop and mobile, each on a studio of its own) without a gateway the dashboard says AI is off; Settings: sections and search, a locked value, the gateway tested, an invalid value refused under its field and its section opened, the gateway saved and applied (the dashboard and the live channel follow without a reload, a film can be started); the text model's API base URL and API key set with the gateway's admin token, registered in the mock gateway (the card says so, the vision card shares the key, **Test** answers), the key replaced and removed; then the gateway cleared again; no horizontal scroll |
 | `browser-storage.spec.ts` | (desktop and mobile, on the studio without WebDAV and gateway) a project kept in IndexedDB with its upload and poster; its project file downloaded; deleted and imported back; imported again as a copy; still there after a reload. Desktop: analysis by rules (the footage's gap in its sound suggested as "Tighten the 2.5s pause"), auto edit and an export rendered in the tab, the export stored in the browser and served by the service worker from IndexedDB |

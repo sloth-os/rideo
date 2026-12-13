@@ -40,6 +40,8 @@ const STATUS: Record<ErrorCode, number> = {
   desk_unavailable: 503,
   desk_failed: 502,
   library_conflict: 412,
+  coverage_no_master: 409,
+  coverage_cuts_a_figure: 422,
   internal_error: 500,
 };
 

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { ActorSchema, IdSchema, IsoDateSchema } from './common';
-import { FeedbackFramingSchema, FeedbackMovementSchema } from './feedback';
+import { FeedbackFramingSchema, FeedbackMovementSchema, ReviewRubricSchema } from './feedback';
 
 /** The stages an AI review gates (docs/design/ai-review.md). */
 export const REVIEW_STAGES = ['screenplay', 'cast', 'previz', 'storyboard', 'cut'] as const;
@@ -60,9 +60,17 @@ export const ReviewSettingsSchema = z.object({
   extensions: z.boolean().default(false),
   /**
    * Judge answers a screenplay, cast or storyboard review averages, each dimension by its mean
-   * (docs/design/ai-review.md#the-verdict): 1 in the schema, 3 for new projects.
+   * (docs/design/ai-review.md#the-verdict): 1 in the schema, 3 for new projects. Also the watches of each scene and
+   * the film reviews an export's feedback averages (docs/design/feedback.md#watched-more-than-once).
    */
   judgeSamples: z.number().int().min(1).max(5).default(1),
+  /** The yardstick of the scene and film reviews: `stock` in the schema, `anchored` for new projects. */
+  rubric: ReviewRubricSchema.default('stock'),
+  /**
+   * An export's feedback watches each scene's video, not only its stills
+   * (docs/design/feedback.md#how-a-film-is-watched): off in the schema, on for new projects.
+   */
+  watchScenes: z.boolean().default(false),
   /**
    * Screenplay drafts written at once, the one its review scores higher kept
    * (docs/design/first-pass.md#two-drafts-the-better-kept): 1 in the schema, 2 for new projects.

@@ -14,6 +14,7 @@ import {
   fixOutcome,
   madeFixes,
   meanAttempts,
+  measuredPicture,
   mergeSceneOutputs,
   overallScore,
   plural,
@@ -39,6 +40,7 @@ type Watched = Pick<
   | 'recommendations'
   | 'watched'
   | 'heard'
+  | 'rubric'
   | 'verdict'
 >;
 
@@ -177,7 +179,13 @@ async function watch(
   const at = ordered.findIndex((c) => c.id === clipId);
   const neighbours = { previous: ordered[at - 1]?.id ?? null, next: ordered[at + 1]?.id ?? null };
   const durationSec = spans.at(-1)!.end;
-  const signals = FeedbackSignalsSchema.parse({ durationSec });
+  // The export feedback's yardstick, with what was measured on the takes' full-size picture
+  // (docs/design/feedback.md#the-yardstick)
+  const rubric = docs.project.settings.review.rubric;
+  const signals = FeedbackSignalsSchema.parse({
+    durationSec,
+    ...measuredPicture(spans, docs.clips, docs.characters),
+  });
   // The scene as one video: the picture watched by the vision model, the sound heard by the audio-visual model
   const { width, height } = docs.project.settings.resolution;
   const video = await sceneTakesVideo(
@@ -191,7 +199,9 @@ async function watch(
     ctx.log.warn({ clipId, err: (err as Error).message.slice(0, 300) }, 'could not cut the scene video');
     return null;
   });
-  const base = sceneInput(docs, clipId, spans, neighbours, signals);
+  const base = sceneInput(docs, clipId, spans, neighbours, signals, false, {
+    measured: rubric === 'anchored',
+  });
   const round2 = (n: number) => Math.round(n * 100) / 100;
   const where = (i: number) => ({ from: round2(spans[i]!.start), to: round2(spans[i]!.end) });
   const pictureInput = {
@@ -201,7 +211,7 @@ async function watch(
   };
   const listen = !!video && !!deps.llm.omni && files.some((f) => f.hasAudio);
   const [seen, heard] = await Promise.allSettled([
-    deps.llm.feedbackScene(pictureInput, strips, ctx.signal, video ?? undefined),
+    deps.llm.feedbackScene(pictureInput, strips, ctx.signal, video ?? undefined, rubric),
     listen
       ? deps.llm.feedbackListen(
           { ...sceneInput(docs, clipId, spans, neighbours, signals, true), stage: 'takes' },
@@ -244,6 +254,7 @@ async function watch(
     scores,
     watched,
     heard: !!heardOut,
+    rubric,
     verdict: clipReviewVerdict(
       { overall, scores, issues },
       docs.project.settings.review.sceneThreshold,
@@ -293,6 +304,7 @@ export async function clipReview(deps: HandlerDeps, ctx: JobContext) {
           scores: r.scores,
           watched: r.watched,
           heard: r.heard,
+          rubric: r.rubric,
           verdict: r.verdict,
           summary: r.summary,
           issues: r.issues,

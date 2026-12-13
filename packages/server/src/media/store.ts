@@ -71,7 +71,9 @@ export type MediaKind =
   /** The 3D-Editor desk's opaque states (docs/design/director-desk.md#the-desk-state). */
   | 'desk'
   /** A video made for a model and handed over as a public link (docs/design/public-links.md#videos-to-models). */
-  | 'links';
+  | 'links'
+  /** A scene's master take, kept as the model made it (docs/design/coverage.md). */
+  | 'masters';
 
 export interface PutOptions {
   kind: MediaKind;

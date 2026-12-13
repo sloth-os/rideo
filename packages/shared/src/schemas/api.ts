@@ -16,7 +16,9 @@ import {
   StartFrameSchema,
 } from './clip';
 import { AspectRatioSchema, IdSchema } from './common';
+import { CoverWindowSchema } from './coverage';
 import { ElementKindSchema, ElementReferenceViewSchema } from './element';
+import { ReviewRubricSchema } from './feedback';
 import {
   DeliveryAspectSchema,
   DeliveryFormatSchema,
@@ -38,6 +40,7 @@ import {
   PrevizVideoGuideSchema,
   ProjectKindSchema,
   PromptVersionSchema,
+  SceneTakeSchema,
   SequenceStartSchema,
 } from './project';
 import { ResourceKindSchema, ResourceRoleSchema } from './resource';
@@ -131,10 +134,20 @@ export const ProjectSettingsPatchSchema = z
         /** docs/design/multi-shot.md#reference-mode */
         sequenceStart: SequenceStartSchema,
         sequenceRenders: z.number().int().min(1).max(3),
+        /** docs/design/coverage.md */
+        sceneTake: SceneTakeSchema,
         /** docs/design/continuity.md#prompt-version */
         promptVersion: PromptVersionSchema,
         enhancePrompt: z.boolean().nullable(),
         modelMusic: z.boolean(),
+      })
+      .partial(),
+    /** docs/design/coverage.md#settings */
+    coverage: z
+      .object({
+        maxPunch: z.number().min(1).max(3),
+        sharpen: z.number().min(0).max(1.5),
+        push: z.boolean(),
       })
       .partial(),
     batch: z
@@ -167,6 +180,10 @@ export const ProjectSettingsPatchSchema = z
         judgeSamples: z.number().int().min(1).max(5),
         /** docs/design/first-pass.md#two-drafts-the-better-kept */
         screenplayDrafts: z.number().int().min(1).max(3),
+        /** docs/design/feedback.md#the-yardstick */
+        rubric: ReviewRubricSchema,
+        /** docs/design/feedback.md#how-a-film-is-watched */
+        watchScenes: z.boolean(),
       })
       .partial(),
     watermark: z.object({ enabled: z.boolean() }).partial(),
@@ -407,6 +424,26 @@ export const ShotUpdateInputSchema = z
   })
   .partial();
 export type ShotUpdateInput = z.infer<typeof ShotUpdateInputSchema>;
+
+/**
+ * `POST …/shots/:shotId/recut` and MCP `shot_recut` (docs/design/coverage.md#cutting-a-shot-again): who the shot is of
+ * (the window is solved again), or an explicit window (null: the whole frame), and other seconds of the master.
+ */
+export const ShotRecutInputSchema = z
+  .object({
+    subjects: z.array(IdSchema).min(1).max(12).optional(),
+    window: CoverWindowSchema.nullable().optional(),
+    in: z.number().nonnegative().max(3600).optional(),
+    out: z.number().positive().max(3600).optional(),
+    /** Cut it even though the frame cuts a figure. */
+    force: z.boolean().optional(),
+  })
+  .refine((v) => !(v.subjects && v.window !== undefined), 'give the subjects or a window, not both')
+  .refine(
+    (v) => v.subjects !== undefined || v.window !== undefined || v.in !== undefined || v.out !== undefined,
+    'say what changes: the subjects, the window, or the seconds',
+  );
+export type ShotRecutInput = z.infer<typeof ShotRecutInputSchema>;
 
 /** Take edits and extensions (docs/design/take-editing.md). */
 export const TakeEditInputSchema = z.object({

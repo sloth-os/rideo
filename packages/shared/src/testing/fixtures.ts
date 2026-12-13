@@ -187,6 +187,7 @@ export function take(overrides: Partial<Take> = {}): Take {
     override: null,
     durationSec: 5,
     focus: null,
+    cover: null,
     ...overrides,
   };
 }
@@ -249,6 +250,7 @@ export function clip(overrides: Partial<Clip> = {}): Clip {
     deskState: null,
     previz: null,
     plate: null,
+    masters: [],
     ...overrides,
   };
 }

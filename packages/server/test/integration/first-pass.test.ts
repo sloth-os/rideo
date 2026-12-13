@@ -36,6 +36,13 @@ describe('the first pass', () => {
     expect(created.settings.consistency).toMatchObject({ stagingReasoning: 'short' });
     // and render again a sequence whose split missed its cuts (docs/design/multi-shot.md#splitting-and-verification)
     expect(created.settings.generation).toMatchObject({ rerenderMissedCuts: true });
+    // and film a scene as one master take its shots are cut from, on a model that plays a scene from references
+    // (docs/design/coverage.md#settings)
+    expect(created.settings.generation).toMatchObject({ sequenceStart: 'references', sceneTake: 'master' });
+    expect(created.settings.coverage).toEqual({ maxPunch: 2, sharpen: 0.7, push: true });
+    // and review scenes and the film on the yardstick anchored on finished films, each scene watched as video
+    // (docs/design/feedback.md#the-yardstick)
+    expect(created.settings.review).toMatchObject({ rubric: 'anchored', watchScenes: true });
     expect(created.settings.storyboard).toMatchObject({ sheet: false });
     const reviewCalls = async () => {
       const line = (await (await fetch(`${stack.url}/metrics`)).text())

@@ -14,8 +14,10 @@ import {
   type FeedbackRetake,
   type FeedbackScores,
   type FeedbackSignals,
+  type FeedbackSpread,
   HEARD_DIMENSION_IDS,
   type RetrospectiveItem,
+  type ReviewRubric,
   type SceneFeedback,
   VISION_DIMENSION_IDS,
 } from '../schemas/feedback';
@@ -329,6 +331,30 @@ export function signalIssues(signals: FeedbackSignals, spans: FeedbackShotSpan[]
       shot: null,
       source: 'signal',
     });
+  // What the stills cannot show, measured on the full-size picture (docs/design/feedback.md#the-yardstick)
+  for (const x of signals.soft ?? [])
+    if (x.rows < SOFT_ROWS)
+      out.push({
+        dimension: 'realism',
+        severity: 'major',
+        title: `Soft picture: ${x.rows} rows behind the frame`,
+        detail: `${x.shot} is a blow-up of part of its take, with ${x.rows} rows of real picture on the scale of a 1080-row film: it looks soft beside the shots around it. Frame it wider, or make its take at a larger size.`,
+        start: x.start,
+        end: x.end,
+        ...pin(x.start),
+        source: 'signal',
+      });
+  for (const c of signals.cutOff ?? [])
+    out.push({
+      dimension: 'cinematography',
+      severity: 'major',
+      title: c.what === 'headcut' ? `The frame cuts ${c.who}’s head` : `The frame slices ${c.who}`,
+      detail: `${c.what === 'headcut' ? 'An edge passes through the head' : 'An edge passes through the body or cuts the feet off'} for ${Math.round(c.share * 100)}% of ${c.shot}. Frame the shot again from its master take.`,
+      start: c.start,
+      end: c.end,
+      ...pin(c.start),
+      source: 'signal',
+    });
   for (const m of signals.dialogue?.missing ?? [])
     out.push({
       dimension: 'dialogue',
@@ -469,7 +495,79 @@ export interface SceneReview {
   output: FeedbackSceneOutput | null;
   /** Watched as a video with its sound (an audio-visual model). */
   listened?: boolean;
+  /** How far the watches were apart on each dimension, when it was watched more than once. */
+  spread?: FeedbackSpread;
   error?: string;
+}
+
+/** The dimensions a film review judges itself under the anchored rubric; the others are the scenes' means. */
+export const FILM_JUDGED: readonly FeedbackDimension[] = ['storytelling', 'editing'];
+
+const round1 = (v: number) => Math.round(v * 10) / 10;
+
+/**
+ * Several answers to one review as one (docs/design/feedback.md#watched-more-than-once): every score the mean of the
+ * answers that give it, the words of the answer nearest that mean, and how far the answers were apart on each score
+ * (highest less lowest). One answer is itself, with no spread.
+ */
+export function meanOfAnswers<T extends { scores: VisionScores }>(
+  answers: T[],
+): { answer: T; spread: FeedbackSpread } | null {
+  if (!answers.length) return null;
+  if (answers.length === 1) return { answer: answers[0]!, spread: {} };
+  const mean: Record<string, number> = {};
+  const spread: FeedbackSpread = {};
+  for (const d of HEARD_DIMENSION_IDS) {
+    const xs = answers
+      .map((a) => (a.scores as Record<string, number | undefined>)[d])
+      .filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+    if (!xs.length) continue;
+    mean[d] = Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 100) / 100;
+    if (xs.length > 1) spread[d] = round1(Math.max(...xs) - Math.min(...xs));
+  }
+  const distance = (a: T) =>
+    Object.entries(mean).reduce((n, [d, m]) => {
+      const v = (a.scores as Record<string, number | undefined>)[d];
+      return n + (typeof v === 'number' ? (v - m) ** 2 : 100);
+    }, 0);
+  const nearest = answers.reduce((best, a) => (distance(a) < distance(best) ? a : best));
+  return { answer: { ...nearest, scores: { ...nearest.scores, ...mean } }, spread };
+}
+
+/** Under this many rows of real picture behind its frame, a shot is visibly soft beside whole-frame shots. */
+export const SOFT_ROWS = 540;
+
+/**
+ * What was measured on the full-size picture of the cut's shots, from their takes' covers
+ * (docs/design/coverage.md#the-checks): the shots that are blow-ups, with the rows of the take behind the frame, and
+ * the figures a frame cuts. A take that is a render of its own carries no cover and is not listed.
+ */
+export function measuredPicture(
+  spans: readonly FeedbackShotSpan[],
+  clips: Record<string, Clip>,
+  characters: Record<string, Character>,
+): Pick<FeedbackSignals, 'soft' | 'cutOff'> {
+  const soft: FeedbackSignals['soft'] = [];
+  const cutOff: FeedbackSignals['cutOff'] = [];
+  for (const span of spans) {
+    const take = clips[span.clipId]?.shots
+      .find((s) => s.id === span.shotId)
+      ?.takes.find((t) => t.id === span.takeId);
+    const cover = take?.cover;
+    if (!cover) continue;
+    const at = { shot: span.label, start: span.start, end: span.end };
+    if (cover.rows < 1080) soft.push({ ...at, rows: cover.rows });
+    for (const issue of cover.framing) {
+      if (issue.what !== 'headcut' && issue.what !== 'sliced') continue;
+      cutOff.push({
+        ...at,
+        who: (issue.characterId && characters[issue.characterId]?.name) || 'someone',
+        what: issue.what,
+        share: issue.share,
+      });
+    }
+  }
+  return { soft: soft.slice(0, 500), cutOff: cutOff.slice(0, 500) };
 }
 
 const SEVERITY_RANK: Record<FeedbackIssue['severity'], number> = { critical: 0, major: 1, minor: 2 };
@@ -540,9 +638,24 @@ export function assembleFeedback(input: {
   film: FeedbackFilmOutput | null;
   signals: FeedbackSignals;
   retrospective: RetrospectiveItem[];
+  /**
+   * `anchored` (docs/design/feedback.md#the-yardstick): the film's storytelling and editing are the film review's, its
+   * other picture scores the scenes' means, weighted by their length.
+   */
+  rubric?: ReviewRubric;
+  /** How far the film reviews were apart, when the film was reviewed more than once. */
+  filmSpread?: FeedbackSpread;
 }): Pick<
   Feedback,
-  'scores' | 'overall' | 'summary' | 'strengths' | 'scenes' | 'issues' | 'recommendations' | 'retrospective'
+  | 'scores'
+  | 'overall'
+  | 'summary'
+  | 'strengths'
+  | 'scenes'
+  | 'issues'
+  | 'recommendations'
+  | 'retrospective'
+  | 'spread'
 > {
   const sceneDocs: SceneFeedback[] = input.scenes.map((s) => ({
     clipId: s.clipId,
@@ -551,6 +664,7 @@ export function assembleFeedback(input: {
     start: s.start,
     end: s.end,
     scores: s.output ? visionScores(s.output.scores, s.listened) : {},
+    spread: s.spread ?? {},
     summary: s.output?.summary ?? '',
     ...(s.error ? { error: s.error.slice(0, 1000) } : {}),
   }));
@@ -618,9 +732,24 @@ export function assembleFeedback(input: {
         ? Math.round((parts.reduce((a, b) => a + b, 0) / parts.length) * 10) / 10
         : null;
     } else if (d.id === 'dialogue') scores.dialogue = sceneMean(sceneDocs, 'dialogue');
+    // Anchored: the film review judges the arc and the pace; what weighs the scenes is their mean
+    else if (input.rubric === 'anchored' && !FILM_JUDGED.includes(d.id))
+      scores[d.id] = sceneMean(sceneDocs, d.id) ?? filmScores[d.id] ?? null;
     else scores[d.id] = filmScores[d.id] ?? sceneMean(sceneDocs, d.id);
   }
   const overall = weightedOverall(scores);
+  // How far the samples were apart: the film reviews' on what they judge, the scenes' mean spread on the rest
+  const spread: FeedbackSpread = {};
+  for (const d of FEEDBACK_DIMENSIONS) {
+    const ofFilm = input.filmSpread?.[d.id];
+    const ofScenes = sceneMean(
+      sceneDocs.map((s) => ({ ...s, scores: s.spread })),
+      d.id,
+    );
+    const judged = input.rubric !== 'anchored' || FILM_JUDGED.includes(d.id);
+    const v = d.id === 'dialogue' || d.id === 'sound' || !judged ? ofScenes : (ofFilm ?? null);
+    if (typeof v === 'number') spread[d.id] = v;
+  }
 
   // Recommendations: the scenes' (with their shot's issues) and the film's.
   type RecDraft = Omit<FeedbackRecommendation, 'id' | 'status'> & { order: number };
@@ -712,6 +841,7 @@ export function assembleFeedback(input: {
     issues: issues.slice(0, 1000),
     recommendations,
     retrospective: [...input.retrospective, ...lessons].slice(0, 60),
+    spread,
   };
 }
 

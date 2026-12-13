@@ -92,6 +92,13 @@ model's sequences start from references (`sequenceStartOf`; a model that takes b
   average (continuity 4.7) and the five put together from two or three renders 6.42 (continuity 4.8), for twice
   the renders ([measured](first-pass.md#the-hiking-film-in-the-studio-december-11-2026)).
 
+**As a master take.** With `settings.generation.sceneTake: 'master'` (`cuts` in the schema, `master` for new projects)
+the request in reference mode is not the shots one after another but one continuous take of the whole scene from a
+locked camera, its beats with their times, and each shot is cut from it as a window and a time range: every hook-up
+is the same performance. The groups are planned over all of a clip's shots, up to `MASTER_GROUP_MAX_SHOTS`, and a
+shot that fails its checks re-renders its whole master. The take, the editor step that reads it and the cut are
+[coverage](coverage.md); its segments carry `take.request.multiShot.cut: 'master'` and `take.cover`.
+
 Measured on HappyWan; Wan 3.0 takes the same request (references, `Image N`, up to 30 s) but was not measured this
 way: a project on Wan 3.0 can keep `frame`. A scene's request is long (the hiking film's: 14,000–21,500 characters
 for 6 to 11 shots, under HappyWan's 25,000) and slow: with four at once, HappyWan took 19 to 21 minutes a scene, past
@@ -225,7 +232,7 @@ segments checked one after another made a scene take 30 minutes against 16 for s
 `rideo_sequence_segments_total{outcome}` counts the segments that passed and failed.
 
 Each segment becomes a take of its shot, finished like any take (watermark, C2PA, poster, last frame), with
-`take.request.multiShot = {index, of, cut: 'detected' | 'planned'}` and the group's task. TTS dialogue is spoken per
+`take.request.multiShot = {index, of, cut: 'detected' | 'aligned' | 'planned' | 'master'}` and the group's task. TTS dialogue is spoken per
 shot and attached as `take.audio` (lip sync `none`); the Dialogue track plays it.
 
 ## Surfaces
@@ -233,7 +240,9 @@ shot and attached as `take.audio` (lip sync `none`); the Dialogue track plays it
 Nothing new to call: `POST …/clips/:clipId/generate` (and the batch) choose groups. `settings.generation.multiShot`
 (`auto` | `off`) turns it off per project, `settings.generation.rerenderMissedCuts` renders again a render whose cuts
 the split misses, `settings.generation.sequenceStart` (*A sequence on a model that takes a frame or references*) and
-`settings.generation.sequenceRenders` (*Renders of a scene while a shot fails*) are [reference mode](#reference-mode);
+`settings.generation.sequenceRenders` (*Renders of a scene while a shot fails*) are [reference mode](#reference-mode),
+`settings.generation.sceneTake` (*A scene's take*: shots one after another, or one master take) and the
+`settings.coverage` group are [coverage](coverage.md#settings);
 the clip review marks multi-shot takes (`shot 2 of 3`).
 
 ## Mock gateway

@@ -71,8 +71,12 @@ test('a story export is watched by itself: scores, issues, recommendations appli
   // Ready before its upload to storage; the card says so only while it lasts
   await expect(card.getByTestId('export-uploading')).toHaveCount(0, { timeout: 60_000 });
   await expect(feedback.getByTestId('feedback-score-storytelling')).toContainText('8.0');
-  // Without an audio-visual model the film is watched, not heard
-  await expect(feedback.getByTestId('feedback-heard')).toHaveText(/^Watched by /);
+  // Without an audio-visual model the film is watched, not heard; a new project's scenes are watched as video, three
+  // times each, on the anchored rubric (docs/design/feedback.md#the-yardstick)
+  await expect(feedback.getByTestId('feedback-heard')).toHaveText(/^Watched by .* as video/);
+  await expect(feedback.getByTestId('feedback-yardstick')).toHaveText(
+    ' · anchored rubric · each scene watched 3 times',
+  );
   await feedback.getByTestId('show-feedback').click();
   const dialog = page.getByTestId('feedback-dialog');
   await expect(dialog.getByTestId('feedback-video')).toBeVisible();

@@ -1,4 +1,5 @@
 import {
+  type CoverageHearOutput,
   INPUT_PREFIX,
   JUDGE_ELEMENT_REFERENCE_LABEL,
   JUDGE_FRAME_LABEL,
@@ -23,6 +24,8 @@ import {
   characterDescribe,
   clipPlan,
   consistencyJudge,
+  coverageHear,
+  coverageLocate,
   footageAnalyze,
   type LabelledImages,
   mediaDescribe,
@@ -49,6 +52,8 @@ type Part =
 export interface ChatOptions {
   /** True when this sound check hears no speech (muffleSpeech). */
   muffled?: () => boolean;
+  /** What the next hearings of a master take hear (heardLines); null: nothing. */
+  heard?: () => CoverageHearOutput | null;
   /** Called with every structured task's input, so tests can see what a task was sent. */
   onInput?: (task: string, input: unknown) => void;
 }
@@ -267,6 +272,12 @@ export function answer(req: ChatRequest, opts: ChatOptions = {}): string {
       break;
     case 'thumbnail.pick':
       out = thumbnailPick(input, imagesOf(req.parts));
+      break;
+    case 'coverage.locate':
+      out = coverageLocate(input, imagesOf(req.parts));
+      break;
+    case 'coverage.hear':
+      out = coverageHear(input, opts.heard?.() ?? null);
       break;
     case 'frame.caption':
       out = frameCaption(input, imagesOf(req.parts));

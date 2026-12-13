@@ -53,7 +53,7 @@ import { reportError, useUi } from '../../store/ui';
 import { openThreads, useReviewDialog } from '../review/ReviewHost';
 import { ClipReviewPanel } from './ClipReviewPanel';
 import { CompareDialog, DirectPanel } from './DirectPanel';
-import { LineageBadge, MultiShotBadge, TakeActions } from './TakeActions';
+import { CoverBadge, LineageBadge, MultiShotBadge, TakeActions } from './TakeActions';
 
 const LIP_SYNC = { conditioned: 'lips from the mix', pass: 'lip-synced', none: 'no lip sync' } as const;
 
@@ -334,6 +334,7 @@ function TakeTile({
           {take.variation ? <Badge testid="take-variation">v{take.variation}</Badge> : null}
           <LineageBadge take={take} />
           <MultiShotBadge take={take} />
+          <CoverBadge take={take} characters={characters} />
           {take.request.lastFrameSource ? (
             <Badge title="Ends on the chosen last frame">end frame</Badge>
           ) : null}
@@ -367,7 +368,7 @@ function TakeTile({
               compare
             </label>
           ) : null}
-          <TakeActions projectId={projectId} clip={clip} shot={shot} take={take} />
+          <TakeActions projectId={projectId} clip={clip} shot={shot} take={take} characters={characters} />
           {!selected && take.video ? (
             <Button
               size="sm"

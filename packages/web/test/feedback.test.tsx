@@ -268,6 +268,31 @@ describe('feedback on the export card (docs/design/feedback.md#surfaces)', () =>
     expect(screen.getByTestId('feedback-score-dialogue').textContent).toContain('5.0');
   });
 
+  it('names the yardstick and shows each score’s spread (docs/design/feedback.md#the-yardstick)', () => {
+    const sampled = FeedbackSchema.parse({
+      ...feedback,
+      rubric: 'anchored',
+      samples: 3,
+      watched: true,
+      spread: { storytelling: 0.8, continuity: 0 },
+      scenes: [{ ...feedback.scenes[0]!, scores: { temporal: 4, dialogue: null }, spread: { temporal: 1 } }],
+    });
+    useProject.setState({ docs: { ...useProject.getState().docs!, feedback: { [sampled.id]: sampled } } });
+    render(<FeedbackSummary e={exportDoc} projectId={useProject.getState().projectId!} />);
+    expect(screen.getByTestId('feedback-heard').textContent).toBe(
+      'Watched by gemini-3.7-flash as video · anchored rubric · each scene watched 3 times',
+    );
+    expect(screen.getByTestId('feedback-spread-storytelling').textContent).toBe('±0.4');
+    // the samples agreed: nothing to show
+    expect(screen.queryByTestId('feedback-spread-continuity')).toBeNull();
+    // a scene's scores: a dimension it was not scored on is left out, a sampled one shows its spread
+    fireEvent.click(screen.getByTestId('show-feedback'));
+    const dialog = screen.getByTestId('feedback-dialog');
+    fireEvent.click(within(dialog).getByRole('tab', { name: /Scenes/ }));
+    expect(within(dialog).getByText('Temporal consistency 4.0±0.5')).toBeTruthy();
+    expect(within(dialog).queryByText(/Dialogue and voices/)).toBeNull();
+  });
+
   it('shows a feedback written before what-changed was compared (docs/design/version-control.md#objects)', () => {
     // as stored then: no `retakes`, no `previousFeedbackId`
     const { retakes: _r, previousFeedbackId: _p, ...older } = feedback;

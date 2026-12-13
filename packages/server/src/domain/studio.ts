@@ -33,6 +33,7 @@ import { screenplayReview, screenplayRevise, storyboardReview } from '../jobs/ha
 import { clipReview } from '../jobs/handlers/clip-review';
 import { batchGenerate, clipGenerate, clipPlan } from '../jobs/handlers/clips';
 import type { HandlerDeps } from '../jobs/handlers/common';
+import { shotRecut } from '../jobs/handlers/coverage';
 import { exportFeedback } from '../jobs/handlers/feedback';
 import { exportPrepare } from '../jobs/handlers/finishing';
 import { localizeGenerate } from '../jobs/handlers/localize';
@@ -482,6 +483,7 @@ export function createStudio(
   reg('clip.sheet', clipSheet);
   reg('clip.plate', clipPlate);
   reg('take.edit', takeEdit);
+  reg('shot.recut', shotRecut);
   reg('take.extend', takeExtend);
   reg('timeline.extend', timelineExtend);
   reg('mask.generate', maskGenerate);

@@ -87,6 +87,7 @@ function SettingsDialog({
           feedback: s.feedback,
           review: s.review,
           brief: s.brief,
+          coverage: s.coverage,
         },
       });
       useUi.getState().toast('Settings saved', 'success');
@@ -259,6 +260,82 @@ function SettingsDialog({
         </div>
         <div
           className="rounded-[var(--radius-control)] border border-border p-3"
+          data-testid="coverage-settings"
+        >
+          <p className="mb-2 text-[13px] font-medium">Coverage</p>
+          <div className="space-y-1">
+            <Field label="A scene’s take (a model that plays a scene from its references; the camera locked)">
+              <Select
+                name="sceneTake"
+                value={s.generation.sceneTake}
+                onChange={(e) =>
+                  setS({
+                    ...s,
+                    generation: { ...s.generation, sceneTake: e.target.value as 'cuts' | 'master' },
+                  })
+                }
+                data-testid="scene-take"
+              >
+                <option value="master">One master take, every shot cut from it</option>
+                <option value="cuts">Its shots one after another</option>
+              </Select>
+            </Field>
+            <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2">
+              <Field label="Largest punch-in (2: half the take’s rows)">
+                <Input
+                  type="number"
+                  step={0.1}
+                  min={1}
+                  max={3}
+                  value={s.coverage.maxPunch}
+                  disabled={s.generation.sceneTake !== 'master'}
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    if (Number.isFinite(v))
+                      setS({
+                        ...s,
+                        coverage: {
+                          ...s.coverage,
+                          maxPunch: Math.min(3, Math.max(1, Math.round(v * 10) / 10)),
+                        },
+                      });
+                  }}
+                  data-testid="coverage-max-punch"
+                />
+              </Field>
+              <Field label="Sharpen a punched-in shot (0: never)">
+                <Input
+                  type="number"
+                  step={0.1}
+                  min={0}
+                  max={1.5}
+                  value={s.coverage.sharpen}
+                  disabled={s.generation.sceneTake !== 'master'}
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    if (Number.isFinite(v))
+                      setS({
+                        ...s,
+                        coverage: {
+                          ...s.coverage,
+                          sharpen: Math.min(1.5, Math.max(0, Math.round(v * 10) / 10)),
+                        },
+                      });
+                  }}
+                  data-testid="coverage-sharpen"
+                />
+              </Field>
+            </div>
+            {toggle(
+              'A long hold on the whole frame becomes a slow push toward who is in it',
+              s.coverage.push,
+              (v) => setS({ ...s, coverage: { ...s.coverage, push: v } }),
+              'coveragePush',
+            )}
+          </div>
+        </div>
+        <div
+          className="rounded-[var(--radius-control)] border border-border p-3"
           data-testid="continuity-settings"
         >
           <p className="mb-2 text-[13px] font-medium">Continuity and quality</p>
@@ -426,6 +503,44 @@ function SettingsDialog({
               s.feedback.auto,
               (v) => setS({ ...s, feedback: { auto: v } }),
               'feedbackAuto',
+            )}
+            <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2" data-testid="review-yardstick">
+              <Field label="Scenes and the film are scored">
+                <Select
+                  value={s.review.rubric}
+                  onChange={(e) =>
+                    setS({ ...s, review: { ...s.review, rubric: e.target.value as 'stock' | 'anchored' } })
+                  }
+                  data-testid="review-rubric"
+                >
+                  <option value="anchored">On finished films: 8 is a flaw a viewer does not notice</option>
+                  <option value="stock">Stock: the first rubric</option>
+                </Select>
+              </Field>
+              <Field label="Each review watched, the scores averaged">
+                <Input
+                  type="number"
+                  min={1}
+                  max={5}
+                  value={s.review.judgeSamples}
+                  onChange={(e) =>
+                    setS({
+                      ...s,
+                      review: {
+                        ...s.review,
+                        judgeSamples: Math.min(5, Math.max(1, Math.round(Number(e.target.value) || 1))),
+                      },
+                    })
+                  }
+                  data-testid="review-judge-samples"
+                />
+              </Field>
+            </div>
+            {toggle(
+              'Watch each scene’s video in the feedback, not only its stills',
+              s.review.watchScenes,
+              (v) => setS({ ...s, review: { ...s.review, watchScenes: v } }),
+              'reviewWatchScenes',
             )}
           </div>
           <p className="mt-2 text-[12px] text-muted">

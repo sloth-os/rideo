@@ -5,6 +5,7 @@ import { mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { promisify } from 'node:util';
+import type { CoverageHearOutput } from '@rideo/shared';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import {
   type GenerateContext,
@@ -106,6 +107,11 @@ export interface MockGatewayApp {
   refuseOutputs(times: number): void;
   /** The next `times` sound checks hear no speech, as when the video model does not voice its lines. */
   muffleSpeech(times: number): void;
+  /**
+   * What every hearing of a master take hears from now on (docs/design/coverage.md#what-is-heard): its lines with
+   * their times, and where music is; null: nothing, as before.
+   */
+  heardLines(heard: CoverageHearOutput | null): void;
   close(): Promise<void>;
 }
 
@@ -135,6 +141,7 @@ export async function buildMockGateway(opts: MockGatewayOptions = {}): Promise<M
   let blendsLeft = 0;
   let refusalsLeft = 0;
   let mufflesLeft = 0;
+  let heard: CoverageHearOutput | null = null;
   const management = new MockManagement({ apiKey: opts.apiKey, managementKey: opts.managementKey });
   const keyOf = new WeakMap<FastifyRequest, MockKey>();
   const flakyEvery = opts.flakyEvery ?? Number(process.env.MOCK_FLAKY_EVERY ?? 0);
@@ -524,6 +531,7 @@ export async function buildMockGateway(opts: MockGatewayOptions = {}): Promise<M
       return reply.code(503).type('text/plain').send('system cpu overloaded');
     }
     const res = handleChat(path, body, {
+      heard: () => heard,
       muffled: () => {
         if (mufflesLeft <= 0) return false;
         mufflesLeft--;
@@ -591,6 +599,9 @@ export async function buildMockGateway(opts: MockGatewayOptions = {}): Promise<M
     },
     muffleSpeech(times) {
       mufflesLeft = times;
+    },
+    heardLines(next) {
+      heard = next;
     },
     async close() {
       // Held calls answer, so closing never waits on a test that forgot to release them

@@ -137,6 +137,7 @@ or keep going and `job_wait` until a tab picks the job up.
 | `previz_stage` | `projectId`, `clipId`, `source?` (`brief`: blocked and staged anew from the plan; `desk`: the stored desk state rendered as a person staged it), `notes?` (what the blocking must change) → a `previz.stage` job |
 | `shot_update` | `projectId`, `clipId`, `shotId`, `fields` (a `camera` changes only the fields it names) |
 | `shot_regenerate` | `projectId`, `clipId`, `shotId` → job |
+| `shot_recut` | `projectId`, `clipId`, `shotId`, `subjects?`, `window?`, `in?`, `out?`, `force?` → job: the shot's take cut again from its master take, no generation ([coverage](coverage.md#cutting-a-shot-again)) |
 | `take_select` | `projectId`, `clipId`, `shotId`, `takeId`, `inCut?` (also put the take in the cut, in place of the shot's items: [when a fix does not pass](feedback.md#when-a-fix-does-not-pass)) |
 | `take_override` | `projectId`, `clipId`, `shotId`, `takeId`, `reason` (requires `allowAgentOverrides`) |
 | `takes_override` | `projectId`, `takes: [{clipId, shotId, takeId}]`, `reason`: many takes in one commit (requires `allowAgentOverrides`) |

@@ -104,7 +104,8 @@ describe('multi-shot generation', () => {
   it('renders the whole scene from its references with no frame, and again while a shot fails (docs/design/multi-shot.md#reference-mode)', async () => {
     const { pid, clip, shots } = await threeShotClip({
       consistency: { qualityChecks: true },
-      generation: { includeAudio: true, sequenceStart: 'references', sequenceRenders: 2 },
+      // a sequence with hard cuts: master takes have tests of their own (coverage.test.ts)
+      generation: { includeAudio: true, sequenceStart: 'references', sequenceRenders: 2, sceneTake: 'cuts' },
       dialogue: { mode: 'off' },
     });
     // HappyWan's limits: the three 10 s shots fit one 45 s request
@@ -151,7 +152,7 @@ describe('multi-shot generation', () => {
   it('keeps a scene from references whole: a shot that fails keeps its segment, and no shot is made alone (docs/design/multi-shot.md#reference-mode)', async () => {
     const { pid, clip, shots } = await threeShotClip({
       consistency: { qualityChecks: true },
-      generation: { includeAudio: true, sequenceStart: 'references', sequenceRenders: 1 },
+      generation: { includeAudio: true, sequenceStart: 'references', sequenceRenders: 1, sceneTake: 'cuts' },
       dialogue: { mode: 'off' },
     });
     await stack.api('PATCH', `/projects/${pid}`, { settings: { models: { video: 'mock-happywan-v1' } } });

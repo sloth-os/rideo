@@ -53,6 +53,7 @@ import type {
   SettingsTestResult,
   SettingsTestTarget,
   SettingsView,
+  ShotRecutInput,
   StageReview,
   TagInfo,
   Theme,
@@ -579,6 +580,9 @@ export const api = {
   /** The clip names no desk state any more (the desk panel's Start over). */
   clearDeskState: (id: string, clipId: string) =>
     request<void>('DELETE', `${p(id)}/clips/${clipId}/desk-state`),
+  /** A shot cut again from its master take, without a generation (docs/design/coverage.md#cutting-a-shot-again). */
+  recutShot: (id: string, clipId: string, shotId: string, body: ShotRecutInput) =>
+    request<Job>('POST', `${p(id)}/clips/${clipId}/shots/${shotId}/recut`, body),
   // Take edits and extensions (docs/design/take-editing.md)
   editTake: (
     id: string,

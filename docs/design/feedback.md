@@ -41,21 +41,29 @@ the dimensions that have a score.
    (`select='gt(scene,0.4)'`) farther than 0.3 s from every cut of the render timeline are jumps inside a shot. Plus
    numbers from the project: shot lengths, runs of the same framing, takes in the cut by consistency state (passed,
    unverified, overridden), quality-check failures, lines faster than `WORDS_PER_SECOND`, loudness against its target,
-   the length against the target. Signals become issues on their own (`source: signal`).
+   the length against the target. And what the stills cannot show, from the takes' covers
+   ([coverage](coverage.md#the-checks)): `soft`, the shots that are blow-ups of their take, with the rows of real picture
+   behind the frame on the scale of a 1080-row film, and `cutOff`, the figures a frame cuts (`headcut` or `sliced`) and
+   for how much of the shot. Signals become issues on their own (`source: signal`): a shot under 540 rows is a major
+   `realism` issue, a figure the frame cuts a major `cinematography` issue.
 2. **Frames, and the scene with its sound.** For every video item of the render timeline, frames at 15%, 50% and 85%
    of the item, 384 px wide, side by side in one labelled strip (`Shot C3·S2, 41.0–46.0 s`). Consecutive strips show
    each cut from both sides. The frames come from the item's clean part (`clean`): its own incoming transition and the
    next item's, where two shots are blended, are left out (unless that leaves less than half a second). The swimming
    film's second feedback sampled 85% of short scene exits inside the 0.5 s crossfade into the next scene and called
-   the blend a critical ghost double exposure, twice. With an audio-visual model, each scene is also cut from the export as a video with its
-   sound: 480p (360p past 90 s), H.264 CRF 32, mono AAC at 48 kb/s, at most 7 MB (a longer scene is encoded at the
+   the blend a critical ghost double exposure, twice. When the scene is watched (`review.watchScenes`) or heard (an
+   audio-visual model), it is also cut once from the export as a video with its sound: 480p (360p past 90 s), H.264 CRF 32, mono AAC at 48 kb/s, at most 7 MB (a longer scene is encoded at the
    bitrate that fits; one that still does not fit is not heard).
 3. **Scenes.** The picture: `feedback.scene`, one vision call per clip, with the film (title, logline, genre, tone,
    style, dialogue level), the scene (heading, location, time of day, continuity, summary, action, dialogue), the
    scenes before and after it, the cast (compact identities), every shot (time range, description, action, camera,
    dialogue, who is in it, its take's consistency and quality), the signals inside the scene, and the strips. The
    answer: scores, a summary, strengths, issues (shot, dimension, severity, title, detail, where in the shot) and
-   recommendations (shot, dimension, priority, title, detail, action). The sound, with an audio-visual model, at the
+   recommendations (shot, dimension, priority, title, detail, action). With `review.watchScenes` on, the vision model
+   also gets the scene's video after the strips, every shot says where it is in it (`video`), and the stills are an
+   index to it (an endpoint that takes no video falls back to the strips, [AI review](ai-review.md)). Each scene is
+   watched `review.judgeSamples` times and its scores are their mean ([watched more than once](#watched-more-than-once));
+   the prompt is the project's rubric ([the yardstick](#the-yardstick)). The sound, with an audio-visual model, at the
    same time: `feedback.listen` gets the same input with the cast's voices and where each shot is in the scene's
    video, and the video, and answers only for what is heard: the `dialogue` and `sound` scores, the **transcript**
    (every line heard, with its time and speaker), and issues and recommendations about dialogue and sound, placed by
@@ -64,14 +72,15 @@ the dimensions that have a score.
    critical "teleportation" to the lodge and back for each of shots 2 to 14, which no frame shows, while the strips,
    one labelled still per shot and position, pinned every issue to a frame; the same model heard all 61 lines and who
    said them.
-4. **The film** (`feedback.film`, one text call): the project (logline, synopsis, outline with purposes), every
+4. **The film** (`feedback.film`, a text call, `review.judgeSamples` of them): the project (logline, synopsis, outline with purposes), every
    scene's scores, summary and main issues, the signals and the run's numbers. The answer: the film's scores (the
    arc and pacing are only visible here), the summary, strengths, recommendations across scenes, and production
    lessons for the retrospective.
 5. **Assembly** (deterministic): scene issues get their export time from the render timeline (the shot's item plus
    where in the shot) and keep their clip and shot; recommendations are ordered by priority, then the score of their
    dimension; ids are stable (`i1…`, `r1…`); the film's scores fall back to the duration-weighted mean of the scenes'
-   scores; `sound` is computed from the signals (and averaged with the heard score). The transcript is compared with
+   scores (under the anchored rubric only storytelling and editing are the film review's, the other six are that mean);
+   `sound` is computed from the signals (and averaged with the heard score). The transcript is compared with
    the lines of each shot (`dialogueDelivery`, shared): each utterance counts for one shot, the one within ±1 s whose
    lines it matches best, and a line with fewer than `LINE_HEARD_RATIO` (0.6) of its words heard is an issue (`dialogue`, major, `source: signal`) with a `regenerate_shot`
    recommendation unless one already names that shot; the counts are kept as `signals.dialogue`. The Markdown report
@@ -79,7 +88,7 @@ the dimensions that have a score.
 
 A scene call that fails after its retries leaves that scene without scores (`scenes[].error`), and the run still
 succeeds with the others; without a gateway only signals, `sound` and the retrospective are written (`model: null`).
-Cost: one vision call per clip plus one text call (a 118-shot film: 21 calls, 118 strips). Listening adds one
+Cost: one vision call per clip plus one text call (a 118-shot film: 21 calls, 118 strips), times `review.judgeSamples`. Listening adds one
 audio-visual call per clip: the panda demo's nine minutes were about 300,000 input tokens, 2–8 minutes a scene.
 
 ## What a score is worth
@@ -108,8 +117,8 @@ watched, the stills only an index to it; and the scores follow from the issues l
 weigh the scene reviews are the scenes' mean weighted by length, and the film review gives storytelling and editing on
 the same anchors. On it *Big Buck Bunny* scores 8.5, a cut broken on purpose fails on storytelling and editing, the
 export's scenes fail on continuity or on motion inside shots, the export as a film scores 7.4 (continuity 6.6,
-editing 6.0) and the film made again 8.4, with every score at 8 or more. It is not built: the studio's review is still the one above
-([improvement 79](../improvements.md)).
+editing 6.0) and the film made again 8.4, with every score at 8 or more. It is built as the anchored rubric
+([the yardstick](#the-yardstick)).
 
 **What the review cannot see.** That film was then shown to a viewer, who called shots shaky, blurry and cut off
 ([first pass](first-pass.md#the-film-made-again-seen-december-12-2026)). All three were there to be measured: every
@@ -122,15 +131,54 @@ frames): `soft` (the rows of the take behind each shot's frame), `shaking` (the 
 it the same film scores temporal 7.0, realism 5.1 and cinematography 5.3; shot again at 1080P, framed against the
 located cast and rendered once, it scores temporal 8.92, realism 8.41 and cinematography 8.45, every score at 8 or
 more (8.39 overall), storytelling and editing on the line (8 from forty-nine and forty-seven of its last fifty film
-reviews). The review as built gives both films 6.2. Rubric 5 is not built ([improvement 88](../improvements.md)):
-until it is, a score of 8 says nothing about sharpness, steadiness or framing.
+reviews). The stock review gives both films 6.2. Rubric 5 is the anchored rubric, with `soft` and `cutOff` measured
+and `shaking` not ([the yardstick](#the-yardstick)): a score of 8 says nothing about steadiness.
 
 **Six watches are one reading.** The same cut of that film was rendered twice, the second time with a 0.2 unsharp mask
 on some shots (frames 44 dB apart), and each render was watched six times a scene. The scenes' 88 scores agree within
 0.19 on average; but all six watches of the second render call the teeth in an open mouth major where four of six
 watches of the first called them minor, and that scene's character score went from 8.3 to 7.0. Watches of one file
 agree with each other more than with watches of another encode of it: a score's spread has to be taken across
-samplings of the picture, not across watches of one file ([improvement 97](../improvements.md)).
+samplings of the picture, not across watches of one file ([watched more than once](#watched-more-than-once)).
+
+## The yardstick
+
+`settings.review.rubric` chooses the prompts of the scene and film reviews: `stock` in the schema (the prompts as they
+were), `anchored` for new projects. Both answer the same JSON, so everything after them is the same.
+
+| | `stock` | `anchored` |
+|---|---|---|
+| The scale | 10 = a professional feature film, 5 = clearly visible problems | anchored on finished films: a studio-made short 9 or 10; 8 = good, a flaw or two a general audience does not notice on one viewing; 7 = one mistake it notices; 6 = a few; 5 = mistakes in most shots |
+| Scores and issues | independent | the scores follow from the issues listed: no critical or major issue in a dimension, 8 or more (9 or 10 with nothing listed); a major, 7 or less; a critical, 5 or less |
+| What counts | anything the strips show | a mistake a general audience sees at normal speed; craft is not one (focus pulls, motion blur, perspective, an over-the-shoulder foreground, a held pose, a locked camera); stills cannot prove that something did not happen; the plan is the makers' intent, not a contract; a frame that cuts a figure where no cameraman would is a mistake |
+| The measured picture | not read | `soft` and `cutOff` of the scene's shots, treated as seen and listed as issues of their shots |
+| The film's scores | the film review's, else the scenes' mean | storytelling and editing from the film review, on the same anchors (8 or more unless the audience would lose the thread, miss a turn or feel the pace drag); the other six the scenes' means weighted by length |
+
+The scene review before the edit (`clip.review`, [AI review](ai-review.md#scenes-before-the-edit)) takes the same
+prompt and the same measured signals, so its gate at 8 and the export's scores are on one scale and it records its
+`rubric`. `feedback.listen` has one prompt for both rubrics. `settings.review.watchScenes` (off in the schema, on for
+new projects) gives the picture's reviewer each scene's video ([how a film is watched](#how-a-film-is-watched)).
+
+**The measured picture** comes from the cover each shot cut from a master take carries
+([coverage](coverage.md#the-checks)): the rows behind its window, and the figures its frame cuts, checked every quarter
+second against the cast located in the take. A take that is a render of its own has no cover and is not measured.
+
+**Not built.** `shaking` (the frame's jitter from its motion fields): the studio's own moving windows are sub-pixel
+moves ([coverage](coverage.md#the-cut)), so what would shake is a model's own camera move. The calibration set kept
+with the tests (professional scenes with plans written from the screen, a cut broken on purpose) that a change of the
+review's prompt or model must pass ([improvement 79](../improvements.md)). The review video at a second size.
+
+### Watched more than once
+
+`settings.review.judgeSamples` (1 in the schema, 3 for new projects) is also how many times an export's feedback
+watches each scene and reviews the film. Each watch of a scene takes its stills a little before or after the others
+(6% of each shot apart, centred on 15%, 50% and 85%): watches of one picture agree with each other more than with
+another sampling of it. Every score is the mean of the answers that give it; the summary, issues and recommendations
+are those of the answer nearest that mean (a mean of words would list each issue three times). The spread, the
+highest answer less the lowest, is kept for each score of each scene (`scenes[].spread`) and of the film (`spread`:
+the film reviews' for what they judge, the scenes' mean spread for the rest), and the panel shows it beside the
+scores: two versions whose scores differ by less than their spread read as the same. A watch that fails leaves the
+others; a scene whose every watch fails has an `error`. Watches run at the same time, and as many fewer scenes at once.
 
 ## The document
 
@@ -148,9 +196,14 @@ type Feedback = {
   timelineCommit: string | null; durationSec: number;
   overall: number | null;                     // 0–10
   scores: Record<FeedbackDimension, number | null>;
+  rubric: 'stock' | 'anchored';               // the yardstick that scored it
+  samples: number;                            // watches of each scene and reviews of the film, averaged
+  watched: boolean;                           // the scenes were watched as video, not only as strips
+  spread: Partial<Record<FeedbackDimension, number>>; // highest less lowest across the samples
   summary: string; strengths: string[];
   scenes: { clipId: string; index: number; title: string; start: number; end: number;
-            scores: Partial<Record<FeedbackDimension, number>>; summary: string; error?: string }[];
+            scores: Partial<Record<FeedbackDimension, number>>; spread: Partial<Record<FeedbackDimension, number>>;
+            summary: string; error?: string }[];
   issues: {
     id: string; dimension: FeedbackDimension; severity: 'critical' | 'major' | 'minor';
     title: string; detail: string; start: number; end: number;        // seconds of the export
@@ -307,13 +360,18 @@ recommendation need `project.edit`; a `settings` action also needs `project.mana
 **UI.** Each export card shows its feedback: the overall score, a bar per dimension, the summary and *Show feedback*,
 which opens the full feedback (scenes, issues with *Play from here* on the export, recommendations with *Apply* and
 *Dismiss*, their estimated cost and *Apply the priority 1 fixes* ([what a fix costs](#what-a-fix-costs)), the
-retrospective, *Download report*). Long lists scroll inside the panel; on phones the panel takes the
+retrospective, *Download report*). The card names the yardstick (*Watched by … as video · anchored rubric · each
+scene watched 3 times*; nothing more for the stock rubric watched once) and shows beside each score half its spread when there is one (`8.2 ±0.4`: the samples were
+0.8 apart); a scene's badges do the same. A take cut from a master take shows its cover on its card (*whole frame*,
+*window · 756 rows*, *push*; a warning when its frame cuts a figure or it is under 540 rows) and *Frame again*
+([coverage](coverage.md#cutting-a-shot-again)). Long lists scroll inside the panel; on phones the panel takes the
 screen. The Inbox announces finished feedback (`Feedback ready`).
 
 ## Observability
 
 Logs carry `projectId`, `jobId`, `exportId` and `feedbackId`. Metrics: `rideo_feedback_total{outcome}`,
-`rideo_feedback_score{dimension}` (histogram of the film scores), `rideo_feedback_recommendations_total{action,
+`rideo_feedback_score{dimension}` (histogram of the film scores), `rideo_feedback_spread{dimension}` (histogram of
+the film's spreads, when sampled more than once), `rideo_feedback_recommendations_total{action,
 outcome}` (applied, dismissed, stale), and the language and vision calls under `rideo_llm_calls_total{task}`.
 
 ## Mock gateway
@@ -321,7 +379,8 @@ outcome}` (applied, dismissed, stale), and the language and vision calls under `
 `feedback.scene` answers from the input: scores lower for shots whose quality check failed or whose take is not
 `passed`, an issue for every signal inside the scene, and a `regenerate_shot` recommendation (with a revised
 description, and the scene's whole cast in frame) for the lowest shot. `feedback.listen` scores `dialogue` and `sound` and hears every line except those of
-shots whose description says the speaker mumbles. `feedback.film` averages the scenes and adds one lesson.
+shots whose description says the speaker mumbles. `feedback.film` averages the scenes and adds one lesson. The
+anchored prompts carry the same task markers, so the mock answers them the same way.
 `sound.check` hears the shot's lines the same way, music when the description asks for it, and nothing in a shot
 without lines. Tests drive a full
 export → feedback → apply → regenerate loop on it.

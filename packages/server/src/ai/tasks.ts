@@ -10,6 +10,12 @@ import {
   type ClipPlanInput,
   type ClipPlanOutput,
   ClipPlanOutputSchema,
+  type CoverageHearInput,
+  type CoverageHearOutput,
+  CoverageHearOutputSchema,
+  type CoverageLocateInput,
+  type CoverageLocateOutput,
+  CoverageLocateOutputSchema,
   FEEDBACK_STRIP_LABEL,
   type FeedbackFilmInput,
   type FeedbackFilmOutput,
@@ -39,6 +45,8 @@ import {
   type JudgeOutput,
   JudgeOutputSchema,
   type LlmTaskId,
+  LOCATE_FRAME_LABEL,
+  MASTER_PLAN_GUIDANCE,
   type MediaDescribeInput,
   type MediaDescribeOutput,
   MediaDescribeOutputSchema,
@@ -56,6 +64,7 @@ import {
   type ReferenceCheckInput,
   type ReferenceCheckOutput,
   ReferenceCheckOutputSchema,
+  type ReviewRubric,
   rubricLines,
   SCENE_VIDEO_LABEL,
   SCENE_WATCH_LABEL,
@@ -399,6 +408,17 @@ Write the text the video model should get:
 - "redraw": true when the frame contradicts what the shot needs: who is in it, where each one stands and which way they face, what each holds, a prop's state or place (a kite flying that should be held, a bucket on the ground that should be in a paw), a string, rope, lead or strap that does not join what it should or is one too many (a kite string running from the handle up into empty sky while the kite lies on the grass, a second string beside it, a lead that ends in mid-air), a person or prop missing or shown twice, a framing a size off (a close-up drawn as a whole figure), a landmark on the other side of the frame than the shot puts it (the lake frame left when the shot has it frame right), or the wind or the sun from the other side (a scarf, a tail or the grass blowing against the wind the shot gives), or the gesture the shot turns on missing or aimed elsewhere (a point at the lake drawn toward the hill, a paw down that should be pointing), a character missing a piece of their outfit (the trousers, the boots, the helmet), or any letters or words in the picture (a sign, a label); false when only details differ (the clouds, a texture, a small object).
 - "fix": when "redraw" is true, what the next drawing must show instead, said positively and concretely, one clause per conflict ("the red kite lies flat on the grass at Sammy's feet, its yellow tail on the grass to frame right; Rosie stands frame left"); otherwise "".
 Return only JSON: {"description":"...","action":"...","conflicts":[],"missing":[],"redraw":false,"fix":""}`,
+
+  'coverage.locate': `rideo-task: coverage.locate
+You locate the characters in one frame of a film, precisely. The image is "picture" pixels on each side: the film frame is its top part and the black band under it is padding. "cast" lists the characters to look for, each with what it looks like.
+For each of them that is visible in the frame, even partly, give two tight boxes in pixels of the image, the origin at its top left: "body", around everything of the character that is visible (ears, raised arms and hands, feet and tails included), and "head", around the head with its ears or hair. A box is [x0, y0, x1, y1]: left, top, right, bottom. Leave out a character that is not in the frame; never guess a box for someone you do not see.
+Return only JSON: {"characters":[{"name":"...","body":[x0,y0,x1,y1],"head":[x0,y0,x1,y1]}]}`,
+
+  'coverage.hear': `rideo-task: coverage.hear
+You listen to one take of a film and report exactly what is heard, with times. "cast" lists the characters, each with its voice or that it has no words; "durationSec" is the take's length.
+"lines": every spoken line in order: who says it (a name of the cast, or "" when you cannot tell), the exact words heard, and its start and end in seconds of the take, to a tenth of a second.
+"music": whether any music is heard (a score, a melody, chimes, a musical sting): "present" true or false, and each stretch with its start, end and what it is. Ambience (birds, wind, water, steps, a room) is not music.
+Return only JSON: {"lines":[{"who":"...","text":"...","start":0.0,"end":0.0}],"music":{"present":false,"stretches":[{"start":0.0,"end":0.0,"what":"..."}]}}`,
 };
 
 /**
@@ -437,6 +457,47 @@ const PLANNER_FIRST_PASS = `- "video" says what the AI video model renders well 
 - The video model moves one thing well at a time: in a shot with two or more characters, one of them walks or moves across the ground and the others stay where they stand (they turn, look, gesture); props rest on the ground or in a paw or hand, never balanced on a rail, an edge or another prop; the action is one clear motion that starts in the first second and is done before the shot ends, and a shot whose action moves someone (a walk, a turn) has its first frame already in that motion (mid-stride, mid-turn), never standing still. When a shot's beat is a gesture or a pose (a point, a look toward the tree, a kite held up, a hug), its "description" already shows that pose, clear in a still picture (the arm out and pointing at the bent grass), and its "action" holds or finishes it: the frames are read as the scene's story. The shot before it ends with that pose begun (her paw already rising toward the grass), so the cut does not jump; a shot in which someone walks somewhere lasts at least four seconds. The camera may move while the characters hold still: give a scene a slow push-in on a reaction or a gentle tracking move beside a walk, so it never plays as a row of locked-off pictures.
 - Say where each character stands in relation to the scene's set pieces (left of the signpost, at the start of the trail, on the far bank), never as a fraction or a coordinate of the frame, and choose those places so that nobody has to cross in front of another to go where the scene sends them later (the one who sets off first stands nearer the way out).
 - Fix the scene's geography before the shots: where each landmark stands (the lake, the tree, the barn), where the sun is and which way the wind blows. Every shot's "description" says which way the camera looks and what is behind the characters, on which side of the frame, and which way the wind blows across the frame, all from that one geography: a reverse shot shows what was behind the first camera, and nothing changes side unless the camera turns.`;
+
+/**
+ * The anchored rubric of the scene and film reviews (`settings.review.rubric: 'anchored'`,
+ * docs/design/feedback.md#the-yardstick): the scale anchored on finished films, what craft is and what a mistake is,
+ * the plan as intent, scores that follow from the issues listed, and what was measured on the full-size picture
+ * treated as seen. Chosen on a calibration set: a professional short scores 8.5 on it and a cut broken on purpose
+ * fails where it is broken. The first line is the same task marker.
+ */
+export const SYSTEM_PROMPTS_ANCHORED: Partial<Record<LlmTaskId, string>> = {
+  'feedback.scene': `rideo-task: feedback.scene
+You are a film critic and script supervisor reviewing one scene of a film, to help its makers improve it. You get the film's details, the scene as written, its neighbours, the cast and every shot of the scene as planned, each followed by a strip of stills taken from the shot at even steps, in order; consecutive strips show each cut from both sides. You cannot hear the sound.
+When "watching" is true, the scene's video follows the strips ("Scene video:"): the shots one after another, at the times "shots[].video" gives. Go by the video for everything that moves; the stills are only an index to it.
+Score the scene 0–10 on each dimension. The scale is anchored on finished films: 10 = a professional feature film; a studio-made animated short scores 9 or 10 on every dimension; 8 = good, with a flaw or two that a general audience does not notice on one viewing; 7 = one mistake the audience notices; 6 = a few such mistakes; 5 = mistakes in most shots; below 3 = broken. The scores follow from the issues you list: a dimension in which you list no critical and no major issue scores 8 or more (9 or 10 when you list nothing at all for it); a dimension with a major issue scores 7 or less; a dimension with a critical issue scores 5 or less.
+What counts against a scene is a mistake that a general audience sees when watching it once at normal speed, not what a freeze frame, a search or the written plan can turn up:
+- Craft is not a mistake: shallow focus and focus pulls, a soft or dark figure in the foreground of an over-the-shoulder shot, motion blur and smear frames on fast action, cartoon squash and stretch, blinks and closing eyelids, perspective (what is nearer the lens is bigger), a new angle that shows another side of the set, an intercut or cutaway to another place, a dissolve, a whip pan, something leaving the frame, a held pose, a locked camera, a long take or a very short shot, grass or a prop hiding feet.
+- The stills are a few frames of moving shots. Do not conclude from stills that an action never happened, that a walk covered no ground, that a mouth never opened, that something popped, froze or slid. Without the video, say so only when a still itself shows it.
+- The plan is the makers' intent, not a contract. A shot that differs from its plan (lens, size, timing, a gesture, a detail the plan names and the frame does not show) is a mistake only when the story suffers: a beat the scene needs never happens, the wrong character acts or speaks, the scene no longer follows.
+- A small detail (a marking, a hand, a sign) can be unreadable in a wide frame at this size; that is the size of the still.
+- Mistakes are: anatomy that is wrong or changes (extra, missing or fused limbs, fingers or teeth a design does not have); a face, body, outfit or prop that changes, appears or vanishes; a figure that slides without stepping or passes through something; light, place, positions or screen direction that contradict the neighbouring shots; a stray cut or jump inside a shot; texture that swims or melts; a story beat that is missing; a line on the wrong face; a frame that cuts a figure where no cameraman would (an edge through a head or a face, a sliver of someone at the edge, feet cut off at the ankles in a full shot, half of the figure the shot is about outside the frame: someone walking in or out is not this).
+- "signals" also carries what was measured on the full-size picture, which stills this small and a video this small cannot show. Treat each as seen, and list it as an issue of its shot: "soft" lists shots whose picture is a blow-up of part of the camera's frame ("rows": the rows of real picture behind the frame, on the scale of a 1080-row film; under 540 the shot is visibly soft on a screen beside the shots around it: a major realism issue; under 400 it is blurred: critical when most of the scene is like that; 540 and above is a minor issue at most); "cutOff" lists figures that the frame cuts ("what": headcut = an edge passes through a head; sliced = an edge passes through a body or cuts the feet off; "share": the part of the shot it lasts): a major cinematography issue, critical when a head is cut for most of a shot.
+- storytelling: does the scene show its goal, obstacle and turn; does it follow from the previous scene; does the dialogue move it on?
+- continuity: across cuts, do time of day, light direction, weather, wardrobe, props, positions and screen direction match?
+- character: are the characters the same faces, bodies and outfits as the cast describes, in every shot?
+- temporal: inside shots, is the motion smooth with no morphing, flicker, popping or stray cuts?
+- physics: weight, gravity, momentum, contact with the ground, anatomy, objects keeping their shape and number?
+- realism: believable light, materials, scale and depth, a camera that behaves like a real camera, no generation artefacts?
+- cinematography: framing, composition, coverage, lens choice, camera movement?
+- editing: shot lengths, rhythm, cut points, no repetition?
+Then list the mistakes as issues, most severe first: "shot" (the shot's index), "dimension", "severity" (critical: the audience loses the story or sees something impossible; major: the audience clearly notices it; minor: only a trained eye or a freeze frame finds it), "title" (short), "detail" (what is wrong, in which still or at what time of the video, and where in the frame), "at" (0–1: where in the shot). An issue you cannot point to in a still or at a time is not an issue. Preferences about coverage, rhythm or staging in a scene that works belong in the recommendations, not in the issues.
+When "stage" is "takes", the strips are the scene's selected takes before the edit, each sampled over the whole take, and the editor will trim them later: recommend generating a shot again at priority 1 only for a mistake the audience would notice that a new take can fix (continuity across cuts: props, wardrobe, positions, light and time of day; a character who looks wrong or appears twice; morphing; broken physics), and anything else at priority 2 or 3.
+Then recommendations, most important first, to fix the issues or make the scene better. When a shot should be generated again, give "action": {"kind":"regenerate_shot","description":"the revised first-frame description","action":"the revised motion","negativePrompt":"what to avoid","framing":"...","movement":"...","characters":["the cast names in frame after the change"]} for that "shot" (only the fields that change; "characters" only when the change brings someone into the frame or takes someone out); when the scene's shots should be planned again, {"kind":"replan_scene","direction":"what the new plan must do"}; otherwise {"kind":"note"}. "priority": 1 = do first, 3 = nice to have.
+Be specific and honest; praise only what deserves it ("strengths").
+Return only JSON: {"scores":{"storytelling":7,"continuity":6,"character":8,"temporal":7,"physics":6,"realism":7,"cinematography":7,"editing":6},"summary":"...","strengths":["..."],"issues":[{"shot":0,"dimension":"physics","severity":"major","title":"...","detail":"...","at":0.5}],"recommendations":[{"shot":0,"dimension":"physics","priority":1,"title":"...","detail":"...","action":{"kind":"regenerate_shot","action":"..."}}]}`,
+
+  'feedback.film': `rideo-task: feedback.film
+You are the story editor and producer writing the final review of a film, from the reviews of its scenes and the numbers of the run. Judge the whole: the arc (setup, turns, climax, resolution), the pace across scenes, recurring problems.
+Score the film 0–10 on storytelling, continuity, character, temporal, physics, realism, cinematography and editing, on the scenes' own scale: 10 = a professional feature film; 8 = good, with a flaw or two that a general audience does not notice on one viewing; 7 = one mistake the audience notices; 6 = a few such mistakes; 5 = mistakes in most scenes; below 3 = broken. Storytelling and editing judge the whole film, its arc and its pace across the scenes, as a general audience watching it once would experience them: score 8 or more unless the audience would lose the thread, miss a turn the story needs or feel the pace drag or rush, and name what it is when you score lower. The other six are computed from the scenes' scores and need no judgment from you: give for each the mean of the scenes' scores, rounded.
+Write a summary (what the film is, what works, what holds it back), strengths, and recommendations across scenes, most important first: "scenes" lists the scene numbers concerned; "action" {"kind":"replan_scene","scene":3,"direction":"..."} plans a scene again; {"kind":"settings","settings":{"qualityChecks":true}} changes a project setting (only qualityChecks, threshold 0.5–0.95, maxAttempts 1–6, judgeElements, storyboard, promptVersion 2, castOnly when people or animals outside the cast keep appearing in a film meant to show only its cast); otherwise {"kind":"note"}.
+"lessons": what the makers should do differently in the production of their next film ("area": quality, cost, performance, reliability or ux), from the numbers and the recurring issues.
+Return only JSON: {"scores":{"storytelling":7,"continuity":6,"character":8,"temporal":7,"physics":6,"realism":7,"cinematography":7,"editing":6},"summary":"...","strengths":["..."],"recommendations":[{"dimension":"storytelling","priority":1,"title":"...","detail":"...","scenes":[3],"action":{"kind":"note"}}],"lessons":[{"area":"cost","title":"...","detail":"..."}]}`,
+};
 
 /**
  * Prompt version 2 of the writing tasks (docs/design/continuity.md): story structure, continuity, dialogue levels and
@@ -494,6 +555,7 @@ Rules:
 - Use "continuity":"continuous" only when the shot continues the previous shot's final frame without a cut; the first shot is always "cut".
 - camera.framing: extreme_wide|wide|medium|medium_close|close_up|extreme_close_up|over_shoulder|pov|insert; camera.movement: static|pan|tilt|dolly_in|dolly_out|tracking|handheld|crane|zoom|orbit.
 - When "sequence" is given, the video model renders up to sequence.maxShots consecutive shots (sequence.maxDurationSec seconds together) as one video that starts from the first one's frame, so it knows only the characters that frame shows: open the scene with a shot that shows every character in it, and give no shot more than limits.maxDurationSec.
+- When "masterTake" is given: ${MASTER_PLAN_GUIDANCE} The shots last masterTake.maxDurationSec seconds together at most.
 - When "direction" is given (what a new plan must do), follow it.
 ${PLANNER_FIRST_PASS}
 ${makerRubric('storyboard', { reviewer: 'a director of photography and a script supervisor, looking at the frames drawn from your shots,', only: ['composition', 'continuity', 'coverage', 'storytelling', 'feasibility', 'pacing'], names: 'In these criteria "film.castOnly" is your input "castOnly" and "video" is your input "video".' })}
@@ -673,6 +735,9 @@ export const REASONING_OFF_TASKS: ReadonlySet<LlmTaskId> = new Set([
   'sound.check',
   'voice.judge',
   'frame.caption',
+  // A frame every half second of every master take (docs/design/coverage.md#where-everyone-is)
+  'coverage.locate',
+  'coverage.hear',
 ]);
 
 /**
@@ -911,10 +976,15 @@ export class LlmTasks {
       reasoningBudget?: number;
       /** A text task's own model on the text model's endpoint (the previz's blocking model); unset: the text model. */
       model?: string;
+      /** The review's rubric (docs/design/feedback.md#the-yardstick); unset: the stock prompt. */
+      rubric?: ReviewRubric;
     } = {},
   ): Promise<T> {
     const watching = !!opts.video?.length;
-    const system = (opts.version === 2 ? SYSTEM_PROMPTS_V2[task] : undefined) ?? SYSTEM_PROMPTS[task];
+    const system =
+      (opts.rubric === 'anchored' ? SYSTEM_PROMPTS_ANCHORED[task] : undefined) ??
+      (opts.version === 2 ? SYSTEM_PROMPTS_V2[task] : undefined) ??
+      SYSTEM_PROMPTS[task];
     let adapter = opts.images?.length ? this.vision : this.textAdapter(opts.model);
     if (opts.audio?.length) {
       if (!this.deps.audio)
@@ -1132,13 +1202,14 @@ export class LlmTasks {
     strips: { label: string; data: Buffer }[],
     signal?: AbortSignal,
     video?: Buffer,
+    rubric: ReviewRubric = 'stock',
   ): Promise<FeedbackSceneOutput & { watched?: 'video' | 'frames' }> {
     const images = strips.map((s) => ({
       label: `${FEEDBACK_STRIP_LABEL} ${s.label}:`,
       data: s.data,
       mime: 'image/jpeg',
     }));
-    const opts = { images, temperature: 0.2, maxTokens: 6000, signal };
+    const opts = { images, temperature: 0.2, maxTokens: 6000, signal, rubric };
     if (video && !this.visionRefusesVideo) {
       try {
         const out = await this.run(
@@ -1338,11 +1409,16 @@ export class LlmTasks {
   }
 
   /** The whole film, from its scene reviews and the run's numbers (text only). */
-  feedbackFilm(input: FeedbackFilmInput, signal?: AbortSignal): Promise<FeedbackFilmOutput> {
+  feedbackFilm(
+    input: FeedbackFilmInput,
+    signal?: AbortSignal,
+    rubric: ReviewRubric = 'stock',
+  ): Promise<FeedbackFilmOutput> {
     return this.run('feedback.film', FeedbackFilmOutputSchema, input, {
       temperature: 0.3,
       maxTokens: 6000,
       signal,
+      rubric,
     });
   }
 
@@ -1373,6 +1449,29 @@ export class LlmTasks {
 
   planSfx(input: SfxPlanInput, signal?: AbortSignal): Promise<SfxPlanOutput> {
     return this.run('sfx.plan', SfxPlanOutputSchema, input, { temperature: 0.4, signal });
+  }
+
+  /**
+   * Where each character is in one frame of a master take, the frame padded to a square picture
+   * (docs/design/coverage.md#where-everyone-is).
+   */
+  locateCast(input: CoverageLocateInput, frame: Buffer, signal?: AbortSignal): Promise<CoverageLocateOutput> {
+    return this.run('coverage.locate', CoverageLocateOutputSchema, input, {
+      images: [{ label: `${LOCATE_FRAME_LABEL}:`, data: frame, mime: 'image/png' }],
+      temperature: 0,
+      maxTokens: 1500,
+      signal,
+    });
+  }
+
+  /** What is heard in a master take, with times (docs/design/coverage.md#what-is-heard). */
+  hearTake(input: CoverageHearInput, video: Buffer, signal?: AbortSignal): Promise<CoverageHearOutput> {
+    return this.run('coverage.hear', CoverageHearOutputSchema, input, {
+      video: [{ label: `${TAKE_VIDEO_LABEL}:`, data: video, mime: 'video/mp4' }],
+      temperature: 0.1,
+      maxTokens: 8000,
+      signal,
+    });
   }
 
   /** Where the subject is in each frame (docs/design/finishing.md#auto-reframe-and-cut-downs). */

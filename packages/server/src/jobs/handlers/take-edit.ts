@@ -133,7 +133,7 @@ async function commitDerived(
   dir: string,
   local: string,
   best: Attempt,
-  derivedFrom: TakeDerivation,
+  derivedFrom: TakeDerivation & { op: 'edit' | 'extend' },
   taskIds: string[],
   referenceCount: number,
 ): Promise<Take> {

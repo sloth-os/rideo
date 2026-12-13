@@ -3,6 +3,10 @@ import type {
   CharacterDescribeOutput,
   ClipPlanInput,
   ClipPlanOutput,
+  CoverageHearInput,
+  CoverageHearOutput,
+  CoverageLocateInput,
+  CoverageLocateOutput,
   ExistingNames,
   FocusInput,
   FocusOutput,
@@ -589,6 +593,70 @@ export function reframeFocus(input: FocusInput, images: Buffer[]): FocusOutput {
         : { index: f.index, x: 0.5, y: 0.5 };
     }),
   };
+}
+
+/**
+ * Where the cast is in a frame of a master take (docs/design/coverage.md#where-everyone-is): the mock's figures are a
+ * head circle on a torso block in one saturated colour each, drawn left to right in the order of the request's
+ * references, so the figures found, from the left, are the cast in its order. Boxes are in pixels of the picture.
+ */
+export function coverageLocate(input: CoverageLocateInput, images: Buffer[]): CoverageLocateOutput {
+  const png = images[0];
+  if (!png || !isPng(png)) return { characters: [] };
+  const img = decodePng(png);
+  // One blob per hue: every strongly saturated pixel, in buckets of 30 degrees
+  const blobs = new Map<number, { x0: number; y0: number; x1: number; y1: number; n: number }>();
+  for (let y = 0; y < img.height; y++)
+    for (let x = 0; x < img.width; x++) {
+      const i = (y * img.width + x) * 4;
+      const [r, g, b] = [img.data[i]!, img.data[i + 1]!, img.data[i + 2]!];
+      const max = Math.max(r, g, b);
+      const min = Math.min(r, g, b);
+      if (max < 70 || (max - min) / max < 0.55) continue;
+      const d = max - min;
+      const hue = max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+      const key = Math.floor((hue * 60) / 30) % 12;
+      const blob = blobs.get(key) ?? { x0: x, y0: y, x1: x, y1: y, n: 0 };
+      blob.x0 = Math.min(blob.x0, x);
+      blob.y0 = Math.min(blob.y0, y);
+      blob.x1 = Math.max(blob.x1, x);
+      blob.y1 = Math.max(blob.y1, y);
+      blob.n++;
+      blobs.set(key, blob);
+    }
+  const figures = [...blobs.values()].filter((f) => f.n >= 60).sort((a, b) => a.x0 + a.x1 - (b.x0 + b.x1));
+  return {
+    characters: input.cast.flatMap((c, k) => {
+      const f = figures[k];
+      if (!f) return [];
+      // The torso is 2.6 units wide and the head a circle of one unit's radius on top of it
+      const unit = (f.x1 - f.x0 + 1) / 2.6;
+      const cx = (f.x0 + f.x1 + 1) / 2;
+      return [
+        {
+          name: c.name,
+          body: [f.x0, f.y0, f.x1 + 1, f.y1 + 1] as [number, number, number, number],
+          head: [Math.round(cx - unit), f.y0, Math.round(cx + unit), Math.round(f.y0 + 2 * unit)] as [
+            number,
+            number,
+            number,
+            number,
+          ],
+        },
+      ];
+    }),
+  };
+}
+
+/**
+ * What is heard in a master take (docs/design/coverage.md#what-is-heard): the mock's takes carry a tone, not speech,
+ * so nothing is heard unless a test says what is (`heardLines`).
+ */
+export function coverageHear(
+  _input: CoverageHearInput,
+  heard: CoverageHearOutput | null,
+): CoverageHearOutput {
+  return heard ?? { lines: [], music: { present: false, stretches: [] } };
 }
 
 /** Thumbnail picks: the most saturated frames first. */

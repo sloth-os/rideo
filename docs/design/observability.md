@@ -100,6 +100,11 @@ cost), as does a take replaced by a regeneration: the cost of quality, which the
 | `rideo_sequence_segments_total` | counter | `outcome` (`passed`, `failed`) | [multi-shot](multi-shot.md#splitting-and-verification) |
 | `rideo_feedback_total` | counter | `outcome` | [feedback](feedback.md) runs |
 | `rideo_feedback_score` | histogram | `dimension` | film scores 0–10 |
+| `rideo_feedback_spread` | histogram | `dimension` | how far a sampled feedback's answers were apart on each film score ([feedback](feedback.md#watched-more-than-once)) |
+| `rideo_master_takes_total` | counter | `outcome` (`cut`, `whole`) | master takes made, cut by windows or left whole ([coverage](coverage.md#observability)) |
+| `rideo_coverage_shots_total` | counter | `framing` (`whole`, `window`, `push`, `fallback`) | shots cut from a master take |
+| `rideo_coverage_cut_figures_total` | counter | – | cut takes whose frame still cuts a figure |
+| `rideo_coverage_recuts_total` | counter | `outcome` (`cut`, `refused`) | shots cut again from their master |
 | `rideo_feedback_recommendations_total` | counter | `action`, `outcome` | applied and dismissed recommendations |
 | `rideo_ai_reviews_total` | counter | `stage`, `outcome` (`passed`, `failed`, `error`) | [AI reviews](ai-review.md) of the screenplay, the cast, the storyboard and the cut |
 | `rideo_ai_review_score` | histogram | `stage` | overall review scores 0–10 |

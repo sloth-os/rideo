@@ -64,7 +64,9 @@ settings.review = {
   minDimension: number;   // 0–10, default 4 (8 for new projects): the lowest score any one dimension may have
   watchTakes: boolean;    // off in the schema, on for new projects: watch every video attempt whole
   extensions: boolean;    // off in the schema, on for new projects: review the scenes production writes
-  judgeSamples: number;   // 1–5, default 1 (3 for new projects): judge answers a screenplay, cast or storyboard review averages
+  judgeSamples: number;   // 1–5, default 1 (3 for new projects): judge answers a screenplay, cast or storyboard review averages, and an export feedback's watches of each scene (feedback.md#watched-more-than-once)
+  rubric: 'stock' | 'anchored'; // stock in the schema, anchored for new projects: the scene and film reviews' yardstick (feedback.md#the-yardstick)
+  watchScenes: boolean;   // off in the schema, on for new projects: an export feedback watches each scene's video (feedback.md#how-a-film-is-watched)
   screenplayDrafts: number; // 1–3, default 1, in the project settings: drafts written at once, the better reviewed kept (first-pass.md)
 };
 settings.storyboard.production: boolean;  // off in the schema, on for new projects: storyboard every production scene
@@ -367,7 +369,10 @@ video**, not only some of its frames:
    the selected takes before the edit, that the editor will trim them, to ask for a shot to be generated again only for
    what a new take can fix, and to report from the video only what the strips' shot (by its time) confirms is there:
    watching a 70-second scene as one video, the audio-visual model once reported a "teleportation" in every shot
-   that no frame showed. A vision model that refuses video watches the strips alone (`watched: frames`).
+   that no frame showed. A vision model that refuses video watches the strips alone (`watched: frames`). The prompt
+   is the project's rubric (`review.rubric`), and under the anchored rubric the input carries what was measured on
+   the takes' full-size picture (`soft`, `cutOff`), so the gate at 8 and the export's feedback are on one scale
+   ([the yardstick](feedback.md#the-yardstick)); the review records its `rubric`.
 4. **The sound**: with an audio-visual model and takes that carry sound, one `feedback.listen` call with the same
    input and video at the same time: the `dialogue` and `sound` scores, what was heard (the transcript), and issues
    and recommendations about dialogue and sound, as the export's feedback listens.

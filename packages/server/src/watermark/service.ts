@@ -32,7 +32,8 @@ export const ProvenanceSchema = z.object({
   asset: z.object({
     // `resource`: frames generated for the cut (generative extend, docs/design/take-editing.md);
     // `dub`: a take lip-synced to its dub (docs/design/localization.md#dubbing), `id` is the take.
-    kind: z.enum(['take', 'export', 'resource', 'dub']),
+    // `master`: a scene's master take (docs/design/coverage.md), `id` is the master.
+    kind: z.enum(['take', 'export', 'resource', 'dub', 'master']),
     id: z.string(),
     clipId: z.string().optional(),
     shotId: z.string().optional(),

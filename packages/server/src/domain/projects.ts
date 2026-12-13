@@ -94,12 +94,14 @@ export class ProjectService extends Service {
       // and use continuity-aware prompts with every framing spelled out (docs/design/continuity.md#prompt-version);
       // a sequence whose split missed its cuts is rendered again (docs/design/multi-shot.md#splitting-and-verification);
       // on a model that takes a frame or references, a scene is one request from its references, kept whole
-      // (docs/design/multi-shot.md#reference-mode).
+      // (docs/design/multi-shot.md#reference-mode), and that request is one master take from a locked camera, its
+      // shots cut from it as windows (docs/design/coverage.md).
       generation: {
         promptVersion: LATEST_PROMPT_VERSION,
         rerenderMissedCuts: true,
         sequenceStart: 'references',
         sequenceRenders: 1,
+        sceneTake: 'master',
       },
       // Every production scene storyboarded, and every step reviewed: the cast, the extensions, every take watched
       // whole, the cut before export (docs/design/ai-review.md#autopilot-every-step-reviewed-and-approved), every score
@@ -120,6 +122,10 @@ export class ProjectService extends Service {
         minDimension: FIRST_PASS_BAR,
         // The mean of three judge answers (docs/design/ai-review.md#the-verdict)
         judgeSamples: 3,
+        // Scenes and the film scored on the scale anchored on finished films, each scene watched as video
+        // (docs/design/feedback.md#the-yardstick)
+        rubric: 'anchored',
+        watchScenes: true,
       },
     });
     const merged = mergeSettings(
