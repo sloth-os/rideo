@@ -63,6 +63,7 @@ the web as it read on the day; the design docs say what the measurements kept of
 |---|---|
 | [Raising AI film first pass scores](../reports/Raising%20AI%20film%20first%20pass%20scores.md) (November 2026) | What lifts each step's first result toward the gate of 8: judge noise and sampling, scenes drawn together, Wan's fragile props, the screenplay and cast sheets; measured in [design/first-pass.md](design/first-pass.md) |
 | [3D previz for AI video generation](../reports/3D%20previz%20for%20AI%20video%20generation.md) (December 2026) | What a 3D previz solves for video models and how to carry it (signals, models, clipping and physics), with the tests on the hiking film; measured in [design/previz.md](design/previz.md#tests-of-the-methods) |
+| [Game engines for the 3D-Editor desk](../reports/Game%20engines%20for%20the%203D-Editor%20desk.md) (December 2026) | Whether the 3D-Editor should grow its own game engine or the desk should move onto a popular one (Unreal, Unity, Godot, Babylon.js), and the quickest use of the desk on the master-take route: keep the desk's engine, borrow small libraries only where a test asks, and test a whole-scene previz as the take's reference video; the evidence in [design/previz.md](design/previz.md#tests-of-the-methods) and [design/first-pass.md](design/first-pass.md) |
 
 ## Glossary
 
