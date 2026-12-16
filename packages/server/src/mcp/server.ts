@@ -7,6 +7,7 @@ import {
   type Actor,
   AnnotationSchema,
   APERTURE_PRESETS,
+  AudioMatchInputSchema,
   BrandKitInputSchema,
   boardState,
   CAMERA_MOVES,
@@ -1122,6 +1123,24 @@ function buildServer(studio: Studio): McpServer {
     'Add sound effects planned from the shots’ action lines to the Effects track (job; needs a sound-effects provider).',
     { projectId: PROJECT },
     (a, actor) => studio.edit.effectsForCut(actor, a.projectId),
+  );
+  // Audio editing (docs/design/audio-editing.md#surfaces); the clip sound itself is `set_audio` in timeline_apply
+  tool(
+    'audio_match',
+    'Match loudness: measure each item’s sound and set its clip gain so it plays at the target (default −23 LUFS for dialogue, −26 for music and effects). Without itemIds, every item on the role’s stem (default dialogue). Returns the job; its result lists each item’s measured LUFS and gain, and the items skipped with why.',
+    { projectId: PROJECT, ...AudioMatchInputSchema.shape },
+    (a, actor) =>
+      studio.edit.matchLoudness(actor, a.projectId, {
+        itemIds: a.itemIds,
+        role: a.role,
+        targetLufs: a.targetLufs,
+      }),
+  );
+  tool(
+    'audio_isolate',
+    'Isolate the voice of an item’s sound (ElevenLabs Voice Isolator through the gateway): the voice alone plays in place of the item’s sound, aligned with it; set_audio {isolated: null} brings the original back (job; isolation_unavailable without a sound-effects provider).',
+    { projectId: PROJECT, itemId: z.string() },
+    (a, actor) => studio.edit.isolateVoice(actor, a.projectId, a.itemId),
   );
   tool(
     'footage_analyze',

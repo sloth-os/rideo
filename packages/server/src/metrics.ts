@@ -610,7 +610,10 @@ export class Metrics {
   );
   /** Post audio (docs/design/post-audio.md): score cues, sound effects and loudness passes by outcome. */
   readonly postAudio = this.add(
-    new Counter('rideo_post_audio_total', 'Post-audio operations (score_cue, sfx, loudness) by outcome'),
+    new Counter(
+      'rideo_post_audio_total',
+      'Post-audio and audio-editing operations (score_cue, sfx, loudness, isolate, match) by outcome',
+    ),
   );
 
   /** Settings changes applied by reloading the studio (docs/design/settings.md#applying-a-change), by result. */

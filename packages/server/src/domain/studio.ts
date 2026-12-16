@@ -30,6 +30,7 @@ import { GatewayClient } from '../gateway/gateway-client';
 import { ProxyClient } from '../gateway/proxy-client';
 import { GatewayProxies } from '../gateway/proxy-sync';
 import { screenplayReview, screenplayRevise, storyboardReview } from '../jobs/handlers/ai-review';
+import { audioIsolate, audioMatch } from '../jobs/handlers/audio';
 import { clipReview } from '../jobs/handlers/clip-review';
 import { batchGenerate, clipGenerate, clipPlan } from '../jobs/handlers/clips';
 import type { HandlerDeps } from '../jobs/handlers/common';
@@ -487,6 +488,8 @@ export function createStudio(
   reg('take.extend', takeExtend);
   reg('timeline.extend', timelineExtend);
   reg('mask.generate', maskGenerate);
+  reg('audio.match', audioMatch);
+  reg('audio.isolate', audioIsolate);
   reg('recipe.run', recipeRun);
   reg('voices.cast', voicesCast);
   reg('search.index', searchIndex);

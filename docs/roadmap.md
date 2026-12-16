@@ -262,6 +262,14 @@ the job (`RIDEO_MODEL_VIDEO_LINKS`). *Why:* HappyWan reads a reference video, an
 from an `http(s)` or OSS URL, so a take sent inline was refused; files were handed out by hand through a web server
 beside the studio. *Next:* the videos jobs make on the fly ([improvements](improvements.md), item 78).
 
+**26. Audio editing** (M) — *done:* [design/audio-editing.md](design/audio-editing.md) — each clip's sound edited the
+way Premiere, Resolve and CapCut do it: clip gain, pan and channels, a four-band EQ with presets, volume keyframes,
+equal-power fade curves, one plan for the preview (Web Audio) and the export (ffmpeg); *Match loudness* across takes;
+*Isolate voice* through ElevenLabs Voice Isolator; solo and an output meter. *Why:* generated takes arrive at uneven
+levels and with music or room tone under their lines (Premiere Auto-Match and Enhance Speech, Resolve's Level Matcher,
+CapCut's Normalize loudness and Enhance voice, Descript Studio Sound). *Next:* dynamics in an AudioWorklet shared with
+the render, stem separation (AudioShake), keyframed pan.
+
 ## Suggested sequencing
 
 | Milestone | Items | Outcome |

@@ -35,6 +35,8 @@ const LABEL: Record<string, string> = {
   'take.extend': 'Extending a take',
   'timeline.extend': 'Extending the cut',
   'mask.generate': 'Removing the background',
+  'audio.match': 'Matching loudness',
+  'audio.isolate': 'Isolating the voice',
   'score.generate': 'Scoring the cut',
   'sfx.generate': 'Adding sound effects',
   'localize.generate': 'Making a language version',

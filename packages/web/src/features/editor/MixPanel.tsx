@@ -1,15 +1,17 @@
 import {
+  AUDIO_ROLES,
   type AudioRole,
   DuckingSchema,
   isTerminalJob,
+  MATCH_TARGET_LUFS,
   type Timeline,
   type TimelineOp,
   trackRole,
 } from '@rideo/shared';
-import { AudioLines, Music, Sparkles } from 'lucide-react';
+import { AudioLines, AudioWaveform, Music, Sparkles } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { JobRow } from '../../components/JobProgress';
-import { Badge, Button, Card, Field, Input, Select } from '../../components/ui';
+import { Badge, Button, Card, cx, Field, Input, Select } from '../../components/ui';
 import { api } from '../../lib/api';
 import { useConfig } from '../../lib/config';
 import { useProject } from '../../store/project';
@@ -23,22 +25,55 @@ const STEM_TONE: Record<AudioRole, 'info' | 'accent' | 'neutral'> = {
 const DEPTHS = [-6, -9, -12, -18, -24];
 
 /**
- * The Mix card (docs/design/post-audio.md#surfaces): ducking, the stem of every track, scoring the cut and
- * sound effects from the action lines.
+ * The Mix card (docs/design/post-audio.md#surfaces): ducking, the stem of every track with its solo, scoring the cut,
+ * sound effects from the action lines, and matching a stem's loudness (docs/design/audio-editing.md#surfaces).
  */
-export function MixPanel({ timeline, apply }: { timeline: Timeline; apply: (ops: TimelineOp[]) => void }) {
+export function MixPanel({
+  timeline,
+  apply,
+  solo,
+  onSolo,
+}: {
+  timeline: Timeline;
+  apply: (ops: TimelineOp[]) => void;
+  solo?: ReadonlySet<string>;
+  onSolo?: (trackId: string) => void;
+}) {
   const projectId = useProject((s) => s.projectId);
   const allJobs = useProject((s) => s.jobs);
   const cfg = useConfig();
   const [direction, setDirection] = useState('');
-  const [busy, setBusy] = useState<'score' | 'sfx' | null>(null);
+  const [busy, setBusy] = useState<'score' | 'sfx' | 'match' | null>(null);
+  const [matchRole, setMatchRole] = useState<AudioRole>('dialogue');
+  const [matchTarget, setMatchTarget] = useState<string>('');
   const jobs = useMemo(
     () =>
       Object.values(allJobs).filter(
-        (j) => (j.kind === 'score.generate' || j.kind === 'sfx.generate') && !isTerminalJob(j),
+        (j) =>
+          (j.kind === 'score.generate' ||
+            j.kind === 'sfx.generate' ||
+            j.kind === 'audio.match' ||
+            j.kind === 'audio.isolate') &&
+          !isTerminalJob(j),
       ),
     [allJobs],
   );
+  const matchStem = async () => {
+    if (!projectId) return;
+    setBusy('match');
+    try {
+      const target = Number.parseFloat(matchTarget);
+      await api.matchLoudness(projectId, {
+        role: matchRole,
+        ...(Number.isFinite(target) ? { targetLufs: target } : {}),
+      });
+      useUi.getState().toast('Matching the loudness…', 'info');
+    } catch (err) {
+      reportError(err);
+    } finally {
+      setBusy(null);
+    }
+  };
   if (!projectId) return null;
   const ducking = timeline.mix?.ducking ?? { ...DuckingSchema.parse({}), enabled: false };
   const setDucking = (patch: Partial<typeof ducking>) => apply([{ op: 'set_mix', ducking: patch }]);
@@ -94,9 +129,25 @@ export function MixPanel({ timeline, apply }: { timeline: Timeline; apply: (ops:
           const role = trackRole(t)!;
           return (
             <li key={t.id} className="flex items-center justify-between gap-2" data-track-id={t.id}>
-              <span className="truncate">
+              <span className="min-w-0 flex-1 truncate">
                 {t.name} <span className="text-muted">· {t.items.length}</span>
               </span>
+              {onSolo ? (
+                <button
+                  type="button"
+                  className={cx(
+                    'grid size-6 place-items-center rounded text-[11px] font-semibold text-muted hover:bg-surface hover:text-text',
+                    solo?.has(t.id) && 'bg-accent/20 text-accent',
+                  )}
+                  aria-pressed={!!solo?.has(t.id)}
+                  aria-label={solo?.has(t.id) ? `Stop soloing ${t.name}` : `Solo ${t.name}`}
+                  title="Solo: hear only the soloed tracks (this tab only)"
+                  onClick={() => onSolo(t.id)}
+                  data-testid="mix-solo"
+                >
+                  S
+                </button>
+              ) : null}
               <Badge tone={STEM_TONE[role]} testid="track-stem">
                 {role}
               </Badge>
@@ -104,6 +155,48 @@ export function MixPanel({ timeline, apply }: { timeline: Timeline; apply: (ops:
           );
         })}
       </ul>
+      <div className="space-y-2 border-t border-border pt-3" data-testid="mix-match">
+        <div className="grid grid-cols-2 gap-2">
+          <Field label="Match loudness of">
+            <Select
+              value={matchRole}
+              onChange={(e) => setMatchRole(e.target.value as AudioRole)}
+              data-testid="mix-match-role"
+            >
+              {AUDIO_ROLES.map((r) => (
+                <option key={r} value={r}>
+                  {r}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Target (LUFS)">
+            <Input
+              type="number"
+              min={-40}
+              max={-5}
+              step={1}
+              value={matchTarget}
+              placeholder={String(MATCH_TARGET_LUFS[matchRole])}
+              onChange={(e) => setMatchTarget(e.target.value)}
+              data-testid="mix-match-target"
+            />
+          </Field>
+        </div>
+        <Button
+          size="sm"
+          icon={<AudioWaveform className="size-3.5" />}
+          loading={busy === 'match'}
+          disabled={jobs.some((j) => j.kind === 'audio.match')}
+          onClick={() => void matchStem()}
+          data-testid="mix-match-start"
+        >
+          Match loudness
+        </Button>
+        <p className="text-[12px] text-muted">
+          Measures every item of the stem and sets its clip gain so they all play at one loudness.
+        </p>
+      </div>
       <div className="space-y-2 border-t border-border pt-3">
         <Input
           value={direction}

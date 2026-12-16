@@ -126,7 +126,7 @@ reached in one of two ways:
 | Speech-to-text (`stt`) | `RIDEO_STT_PROXY_DOMAIN`, `_API_KEY`, `_MODEL` (OpenAI-style) | – | no base URL |
 | Embeddings (`embeddings`) | `RIDEO_EMBEDDINGS_PROXY_DOMAIN`, `_API_KEY`, `_MODEL` (OpenAI-style) | – | no base URL |
 | Dialogue voices (`tts`) | `RIDEO_TTS_PROVIDER`, `_PROXY_DOMAIN`, `_API_KEY`, `_MODEL` | the provider's defaults | `off` |
-| Sound effects (`sfx`) | `RIDEO_SFX_PROVIDER`, `_PROXY_DOMAIN`, `_API_KEY`, `_MODEL` | `api.elevenlabs.io` | `off` |
+| Sound effects (`sfx`; also voice isolation, [audio editing](audio-editing.md#voice-isolation)) | `RIDEO_SFX_PROVIDER`, `_PROXY_DOMAIN`, `_API_KEY`, `_MODEL` | `api.elevenlabs.io` | `off` |
 | Speaker check (`voiceJudge`) | `RIDEO_VOICE_JUDGE_PROVIDER`, `_PROXY_DOMAIN`, `_API_KEY`, `_MODEL` | vision (not Anthropic) | `off` |
 | Audio-visual model (`omni`) | `RIDEO_OMNI_PROVIDER`, `_PROXY_DOMAIN`, `_API_KEY`, `_MODEL` | vision (provider and base URL; not Anthropic) | no model is set, or `off` |
 | Text model, fallback (`llmFallback`) | `RIDEO_LLM_FALLBACK_PROVIDER`, `_PROXY_DOMAIN`, `_API_KEY`, `_MODEL` | – | no base URL or no model ([fallbacks](ai-gateway.md#outages)) |

@@ -335,12 +335,17 @@ describe('render plan', () => {
     const s = soundtrackGraph(t, { inputPath });
     const graph = s.args[s.args.indexOf('-filter_complex') + 1]!;
     expect(s.durationSec).toBe(60);
-    // one bus per stem (the clips' sound is dialogue, the bed is music), then the buses summed
+    // one bus per stem (the clips' sound is dialogue, the bed is music), then the buses summed; every input of a sum
+    // is padded so amix never sees one end, and the sum is cut to the length (docs/design/audio-editing.md)
+    expect(graph).toContain('[a0]apad[pad_dialogue_0];[a1]apad[pad_dialogue_1]');
     expect(graph).toContain(
-      '[a0][a1]amix=inputs=2:normalize=0:dropout_transition=0,apad,atrim=end_sample=2880000[bus_dialogue]',
+      '[pad_dialogue_0][pad_dialogue_1]amix=inputs=2:normalize=0:dropout_transition=0,atrim=end_sample=2880000[bus_dialogue]',
     );
     expect(graph).toContain('[a2]apad,atrim=end_sample=2880000[bus_music]');
-    expect(graph).toContain('[bus_dialogue][bus_music]amix=inputs=2:normalize=0:dropout_transition=0[aout]');
+    expect(graph).toContain('[bus_dialogue]apad[pad_bus_0];[bus_music]apad[pad_bus_1]');
+    expect(graph).toContain(
+      '[pad_bus_0][pad_bus_1]amix=inputs=2:normalize=0:dropout_transition=0,atrim=end_sample=2880000[aout]',
+    );
     expect(graph).toContain('atempo=2');
     expect(s.stems).toBeNull();
     expect(renderInputs(t)).toHaveLength(3);

@@ -1,4 +1,13 @@
 import type { z } from 'zod';
+import {
+  type ChannelMatrix,
+  channelMatrix,
+  clipGain,
+  envelopeGainAt,
+  placeEnvelope,
+  soundOf,
+  type TimedGain,
+} from '../audio/clip';
 import { textAt } from '../captions';
 import { dipWeights } from '../media/color';
 import type { TransitionType } from '../schemas/analysis';
@@ -7,6 +16,8 @@ import type {
   AudioItem,
   AudioRole,
   Effects,
+  EqBand,
+  FadeCurve,
   FocusPoint,
   SpeechSpans,
   TextItem,
@@ -79,6 +90,11 @@ function sounds(item: VideoItem): boolean {
   return !item.muted && !item.ramp && !item.freeze && item.volume > 0 && item.source.media.hasAudio !== false;
 }
 
+/** An item's clip gain and volume keyframe at a time (docs/design/audio-editing.md#clip-sound). */
+function clipLevel(item: VideoItem | AudioItem, time: number): number {
+  return clipGain(item.audio) * envelopeGainAt(item.audio?.envelope?.points, sourceTimeAt(item, time));
+}
+
 function fadeFactor(item: VideoItem | AudioItem, time: number): number {
   const local = time - item.start;
   const dur = itemDuration(item);
@@ -94,6 +110,8 @@ export function activeAt(t: Timeline, time: number): ActiveState {
   const items = primary.items as VideoItem[];
   const video: VideoLayer[] = [];
   const audio: ActiveAudio[] = [];
+  // The primary track's speaker and volume (docs/design/audio-editing.md#one-plan-two-engines)
+  const pv = primary.muted ? 0 : (primary.volume ?? 1);
   // A hidden track draws nothing; its sound plays (docs/design/editing-tools.md#track-controls)
   const drawn: VideoLayer[] = primary.hidden ? [] : video;
   let fill: string | undefined;
@@ -147,20 +165,28 @@ export function activeAt(t: Timeline, time: number): ActiveState {
         // Slides and the circle: both frames whole, placed or masked by the compositor
         drawn.push(out, layer);
       }
-      if (sounds(prev)) {
+      if (pv > 0 && sounds(prev)) {
         audio.push({
           item: prev,
           sourceTime: sourceTimeAt(prev, time),
-          gain: prev.volume * (1 - p) * fadeFactor(prev, time),
+          gain: prev.volume * pv * clipLevel(prev, time) * (1 - p) * fadeFactor(prev, time),
         });
       }
-      if (sounds(item)) {
-        audio.push({ item, sourceTime: layer.sourceTime, gain: item.volume * p * fadeFactor(item, time) });
+      if (pv > 0 && sounds(item)) {
+        audio.push({
+          item,
+          sourceTime: layer.sourceTime,
+          gain: item.volume * pv * clipLevel(item, time) * p * fadeFactor(item, time),
+        });
       }
     } else {
       drawn.push(layer);
-      if (sounds(item)) {
-        audio.push({ item, sourceTime: layer.sourceTime, gain: item.volume * fadeFactor(item, time) });
+      if (pv > 0 && sounds(item)) {
+        audio.push({
+          item,
+          sourceTime: layer.sourceTime,
+          gain: item.volume * pv * clipLevel(item, time) * fadeFactor(item, time),
+        });
       }
     }
   }
@@ -188,7 +214,7 @@ export function activeAt(t: Timeline, time: number): ActiveState {
         audio.push({
           item,
           sourceTime: sourceTimeAt(item, time),
-          gain: item.volume * tv * transform.opacity,
+          gain: item.volume * tv * clipLevel(item, time) * transform.opacity,
         });
     }
   }
@@ -203,7 +229,7 @@ export function activeAt(t: Timeline, time: number): ActiveState {
           audio.push({
             item,
             sourceTime: sourceTimeAt(item, time),
-            gain: item.volume * tv * fadeFactor(item, time),
+            gain: item.volume * tv * clipLevel(item, time) * fadeFactor(item, time),
           });
         }
       }
@@ -302,6 +328,58 @@ export interface AudioSegment {
   primary: boolean;
   /** Spans of speech in source time, when the item says where its speech is. */
   speech: SpeechSpans | null;
+  // The clip sound (docs/design/audio-editing.md#one-plan-two-engines); `volume` includes the clip gain
+  /** EQ bands, in order. */
+  eq: EqBand[] | null;
+  /** Channels and pan. */
+  matrix: ChannelMatrix | null;
+  /** Volume keyframes in timeline seconds (at least two points, not all equal). */
+  envelope: TimedGain[] | null;
+  fadeCurve: FadeCurve;
+  /** The isolated voice plays (`media`, `in`, `out` and `speech` are its own). */
+  isolated: boolean;
+}
+
+/** A segment of an item's sound: the file it plays (its isolated voice when that covers it) and its clip sound. */
+function soundSegment(
+  item: VideoItem | AudioItem,
+  base: {
+    start: number;
+    end: number;
+    speed: number;
+    volume: number;
+    fadeIn: number;
+    fadeOut: number;
+    role: AudioRole;
+    primary: boolean;
+  },
+): AudioSegment {
+  const sound = soundOf(item);
+  const placed = placeEnvelope(item.audio?.envelope?.points, {
+    start: base.start,
+    end: base.end,
+    in: item.in,
+    speed: base.speed,
+  });
+  const speech = item.speech
+    ? sound.shift
+      ? item.speech.map(([a, b]) => [a - sound.shift, b - sound.shift] as [number, number])
+      : item.speech
+    : null;
+  return {
+    itemId: item.id,
+    media: sound.media,
+    in: sound.in,
+    out: sound.out,
+    ...base,
+    volume: base.volume * clipGain(item.audio) * ('constant' in placed ? placed.constant : 1),
+    speech,
+    eq: item.audio?.eq?.length ? item.audio.eq : null,
+    matrix: channelMatrix(item.audio),
+    envelope: 'points' in placed ? placed.points : null,
+    fadeCurve: item.audio?.fadeCurve ?? 'linear',
+    isolated: sound.isolated,
+  };
 }
 
 /**
@@ -318,28 +396,27 @@ export function audioSegments(t: Timeline): AudioSegment[] {
   const primary = primaryTrack(t);
   const primaryRole = trackRole(primary) ?? 'dialogue';
   const items = primary.items as VideoItem[];
+  // The primary track's speaker and volume count as any track's (docs/design/audio-editing.md#one-plan-two-engines)
+  const pv = primary.muted ? 0 : (primary.volume ?? 1);
   items.forEach((item, i) => {
-    if (item.muted || item.volume <= 0 || item.source.media.hasAudio === false) return;
+    if (pv <= 0 || item.muted || item.volume <= 0 || item.source.media.hasAudio === false) return;
     // A ramped item's sound is muted (docs/design/editor.md#speed-ramps); a freeze frame has none.
     if (isStillMedia(item.source.media) || item.ramp || item.freeze) return;
     const next = items[i + 1];
     const tin = i > 0 && item.transitionIn ? item.transitionIn.duration : 0;
     const tout = next?.transitionIn ? next.transitionIn.duration : 0;
-    out.push({
-      itemId: item.id,
-      media: item.source.media,
-      start: item.start,
-      end: itemEnd(item),
-      in: item.in,
-      out: item.out,
-      speed: item.speed,
-      volume: item.volume,
-      fadeIn: Math.max(item.fadeIn ?? 0, tin),
-      fadeOut: Math.max(item.fadeOut ?? 0, tout),
-      role: primaryRole,
-      primary: true,
-      speech: item.speech ?? null,
-    });
+    out.push(
+      soundSegment(item, {
+        start: item.start,
+        end: itemEnd(item),
+        speed: item.speed,
+        volume: item.volume * pv,
+        fadeIn: Math.max(item.fadeIn ?? 0, tin),
+        fadeOut: Math.max(item.fadeOut ?? 0, tout),
+        role: primaryRole,
+        primary: true,
+      }),
+    );
   });
   // The sound of overlay items, on their track's stem (effects unless set)
   for (const track of t.tracks as Track[]) {
@@ -349,21 +426,18 @@ export function audioSegments(t: Timeline): AudioSegment[] {
       if (item.muted || item.ramp || item.freeze || item.volume <= 0 || item.source.media.hasAudio === false)
         continue;
       if (isStillMedia(item.source.media)) continue;
-      out.push({
-        itemId: item.id,
-        media: item.source.media,
-        start: item.start,
-        end: itemEnd(item),
-        in: item.in,
-        out: item.out,
-        speed: item.speed,
-        volume: item.volume * tv,
-        fadeIn: item.fadeIn ?? 0,
-        fadeOut: item.fadeOut ?? 0,
-        role: track.role ?? 'effects',
-        primary: false,
-        speech: item.speech ?? null,
-      });
+      out.push(
+        soundSegment(item, {
+          start: item.start,
+          end: itemEnd(item),
+          speed: item.speed,
+          volume: item.volume * tv,
+          fadeIn: item.fadeIn ?? 0,
+          fadeOut: item.fadeOut ?? 0,
+          role: track.role ?? 'effects',
+          primary: false,
+        }),
+      );
     }
   }
   for (const track of t.tracks as Track[]) {
@@ -371,21 +445,18 @@ export function audioSegments(t: Timeline): AudioSegment[] {
     const tv = track.volume ?? 1;
     const role = trackRole(track) ?? 'effects';
     for (const item of track.items as AudioItem[]) {
-      out.push({
-        itemId: item.id,
-        media: item.source.media,
-        start: item.start,
-        end: itemEnd(item),
-        in: item.in,
-        out: item.out,
-        speed: 1,
-        volume: item.volume * tv,
-        fadeIn: item.fadeIn ?? 0,
-        fadeOut: item.fadeOut ?? 0,
-        role,
-        primary: false,
-        speech: item.speech ?? null,
-      });
+      out.push(
+        soundSegment(item, {
+          start: item.start,
+          end: itemEnd(item),
+          speed: 1,
+          volume: item.volume * tv,
+          fadeIn: item.fadeIn ?? 0,
+          fadeOut: item.fadeOut ?? 0,
+          role,
+          primary: false,
+        }),
+      );
     }
   }
   return out;
@@ -404,6 +475,7 @@ export function referencedMedia(t: Timeline): MediaRef[] {
       seen.set(item.source.media.hash, item.source.media);
       if (item.kind === 'video' && item.lut) seen.set(item.lut.media.hash, item.lut.media);
       if (item.kind === 'video' && item.mask) seen.set(item.mask.media.hash, item.mask.media);
+      if (item.audio?.isolated) seen.set(item.audio.isolated.media.hash, item.audio.isolated.media);
     }
   }
   return [...seen.values()];

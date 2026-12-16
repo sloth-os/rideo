@@ -61,11 +61,17 @@ afterAll(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
-/** Clip sound with fades, a crossfade and a sped-up item; a music bed with fades; a line at a fractional time. */
+/**
+ * Clip sound with fades, a crossfade and a sped-up item; a music bed with fades; a line at a fractional time; and each
+ * clip's own sound (docs/design/audio-editing.md): EQ, channels, pan, keyframes across window boundaries, equal-power
+ * curves and clip gain.
+ */
 function film(): Timeline {
   const base = emptyTimeline({ fps: 24, width: 320, height: 180 });
   const video = primaryTrack(base).id;
   const ids = [newId('item'), newId('item'), newId('item')];
+  const bed = newId('item');
+  const line = newId('item');
   return applyOps(base, [
     {
       op: 'insert',
@@ -94,6 +100,7 @@ function film(): Timeline {
       op: 'insert',
       trackId: DEFAULT_TRACK_IDS.audio,
       item: {
+        id: bed,
         kind: 'audio',
         source: { type: 'media', media: music },
         start: 0.5,
@@ -108,6 +115,7 @@ function film(): Timeline {
       op: 'insert',
       trackId: DIALOGUE_TRACK_ID,
       item: {
+        id: line,
         kind: 'audio',
         source: { type: 'media', media: voice },
         start: 7.3333,
@@ -117,6 +125,46 @@ function film(): Timeline {
       },
     },
     { op: 'set_mix', ducking: { enabled: true } },
+    {
+      op: 'set_audio',
+      itemId: ids[0]!,
+      audio: { eq: [{ type: 'peaking', freq: 440, gainDb: 6, q: 2 }], pan: -0.4, fadeCurve: 'equal_power' },
+    },
+    { op: 'set_audio', itemId: ids[1]!, audio: { eq: [{ type: 'highpass', freq: 300 }], channels: 'mono' } },
+    {
+      op: 'set_audio',
+      itemId: ids[2]!,
+      audio: {
+        fadeCurve: 'equal_power',
+        envelope: {
+          points: [
+            { at: 6, gain: 1 },
+            { at: 9.5, gain: 0.3 },
+            { at: 12, gain: 1.5 },
+          ],
+        },
+      },
+    },
+    {
+      op: 'set_audio',
+      itemId: bed,
+      audio: {
+        gainDb: -4.5,
+        eq: [
+          { type: 'lowshelf', freq: 150, gainDb: 4 },
+          { type: 'lowpass', freq: 5000 },
+        ],
+        envelope: {
+          points: [
+            { at: 2, gain: 1 },
+            { at: 4.3, gain: 0.2 },
+            { at: 4.3, gain: 0.6 },
+            { at: 16, gain: 1.2 },
+          ],
+        },
+      },
+    },
+    { op: 'set_audio', itemId: line, audio: { gainDb: 7.5, pan: 0.7, channels: 'swap' } },
   ]);
 }
 

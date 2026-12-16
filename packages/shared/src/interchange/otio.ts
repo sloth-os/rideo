@@ -501,6 +501,8 @@ export function fromOtio(
             crop: prior.data.crop,
             flip: prior.data.flip,
             key: prior.data.key,
+            // Its clip sound: keyframes are in source seconds, so they stay on the sound (docs/design/audio-editing.md)
+            audio: prior.data.audio,
           }
         : { label: p.name && p.name !== mediaFileName(p.source.media) ? p.name.slice(0, 200) : undefined };
     const item: VideoItem = {
@@ -593,6 +595,7 @@ export function fromOtio(
               fadeOut: prior.data.fadeOut,
               label: prior.data.label,
               speech: prior.data.speech,
+              audio: prior.data.audio,
             }
           : {};
       target.items.push({

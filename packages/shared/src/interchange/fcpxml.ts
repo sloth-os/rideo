@@ -1,3 +1,4 @@
+import { itemLevel } from '../audio/clip';
 import type { MediaRef } from '../schemas/common';
 import type { Timeline, VideoItem } from '../schemas/timeline';
 import { trackRole } from '../timeline/ops';
@@ -95,7 +96,8 @@ export function toFcpxml(t: Timeline, ctx: InterchangeContext): string {
   audioTracks.forEach((track, k) => {
     for (const c of track.clips) {
       const a = anchorAt(c.start);
-      const volume = c.item.volume;
+      // The static level: volume and clip gain (docs/design/audio-editing.md#surfaces)
+      const volume = itemLevel(c.item);
       a.children.push(
         x(
           'asset-clip',
@@ -180,7 +182,7 @@ export function toFcpxml(t: Timeline, ctx: InterchangeContext): string {
     const notes = (item.kind === 'video' ? (ctx.notes?.(item) ?? []) : [])
       .map((n) => ({ ...n, f: toFrames(n.at, fps) }))
       .filter((n) => n.f >= c.in && n.f <= c.out);
-    const volume = item.kind === 'video' && !hasSound(item) ? 0 : item.volume;
+    const volume = item.kind === 'video' && !hasSound(item) ? 0 : itemLevel(item);
     return x(
       'asset-clip',
       {

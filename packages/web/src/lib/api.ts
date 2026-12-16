@@ -1,6 +1,7 @@
 import type {
   Analysis,
   Annotation,
+  AudioRole,
   AuditEvent,
   AuthMe,
   BranchInfo,
@@ -136,6 +137,8 @@ export interface PublicConfig {
     omni?: string | null;
     /** Generated sound effects (docs/design/post-audio.md). */
     sfx?: { provider: string } | null;
+    /** Voice isolation (docs/design/audio-editing.md#voice-isolation). */
+    isolation?: { provider: string } | null;
     /** NLE hand-off: the WebDAV root as clients reach it (docs/design/interchange.md). */
     interchange?: { mediaBase: string };
     /** Telemetry from the studio (docs/design/observability.md#telemetry-from-the-studio). */
@@ -657,6 +660,11 @@ export const api = {
   scoreCut: (id: string, body: { direction?: string }) =>
     request<Job>('POST', `${p(id)}/timeline/score`, body),
   generateEffects: (id: string) => request<Job>('POST', `${p(id)}/timeline/effects`, {}),
+  /** Audio editing (docs/design/audio-editing.md#surfaces): loudness matching and voice isolation. */
+  matchLoudness: (id: string, body: { itemIds?: string[]; role?: AudioRole; targetLufs?: number }) =>
+    request<Job>('POST', `${p(id)}/timeline/audio/match`, body),
+  isolateVoice: (id: string, itemId: string) =>
+    request<Job>('POST', `${p(id)}/timeline/items/${itemId}/isolate`, {}),
   /** Localization (docs/design/localization.md#surfaces). */
   localize: (id: string, body: { language: string; dub?: boolean; lipSync?: boolean }) =>
     request<Job>('POST', `${p(id)}/localizations`, body),

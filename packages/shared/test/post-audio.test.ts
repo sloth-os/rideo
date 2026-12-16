@@ -126,11 +126,13 @@ describe('stems (docs/design/post-audio.md#stems)', () => {
     const s = soundtrackGraph(t, { inputPath, stems: true });
     const g = graphOf(s.args);
     expect(g).toContain(
-      'amix=inputs=3:normalize=0:dropout_transition=0,apad,atrim=end_sample=576000,asplit=2[bus_dialogue][stem_dialogue]',
+      'amix=inputs=3:normalize=0:dropout_transition=0,atrim=end_sample=576000,asplit=2[bus_dialogue][stem_dialogue]',
     );
     expect(g).toContain('[a2]apad,atrim=end_sample=576000,asplit=2[bus_music][stem_music]');
     expect(g).toContain('anullsrc=r=48000:cl=stereo,atrim=end_sample=576000[stem_effects]');
-    expect(g).toContain('[bus_dialogue][bus_music]amix=inputs=2:normalize=0:dropout_transition=0[aout]');
+    expect(g).toContain(
+      '[pad_bus_0][pad_bus_1]amix=inputs=2:normalize=0:dropout_transition=0,atrim=end_sample=576000[aout]',
+    );
     expect(s.stems).toEqual({ dialogue: 'stem_dialogue', music: 'stem_music', effects: 'stem_effects' });
     expect(stemOutputArgs(s, (r) => `/out/${r}.flac`)).toEqual([
       '-map',

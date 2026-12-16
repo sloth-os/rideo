@@ -1,3 +1,4 @@
+import { AFADE_CURVE, envelopeExpression, eqFilters, fixed, panFilter } from '../audio/clip';
 import { duckEnvelope, duckExpression } from '../audio/mix';
 import { textFrames } from '../captions';
 import { cropFilter } from '../finishing';
@@ -708,18 +709,28 @@ export function soundtrackGraph(
     args.push('-ss', String(seek), '-t', n(to / AUDIO_RATE + READ_MARGIN_SEC), '-i', opts.inputPath(a.media));
     media.set(a.media.hash, a.media);
     // An explicit resampler: the one `aformat` inserts for a rate and a layout at once starts off the grid
-    let chain = `[${k}:a]aresample=${AUDIO_RATE},aformat=channel_layouts=stereo,atrim=start_sample=${from}:end_sample=${to}`;
+    let chain = `[${k}:a]aresample=${AUDIO_RATE},aformat=channel_layouts=stereo`;
+    // The clip sound's EQ and channels before the range is cut: the biquads settle on the second read before the part
+    // (docs/design/audio-editing.md#one-plan-two-engines)
+    for (const f of eqFilters(a.eq, AUDIO_RATE)) chain += `,${f}`;
+    if (a.matrix) chain += `,${panFilter(a.matrix)}`;
+    chain += `,atrim=start_sample=${from}:end_sample=${to}`;
     if (Math.abs(a.speed - 1) > EPS)
       chain += `,asetpts=PTS-STARTPTS,${atempoChain(a.speed)}atrim=end_sample=${j1 - j0}`;
     // Fades are placed by timestamp: the part keeps the segment's clock
-    chain += `,asetpts=(N+${j0})/SR/TB,volume=${n(a.volume)}`;
-    if (a.fadeIn > 0) chain += `,afade=t=in:ss=0:ns=${Math.min(samplesAt(a.fadeIn), length)}`;
+    chain += `,asetpts=(N+${j0})/SR/TB,volume=${fixed(a.volume, 6)}`;
+    const curve = a.fadeCurve === 'linear' ? '' : `:curve=${AFADE_CURVE[a.fadeCurve]}`;
+    if (a.fadeIn > 0) chain += `,afade=t=in:ss=0:ns=${Math.min(samplesAt(a.fadeIn), length)}${curve}`;
     if (a.fadeOut > 0) {
       const ns = Math.min(samplesAt(a.fadeOut), length);
-      chain += `,afade=t=out:ss=${length - ns}:ns=${ns}`;
+      chain += `,afade=t=out:ss=${length - ns}:ns=${ns}${curve}`;
     }
     const delay = start + j0 - w0;
-    chain += `,asetpts=N/SR/TB,adelay=${delay}S|${delay}S[a${k}]`;
+    chain += `,asetpts=N/SR/TB,adelay=${delay}S|${delay}S`;
+    // Volume keyframes on the film's 10 ms grid, as the duck: every window starts on a whole second
+    if (a.envelope)
+      chain += `,asetnsamples=n=480:p=0,asetpts=(N+${w0})/SR/TB,volume='${envelopeExpression(a.envelope)}':eval=frame,asetpts=N/SR/TB`;
+    chain += `[a${k}]`;
     af.push(chain);
     parts.push({ role: a.role, label: `a${k}` });
   }
@@ -727,6 +738,16 @@ export function soundtrackGraph(
   const duck = duckEnvelope(t);
   const buses: string[] = [];
   const stems: Partial<Record<AudioRole, string>> = {};
+  /**
+   * Sums labelled streams to the window's length. Every input is padded with silence first, so `amix` never sees one
+   * end: an input that ended with samples still buffered in `amix` lost them, depending on how its frames fell (the
+   * 10 ms frames of volume keyframes cut 40 ms off a window's end; docs/design/audio-editing.md#one-plan-two-engines).
+   */
+  const sum = (labels: string[], name: string): string => {
+    if (labels.length === 1) return `${labels[0]}apad,atrim=end_sample=${count}`;
+    for (const [k, l] of labels.entries()) af.push(`${l}apad[${name}${k}]`);
+    return `${labels.map((_, k) => `[${name}${k}]`).join('')}amix=inputs=${labels.length}:normalize=0:dropout_transition=0,atrim=end_sample=${count}`;
+  };
   for (const role of AUDIO_ROLES) {
     const labels = parts.filter((p) => p.role === role).map((p) => `[${p.label}]`);
     if (!labels.length) {
@@ -736,10 +757,7 @@ export function soundtrackGraph(
       }
       continue;
     }
-    let chain =
-      labels.length === 1
-        ? `${labels[0]}apad,atrim=end_sample=${count}`
-        : `${labels.join('')}amix=inputs=${labels.length}:normalize=0:dropout_transition=0,apad,atrim=end_sample=${count}`;
+    let chain = sum(labels, `pad_${role}_`);
     // 10 ms frames on the film's clock: `eval=frame` steps the gain once per frame, so the ramps stay smooth.
     if (role === 'music' && duck)
       chain += `,asetnsamples=n=480:p=0,asetpts=(N+${w0})/SR/TB,volume='${duckExpression(duck)}':eval=frame,asetpts=N/SR/TB`;
@@ -753,7 +771,10 @@ export function soundtrackGraph(
   else if (buses.length === 1) af.push(`[${buses[0]}]anull[aout]`);
   else
     af.push(
-      `${buses.map((b) => `[${b}]`).join('')}amix=inputs=${buses.length}:normalize=0:dropout_transition=0[aout]`,
+      `${sum(
+        buses.map((b) => `[${b}]`),
+        'pad_bus_',
+      )}[aout]`,
     );
   return {
     args: [...args, '-filter_complex', af.join(';'), '-map', '[aout]'],

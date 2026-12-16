@@ -91,6 +91,24 @@ async function noise(dir: string, durationSec: number): Promise<Buffer> {
 }
 
 /** Decodes any audio (or video with sound) to 16 kHz mono WAV. */
+/** The mock voice isolator: the voice band of the upload, 25 ms late, as MP3. */
+async function isolate(dir: string, data: Buffer): Promise<Buffer> {
+  const id = randomBytes(6).toString('hex');
+  const src = join(dir, `iso-${id}`);
+  const out = join(dir, `iso-${id}.mp3`);
+  await writeFile(src, data);
+  try {
+    await runFfmpeg([
+      ...['-i', src, '-vn', '-af', 'highpass=f=200,lowpass=f=4000,adelay=25|25'],
+      ...['-ac', '2', '-ar', '44100', '-c:a', 'libmp3lame', '-b:a', '192k', out],
+    ]);
+    return await readFile(out);
+  } finally {
+    await rm(src, { force: true });
+    await rm(out, { force: true });
+  }
+}
+
 export async function toWav(dir: string, data: Buffer): Promise<Buffer> {
   const id = randomBytes(6).toString('hex');
   const src = join(dir, `in-${id}`);
@@ -228,6 +246,17 @@ export async function handleSpeech(
       character_end_times_seconds: ends,
     };
     return json({ audio_base64: audio.toString('base64'), alignment, normalized_alignment: alignment });
+  }
+  if (/^v1\/audio-isolation$/.test(path)) {
+    // Voice isolation (docs/design/audio-editing.md#mock-gateway): the upload band-limited to 200–4,000 Hz and 25 ms
+    // late, as an MP3 without its delay header would be, so tests hear what was removed and prove the alignment.
+    const file = Buffer.isBuffer(body) ? multipartFile(body, contentType, 'audio') : null;
+    if (!file) return json({ detail: [{ loc: ['body', 'audio'], msg: 'Field required' }] }, 422);
+    try {
+      return { status: 200, headers: { 'content-type': 'audio/mpeg' }, body: await isolate(dir, file) };
+    } catch {
+      return json({ detail: [{ loc: ['body', 'audio'], msg: 'The audio could not be decoded' }] }, 422);
+    }
   }
   if (/^v1\/sound-generation$/.test(path)) {
     // Sound effects (docs/design/post-audio.md#mock-gateway): a pink-noise burst of the asked length.

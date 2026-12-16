@@ -73,7 +73,9 @@ export type MediaKind =
   /** A video made for a model and handed over as a public link (docs/design/public-links.md#videos-to-models). */
   | 'links'
   /** A scene's master take, kept as the model made it (docs/design/coverage.md). */
-  | 'masters';
+  | 'masters'
+  /** Isolated voices (docs/design/audio-editing.md#voice-isolation). */
+  | 'isolated';
 
 export interface PutOptions {
   kind: MediaKind;

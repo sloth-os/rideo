@@ -141,7 +141,9 @@ move from or to it, trim, split, the `set_*` of an item, text updates, replace, 
 ranges) or remove the track fails with `track "<name>" is locked`; caption styles skip locked tracks. An intro bumper
 needs the primary track unlocked and moves the other tracks' items regardless, like Premiere's sync lock. A hidden
 primary track draws black where its items are; hidden overlays are skipped by `activeAt`, by the render plan and so by
-exports. Each lane has a header with its name and the eye (video), speaker and lock toggles; a locked lane's items are
+exports. Muting the primary track silences the picture's sound and its volume scales it, as on any other track (both
+were ignored until [audio editing](audio-editing.md#one-plan-two-engines)). Each lane has a header with its name and the
+eye (video), speaker, solo ([audio editing](audio-editing.md#monitoring)) and lock toggles; a locked lane's items are
 striped and do not drag or trim, and the inspector says so and offers *Unlock* (phones have no lane headers).
 
 ### Context menu

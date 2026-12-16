@@ -9,6 +9,7 @@ import {
   AnimaticInputSchema,
   ApproveInputSchema,
   AssembleInputSchema,
+  AudioMatchInputSchema,
   BatchVariationsInputSchema,
   BoardApproveInputSchema,
   BUNDLE_MIME,
@@ -972,6 +973,15 @@ export function registerRoutes(app: FastifyInstance, studio: Studio): void {
   );
   app.post('/api/projects/:id/timeline/effects', async (req, reply) =>
     reply.code(202).send(await studio.edit.effectsForCut(actor(), pid(req))),
+  );
+  // Audio editing (docs/design/audio-editing.md#surfaces)
+  app.post('/api/projects/:id/timeline/audio/match', async (req, reply) =>
+    reply
+      .code(202)
+      .send(await studio.edit.matchLoudness(actor(), pid(req), parse(AudioMatchInputSchema, req.body ?? {}))),
+  );
+  app.post('/api/projects/:id/timeline/items/:itemId/isolate', async (req, reply) =>
+    reply.code(202).send(await studio.edit.isolateVoice(actor(), pid(req), p<string>(req, 'itemId'))),
   );
   app.post('/api/projects/:id/analyses', async (req, reply) =>
     reply

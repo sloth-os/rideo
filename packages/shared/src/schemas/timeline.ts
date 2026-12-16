@@ -113,6 +113,85 @@ export const ChromaKeySchema = z.object({
 });
 export type ChromaKey = z.infer<typeof ChromaKeySchema>;
 
+// Audio editing (docs/design/audio-editing.md#clip-sound)
+
+export const EQ_BAND_TYPES = ['highpass', 'lowpass', 'lowshelf', 'highshelf', 'peaking'] as const;
+/** A biquad band of an item's EQ. */
+export const EqBandSchema = z.object({
+  type: z.enum(EQ_BAND_TYPES),
+  /** Hz. */
+  freq: z.number().min(20).max(20_000),
+  /** Shelves and peaking. */
+  gainDb: z.number().min(-24).max(24).optional(),
+  /** Linear Q for every type: 0.707 by default, 1 for peaking. */
+  q: z.number().min(0.1).max(18).optional(),
+});
+export type EqBand = z.infer<typeof EqBandSchema>;
+export const MAX_EQ_BANDS = 4;
+
+/** A volume keyframe: `at` in source seconds (like a ramp point), `gain` a linear factor (0 silent, 4 = +12 dB). */
+export const EnvelopePointSchema = z.object({
+  at: z.number().nonnegative(),
+  gain: z.number().min(0).max(4),
+});
+export type EnvelopePoint = z.infer<typeof EnvelopePointSchema>;
+export const MAX_ENVELOPE_POINTS = 100;
+export const VolumeEnvelopeSchema = z.object({
+  points: z.array(EnvelopePointSchema).min(1).max(MAX_ENVELOPE_POINTS),
+});
+export type VolumeEnvelope = z.infer<typeof VolumeEnvelopeSchema>;
+
+/** Which input channels feed each side. */
+export const AudioChannelsSchema = z.enum(['stereo', 'mono', 'left', 'right', 'swap']);
+export type AudioChannels = z.infer<typeof AudioChannelsSchema>;
+/** The curve of an item's fades and of its transitions' crossfades. */
+export const FadeCurveSchema = z.enum(['linear', 'equal_power']);
+export type FadeCurve = z.infer<typeof FadeCurveSchema>;
+
+/** The item's voice without what was under it (docs/design/audio-editing.md#voice-isolation). */
+export const IsolatedVoiceSchema = z.object({
+  media: MediaRefSchema,
+  /** The source second where the isolated file's first sample sits. */
+  offset: z.number().min(-60),
+  model: z.string().max(200).nullable(),
+});
+export type IsolatedVoice = z.infer<typeof IsolatedVoiceSchema>;
+
+/** What loudness matching measured and aimed at (docs/design/audio-editing.md#loudness-matching). */
+export const LoudnessMatchSchema = z.object({
+  lufs: z.number().min(-120).max(20),
+  targetLufs: z.number().min(-60).max(0),
+});
+export type LoudnessMatch = z.infer<typeof LoudnessMatchSchema>;
+
+/** An item's own sound: clip gain, pan, channels, EQ, volume keyframes, fade curve, isolated voice. */
+export const ItemAudioSchema = z.object({
+  /** Clip gain, before the volume (the fader). */
+  gainDb: z.number().min(-30).max(30).optional(),
+  /** −1 left … 1 right, at equal power. */
+  pan: z.number().min(-1).max(1).optional(),
+  channels: AudioChannelsSchema.optional(),
+  eq: z.array(EqBandSchema).max(MAX_EQ_BANDS).optional(),
+  envelope: VolumeEnvelopeSchema.optional(),
+  fadeCurve: FadeCurveSchema.optional(),
+  isolated: IsolatedVoiceSchema.optional(),
+  match: LoudnessMatchSchema.optional(),
+});
+export type ItemAudio = z.infer<typeof ItemAudioSchema>;
+
+/** `set_audio`'s patch: each field replaces, `null` removes it. No defaults, so unnamed fields stay as they are. */
+export const ItemAudioPatchSchema = z.object({
+  gainDb: ItemAudioSchema.shape.gainDb.unwrap().nullable().optional(),
+  pan: ItemAudioSchema.shape.pan.unwrap().nullable().optional(),
+  channels: AudioChannelsSchema.nullable().optional(),
+  eq: ItemAudioSchema.shape.eq.unwrap().nullable().optional(),
+  envelope: VolumeEnvelopeSchema.nullable().optional(),
+  fadeCurve: FadeCurveSchema.nullable().optional(),
+  isolated: IsolatedVoiceSchema.nullable().optional(),
+  match: LoudnessMatchSchema.nullable().optional(),
+});
+export type ItemAudioPatch = z.infer<typeof ItemAudioPatchSchema>;
+
 export const VideoItemSchema = z.object({
   id: IdSchema,
   kind: z.literal('video'),
@@ -140,6 +219,8 @@ export const VideoItemSchema = z.object({
   freeze: FreezeSchema.optional(),
   flip: FlipSchema.optional(),
   key: ChromaKeySchema.optional(),
+  /** Its own sound (docs/design/audio-editing.md#clip-sound). */
+  audio: ItemAudioSchema.optional(),
 });
 export type VideoItem = z.infer<typeof VideoItemSchema>;
 
@@ -155,6 +236,8 @@ export const AudioItemSchema = z.object({
   fadeOut: z.number().nonnegative().max(30).optional(),
   label: z.string().max(200).optional(),
   speech: SpeechSpansSchema.optional(),
+  /** Its sound (docs/design/audio-editing.md#clip-sound). */
+  audio: ItemAudioSchema.optional(),
 });
 export type AudioItem = z.infer<typeof AudioItemSchema>;
 
@@ -377,5 +460,7 @@ export const TimelineOpSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('detach_audio'), itemId: IdSchema, trackId: IdSchema.optional() }),
   z.object({ op: z.literal('set_flip'), itemId: IdSchema, flip: FlipSchema.nullable() }),
   z.object({ op: z.literal('set_key'), itemId: IdSchema, key: ChromaKeySchema.nullable() }),
+  // Audio editing (docs/design/audio-editing.md#clip-sound)
+  z.object({ op: z.literal('set_audio'), itemId: IdSchema, audio: ItemAudioPatchSchema.nullable() }),
 ]);
 export type TimelineOp = z.infer<typeof TimelineOpSchema>;

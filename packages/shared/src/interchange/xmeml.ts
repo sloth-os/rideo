@@ -1,3 +1,4 @@
+import { itemLevel } from '../audio/clip';
 import type { MediaRef } from '../schemas/common';
 import type { AudioItem, Timeline, VideoItem } from '../schemas/timeline';
 import {
@@ -250,7 +251,7 @@ export function toXmeml(t: Timeline, ctx: InterchangeContext): string {
         ),
       );
     pictureNodes.push(clipitem(c, 'video', { links, markers: notes }));
-    if (audioId) soundOfPicture.push(clipitem(c, 'audio', { links, gain: item.volume, trackIndex: 1 }));
+    if (audioId) soundOfPicture.push(clipitem(c, 'audio', { links, gain: itemLevel(item), trackIndex: 1 }));
   });
 
   const audioTracks: XmlNode[] = [];
@@ -260,7 +261,7 @@ export function toXmeml(t: Timeline, ctx: InterchangeContext): string {
       x(
         'track',
         null,
-        lane.map((c) => clipitem(c, 'audio', { gain: (c.item as AudioItem).volume, trackIndex: 1 })),
+        lane.map((c) => clipitem(c, 'audio', { gain: itemLevel(c.item as AudioItem), trackIndex: 1 })),
       ),
     );
 

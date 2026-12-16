@@ -6,6 +6,8 @@ import {
   DuckingSchema,
   FREEZE_SPAN,
   type Item,
+  type ItemAudio,
+  type ItemAudioPatch,
   ItemSchema,
   MarkerSchema,
   MixSchema,
@@ -548,6 +550,8 @@ function applyOne(
       if (found.item.kind === 'text') throw new TimelineOpError('text items have no source', i);
       const item = found.item;
       item.source = op.source;
+      // The isolated voice and the measured loudness belong to the old sound (docs/design/audio-editing.md#clip-sound)
+      if (item.audio) setAudio(item, { isolated: null, match: null });
       const dur = op.source.media.durationSec;
       if (dur !== undefined && item.out > dur) {
         const len = Math.min(item.out - item.in, dur);
@@ -766,7 +770,7 @@ function applyOne(
         freeze: { duration },
         transitionIn: null,
       };
-      for (const k of ['ramp', 'mask', 'fadeIn', 'fadeOut', 'speech'] as const) delete hold[k];
+      for (const k of ['ramp', 'mask', 'fadeIn', 'fadeOut', 'speech', 'audio'] as const) delete hold[k];
       const inside = op.at > start + 0.05 && op.at < end - 0.05;
       const atStart = !inside && op.at <= start + 0.05;
       if (isPrimary(t, found.track)) {
@@ -844,6 +848,7 @@ function applyOne(
         ...(item.fadeOut ? { fadeOut: item.fadeOut } : {}),
         ...(item.label ? { label: item.label } : {}),
         ...(item.speech ? { speech: deepClone(item.speech) } : {}),
+        ...(item.audio ? { audio: deepClone(item.audio) } : {}),
       };
       track.items.push(parseItem(sound, i));
       sortFree(track);
@@ -869,7 +874,38 @@ function applyOne(
       else delete found.item.key;
       return;
     }
+    // Audio editing (docs/design/audio-editing.md#clip-sound)
+    case 'set_audio': {
+      const found = findItem(t, op.itemId, i);
+      guard(found.track, i);
+      const item = found.item;
+      if (item.kind === 'text') throw new TimelineOpError('text items have no sound', i);
+      if (item.kind === 'video' && (item.freeze || isStill(item) || item.source.media.hasAudio === false))
+        throw new TimelineOpError('the item has no sound', i);
+      if (op.audio === null) {
+        delete item.audio;
+        return;
+      }
+      const patch = { ...op.audio };
+      // A gain set by hand is no longer the match's
+      if (patch.gainDb !== undefined && patch.match === undefined) patch.match = null;
+      if (patch.envelope) patch.envelope = { points: [...patch.envelope.points].sort((a, b) => a.at - b.at) };
+      setAudio(item, patch);
+      return;
+    }
   }
+}
+
+/** Merges a patch into an item's sound: a field set to null is removed; an empty sound is removed. */
+function setAudio(item: VideoItem | AudioItem, patch: ItemAudioPatch): void {
+  const next: Record<string, unknown> = { ...item.audio };
+  for (const [k, v] of Object.entries(patch)) {
+    if (v === undefined) continue;
+    if (v === null) delete next[k];
+    else next[k] = v;
+  }
+  if (Object.keys(next).length) item.audio = next as ItemAudio;
+  else delete item.audio;
 }
 
 /**

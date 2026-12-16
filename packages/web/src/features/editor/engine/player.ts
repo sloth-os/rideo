@@ -10,6 +10,12 @@ export class Player {
   private readonly compositor: Compositor;
   private readonly ctx: CanvasRenderingContext2D;
   private audio: AudioContext | null = null;
+  /** The buses' sum, metered per side on its way out (docs/design/audio-editing.md#monitoring). */
+  private master: {
+    gain: GainNode;
+    meters: [AnalyserNode, AnalyserNode];
+    data: Float32Array<ArrayBuffer>;
+  } | null = null;
   private nodes: AudioScheduledSourceNode[] = [];
   private raf = 0;
   private epoch = 0;
@@ -99,6 +105,7 @@ export class Player {
     if (this.playing || this.duration <= 0) return;
     if (this.time >= this.duration - 0.05) this.time = 0;
     this.audio ??= new AudioContext();
+    this.master ??= meteredOutput(this.audio);
     await this.audio.resume();
     this.playing = true;
     this.onPlaying?.(true);
@@ -133,7 +140,15 @@ export class Player {
     this.compositor.resetCursors();
     this.from = from;
     this.startedAt = audio.currentTime + 0.12;
-    void scheduleAudio(audio, this.timeline, this.pool, from, this.startedAt, () => epoch !== this.epoch)
+    void scheduleAudio(
+      audio,
+      this.timeline,
+      this.pool,
+      from,
+      this.startedAt,
+      () => epoch !== this.epoch,
+      this.master?.gain,
+    )
       .then((nodes) => {
         if (epoch === this.epoch) this.nodes.push(...nodes);
         else for (const n of nodes) n.stop();
@@ -164,9 +179,43 @@ export class Player {
     this.raf = requestAnimationFrame(loop);
   }
 
+  /** Each side's peak over the last ~20 ms in dBFS (−Infinity when silent or not playing). */
+  levels(): { left: number; right: number } {
+    const m = this.master;
+    if (!m || !this.playing) return { left: Number.NEGATIVE_INFINITY, right: Number.NEGATIVE_INFINITY };
+    const peak = (a: AnalyserNode) => {
+      a.getFloatTimeDomainData(m.data);
+      let p = 0;
+      for (const v of m.data) p = Math.max(p, Math.abs(v));
+      return p > 0 ? 20 * Math.log10(p) : Number.NEGATIVE_INFINITY;
+    };
+    return { left: peak(m.meters[0]), right: peak(m.meters[1]) };
+  }
+
   dispose(): void {
     this.pause();
     this.compositor.dispose();
     void this.audio?.close();
   }
+}
+
+/** The master: the buses' sum to the speakers, and each side into an analyser for the output meter. */
+function meteredOutput(ctx: AudioContext): {
+  gain: GainNode;
+  meters: [AnalyserNode, AnalyserNode];
+  data: Float32Array<ArrayBuffer>;
+} {
+  const gain = ctx.createGain();
+  gain.channelCount = 2;
+  gain.channelCountMode = 'explicit';
+  gain.connect(ctx.destination);
+  const split = ctx.createChannelSplitter(2);
+  gain.connect(split);
+  const meters = [0, 1].map((ch) => {
+    const a = ctx.createAnalyser();
+    a.fftSize = 1024;
+    split.connect(a, ch);
+    return a;
+  }) as [AnalyserNode, AnalyserNode];
+  return { gain, meters, data: new Float32Array(1024) };
 }

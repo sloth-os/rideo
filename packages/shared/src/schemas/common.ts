@@ -126,6 +126,8 @@ export const ERROR_CODES = [
   'voice_locked',
   'tts_unavailable',
   'sfx_unavailable',
+  /** docs/design/audio-editing.md#voice-isolation */
+  'isolation_unavailable',
   'segmentation_unavailable',
   'performance_unavailable',
   'localization_incomplete',

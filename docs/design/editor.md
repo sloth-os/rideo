@@ -35,6 +35,7 @@ type VideoItem = {
   freeze?: { duration: number };               // a held frame ([freeze frame](editing-tools.md#freeze-frame))
   flip?: { x?: boolean; y?: boolean };         // [mirror](editing-tools.md#mirror)
   key?: { color: string; similarity: number; blend: number };   // [chroma key](editing-tools.md#chroma-key)
+  audio?: ItemAudio;                           // its own sound: gain, pan, EQ, keyframes… ([audio editing](audio-editing.md))
 };
 type Keyframe = { t: number;                   // seconds from the item's start
                   x?: number; y?: number;      // centre of the picture, fractions of the frame (0.5, 0.5)
@@ -42,7 +43,8 @@ type Keyframe = { t: number;                   // seconds from the item's start
                   rotation?: number;           // degrees, clockwise
                   opacity?: number };          // 0–1
 type AudioItem = { id: string; kind: 'audio'; source: Source; start: number; in: number; out: number;
-                   volume: number; fadeIn?: number; fadeOut?: number; speech?: [number, number][] };
+                   volume: number; fadeIn?: number; fadeOut?: number; speech?: [number, number][];
+                   audio?: ItemAudio };   // clip gain, pan, channels, EQ, volume keyframes, fade curve, isolated voice
 // VideoItem.crop?: { focus: { t, x, y }[] }   reframed around the subject (docs/design/finishing.md)
 // Tracks: { id, kind, name, muted?, volume?, role?: 'dialogue' | 'music' | 'effects', items }
 // Timeline: { version, fps, width, height, tracks, mix?: { ducking: { enabled, depthDb, attackSec, releaseSec } },
@@ -108,6 +110,7 @@ committed.
 | `detach_audio` | `itemId`, `trackId?` | [detach audio](editing-tools.md#detach-audio) |
 | `set_flip` | `itemId`, `flip \| null` | [mirror](editing-tools.md#mirror) |
 | `set_key` | `itemId`, `key \| null` | [chroma key](editing-tools.md#chroma-key) |
+| `set_audio` | `itemId`, `audio \| null` (fields merged, `null` removes one) | the item's own sound: clip gain, pan, channels, EQ, volume keyframes, fade curve, isolated voice ([audio editing](audio-editing.md#clip-sound)) |
 
 A committed `timeline.json` change carries `meta.ops` (the op list), so history shows what was done. The
 editor's undo and redo move between the session's timeline states by restoring `timeline.json` from their commits
@@ -392,8 +395,11 @@ so every chunk has exactly `round(LEN·FPS)` frames and the chunks join without 
 The audio is planned for the whole film and rendered in windows (`planAudioWindows`, about 60 s each, starting on
 whole seconds): item audio (when `hasAudio`, not muted, not ramped; overlay items' sound on their track's stem,
 effects by default) and audio tracks, `aformat (48 kHz stereo) → atrim → asetpts → atempo chain → volume → afade →
-adelay`, mixed per stem (dialogue, music, effects) with `amix=normalize=0`, padded and trimmed to the window; the
-music bus is ducked under speech; the buses are summed ([post audio](post-audio.md#stems)). ffmpeg.wasm renders each
+adelay`, mixed per stem (dialogue, music, effects) with `amix=normalize=0` (every input padded with silence, the sum cut
+to the window: `amix` dropped the buffered tail of an input that ended); the
+music bus is ducked under speech; the buses are summed ([post audio](post-audio.md#stems)). An item's clip sound adds its
+EQ and pan before its range is cut, and its volume keyframes on the film's 10 ms grid after its delay
+([audio editing](audio-editing.md#one-plan-two-engines)). ffmpeg.wasm renders each
 window losslessly (`soundtrack-0001.flac`, …) and, when the export asks for stems, each bus to
 `stem-<role>-0001.flac`, … in the same run. `export.finish` joins each set of pieces into one continuous file
 before it normalizes the loudness, so the delivery is one encode with no priming gaps. The preview plays the same
@@ -516,7 +522,11 @@ runs a tab of its own next to the server ([deployment](../deployment.md#editor-j
 - **Transcript** panel in footage projects ([transcript editing](#transcript-editing)).
 - Undo and redo move through the session's edits (each a new commit; history is never rewritten).
 - Mix card ([post audio](post-audio.md#surfaces)): ducking on/off and depth, every audio track's stem,
-  *Score the cut* (with an optional direction) and *Add sound effects*. Lanes carry `data-track-role`.
+  *Score the cut* (with an optional direction) and *Add sound effects*, *Match loudness* for a stem and, on phones, the
+  solo toggles ([audio editing](audio-editing.md#surfaces)). Lanes carry `data-track-role`.
+- **Sound** section of the inspector (audio items and video items with sound): clip gain, pan, channels, EQ, volume
+  keyframes, fade curve, *Match loudness*, *Isolate voice*; lane headers have a solo toggle and the transport an
+  output meter ([audio editing](audio-editing.md#surfaces)).
 - Captions & languages card ([localization](localization.md#surfaces)): the caption style, SRT/VTT downloads,
   every language with its progress (lines, dubs, lip-synced close-ups) and actions (translate, dub, edit), and
   adding a language.

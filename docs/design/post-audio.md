@@ -11,6 +11,9 @@ the render (the ffmpeg soundtrack graph, [editor](editor.md#soundtrack)). Post a
 | **Score** | one music cue per scene of the cut, planned from the screenplay and generated to the scene's length | `score.generate` job |
 | **Effects** | sound effects planned from the shots' action lines, generated and placed at their moments | `sfx.generate` job |
 
+Each clip's own sound (clip gain, pan, EQ, volume keyframes, fade curves, loudness matching, voice isolation, solo and
+the output meter) is [audio editing](audio-editing.md).
+
 ## Stems
 
 An audio source's stem is its track's `role`:

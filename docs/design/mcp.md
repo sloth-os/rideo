@@ -158,6 +158,8 @@ or keep going and `job_wait` until a tab picks the job up.
 | `project_access` | `projectId`, `visibility?`, `members?[{email, role}]` → members, invites and visibility (sets them when given; [accounts](accounts.md)) |
 | `score_generate` | `projectId`, `direction?` → job (a cue per scene on the Music track, [post audio](post-audio.md)) |
 | `effects_generate` | `projectId` → job (effects from the action lines on the Effects track; `sfx_unavailable` without a provider) |
+| `audio_match` | `projectId`, `itemIds?`, `role?` (default `dialogue`), `targetLufs?` → job (`audio.match`: clip gains that bring the items to one loudness, [audio editing](audio-editing.md#loudness-matching)) |
+| `audio_isolate` | `projectId`, `itemId` → job (`audio.isolate`: the voice alone in place of the item's sound; `isolation_unavailable` without a provider) |
 | `footage_analyze` | `projectId`, `resourceId` → `{analysis, job}` (editor job) |
 | `suggestions_review` | `projectId`, `analysisId`, `decisions[{id, status}]` |
 | `edit_auto` | `projectId`, `analysisId` |

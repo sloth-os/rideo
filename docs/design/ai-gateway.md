@@ -349,6 +349,10 @@ through the proxy like speech: ElevenLabs sound generation,
 `{text, duration_seconds (0.5–22), prompt_influence: 0.4, model_id}` → MP3 (`server/src/ai/sfx.ts`). Outcomes are
 counted in `rideo_post_audio_total{op="sfx"}`; failures are `gateway_error` (retryable on 429 and 5xx).
 
+Voice isolation ([audio editing](audio-editing.md#voice-isolation)) uses the same endpoint: ElevenLabs Voice Isolator,
+`POST /proxy/{RIDEO_SFX_PROXY_DOMAIN}/v1/audio-isolation` (multipart: `audio` as MP3, `file_format=other`) → the voice
+as audio, counted in `rideo_post_audio_total{op="isolate"}`.
+
 ## Structured tasks
 
 Every LLM use is a **task** with an id, a zod output schema, a system prompt and a user-content builder
@@ -430,6 +434,7 @@ and the offline demo (`npm run dev:demo`).
 | `/v1/management/config`, `/v1/management/proxies/{domain}`, `/v1/management/keys/{id}` | The management subset Rideo uses, behind `MOCK_GATEWAY_MANAGEMENT_KEY`: the redacted configuration with its revision (`ETag`), proxies and keys created, replaced and deleted with `If-Match` (`428` without, `412` when stale), `[redacted]` values kept from the stored ones. Tests read the stored credentials from `gw.management`. |
 | `POST /proxy/*/v1/audio/transcriptions` | segments sized to the audio duration (every other line with filler words) and their word timings (`words`) |
 | `POST /proxy/*/v1/sound-generation` | a pink-noise burst of `duration_seconds` (MP3) |
+| `POST /proxy/*/v1/audio-isolation` | the upload band-limited to 200–4,000 Hz and 25 ms late (MP3), so tests hear what isolation removed and prove the alignment |
 
 **Deterministic consistency model.** Each character name maps to a *signature colour*. Mock reference sheets
 paint that colour into a marker band. Mock keyframes and videos copy the marker bands of the reference

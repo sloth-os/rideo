@@ -70,4 +70,49 @@ export class SfxClient {
     this.metrics?.postAudio.inc({ op: 'sfx', outcome: 'ok' });
     return { audio, mime: res.headers.get('content-type')?.split(';')[0] || 'audio/mpeg' };
   }
+
+  /**
+   * The voice of a sound without what is under it (docs/design/audio-editing.md#voice-isolation): ElevenLabs Voice
+   * Isolator, `POST v1/audio-isolation` (multipart `audio`, `file_format=other`), through the same proxy.
+   */
+  async isolate(req: {
+    audio: Buffer;
+    filename: string;
+    mime: string;
+    signal?: AbortSignal;
+  }): Promise<SoundEffect> {
+    const form = new FormData();
+    form.append('audio', new Blob([new Uint8Array(req.audio)], { type: req.mime }), req.filename);
+    form.append('file_format', 'other');
+    let res: Response;
+    try {
+      res = await this.proxy.fetch(this.endpoint, 'v1/audio-isolation', {
+        method: 'POST',
+        body: form,
+        signal: req.signal,
+        timeoutMs: 900_000,
+      });
+    } catch (err) {
+      if ((err as Error)?.name === 'AbortError' && req.signal?.aborted) throw err;
+      throw new AppError(
+        'gateway_error',
+        `voice isolation via mm-gateway proxy failed: ${(err as Error).message}`,
+        [],
+        true,
+      );
+    }
+    if (!res.ok) {
+      const body = (await res.text().catch(() => '')).slice(0, 600);
+      throw new AppError(
+        'gateway_error',
+        `voice isolation via mm-gateway proxy returned ${res.status}: ${body}`,
+        [],
+        res.status === 429 || res.status >= 500,
+      );
+    }
+    const audio = Buffer.from(await res.arrayBuffer());
+    if (audio.length < 64)
+      throw new AppError('gateway_error', 'the voice isolator returned no audio', [], true);
+    return { audio, mime: res.headers.get('content-type')?.split(';')[0] || 'audio/mpeg' };
+  }
 }

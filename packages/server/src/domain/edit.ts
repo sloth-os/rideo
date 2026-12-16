@@ -1,6 +1,8 @@
+import { createHash } from 'node:crypto';
 import {
   type Actor,
   type Analysis,
+  type AudioMatchInput,
   applyOps,
   applySuggestions,
   assembleStoryTimeline,
@@ -21,10 +23,13 @@ import {
   type ExportQuality,
   emptyTimeline,
   type FocusPoint,
+  ISOLATE_MAX_SEC,
+  isolationRange,
   isStillMedia,
   type Job,
   type LoudnessTarget,
   type MediaRef,
+  matchPlan,
   newId,
   type Project,
   type ProjectDocs,
@@ -398,6 +403,65 @@ export class EditService extends Service {
       actor,
       branch: await this.branchOf(projectId),
       dedupeKey: `mask:${itemId}`,
+      priority: 10,
+    });
+  }
+
+  /**
+   * Match loudness (docs/design/audio-editing.md#loudness-matching): the items' clip gains set so each is at its
+   * target, measured on the server.
+   */
+  async matchLoudness(actor: Actor, projectId: string, input: AudioMatchInput = {}): Promise<Job> {
+    const docs = await this.deps.projects.docs(projectId);
+    if (!docs.timeline) throw invalid('the project has no cut yet');
+    const plan = matchPlan(docs.timeline, input);
+    if (!plan.items.length)
+      throw invalid(
+        input.itemIds
+          ? `none of the items can be matched (${plan.skipped.map((x) => `${x.itemId}: ${x.reason}`).join(', ')})`
+          : `no ${input.role ?? 'dialogue'} sound to match in the cut`,
+      );
+    const key = createHash('sha256').update(JSON.stringify(input)).digest('hex').slice(0, 12);
+    return this.deps.jobs.enqueue({
+      projectId,
+      kind: 'audio.match',
+      params: { ...input },
+      actor,
+      branch: await this.branchOf(projectId),
+      dedupeKey: `match:${key}`,
+      priority: 10,
+    });
+  }
+
+  /**
+   * Isolate voice (docs/design/audio-editing.md#voice-isolation): the item's voice without what is under it, played in
+   * place of its sound.
+   */
+  async isolateVoice(actor: Actor, projectId: string, itemId: string): Promise<Job> {
+    if (!this.deps.sfx)
+      throw new AppError(
+        'isolation_unavailable',
+        'no voice isolator is configured on the server: isolation uses the sound-effects provider (RIDEO_SFX_PROVIDER)',
+      );
+    const docs = await this.deps.projects.docs(projectId);
+    const item = docs.timeline?.tracks.flatMap((t) => t.items).find((i) => i.id === itemId);
+    if (!item || item.kind === 'text') throw notFound(`item ${itemId} with sound`);
+    if (
+      item.source.media.hasAudio === false ||
+      isStillMedia(item.source.media) ||
+      (item.kind === 'video' && item.freeze)
+    )
+      throw invalid('the item has no sound to isolate');
+    const { from, to } = isolationRange(item);
+    if (to - from > ISOLATE_MAX_SEC)
+      throw invalid(`Isolate voice works on up to ${ISOLATE_MAX_SEC / 60} minutes of source; split the item`);
+    return this.deps.jobs.enqueue({
+      projectId,
+      kind: 'audio.isolate',
+      params: { itemId },
+      actor,
+      branch: await this.branchOf(projectId),
+      dedupeKey: `isolate:${itemId}`,
       priority: 10,
     });
   }

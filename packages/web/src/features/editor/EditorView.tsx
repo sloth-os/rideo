@@ -33,6 +33,7 @@ import {
   withDisclosure,
 } from '@rideo/shared';
 import {
+  AudioLines,
   Clapperboard,
   CopyPlus,
   Cpu,
@@ -92,6 +93,7 @@ import {
   type MenuEntry,
   ShortcutsDialog,
 } from './ClipTools';
+import { monitorTimeline } from './engine/audio';
 import { detectCaps, type EngineCaps } from './engine/capabilities';
 import { gpuRenderer } from './engine/gpu-choice';
 import { MediaPool } from './engine/media-pool';
@@ -101,7 +103,9 @@ import { type EditHistory, recordEdit, redone, redoTarget, seedHistory, undone, 
 import { LutSection, MaskSection, RampSection, StartField, TransformSection } from './ItemPanels';
 import { LocalizationPanel } from './LocalizationPanel';
 import { MixPanel } from './MixPanel';
+import { OutputMeter } from './OutputMeter';
 import { OverlayPicker } from './OverlayPicker';
+import { hasEditableSound, SoundSection } from './SoundPanel';
 import { actionFor, type EditorAction, typing } from './shortcuts';
 import { itemLabel, type LaneTarget, TimelineLanes } from './TimelineLanes';
 import { TranscriptPanel } from './TranscriptPanel';
@@ -274,6 +278,9 @@ function Inspector({
             </div>
           </Field>
         </div>
+      ) : null}
+      {item.kind !== 'text' && hasEditableSound(item) ? (
+        <SoundSection key={item.id} item={item} time={time} apply={apply} />
       ) : null}
       {item.kind === 'video' && index >= 0 && !frozen ? <GenerativeExtend item={item} /> : null}
       {item.kind === 'video' ? (
@@ -826,6 +833,16 @@ export function EditorView() {
   }, [timeline, docs]);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const playerRef = useRef<Player | null>(null);
+  // Solo: the tracks heard while listening, this tab only (docs/design/audio-editing.md#monitoring)
+  const [solo, setSolo] = useState<ReadonlySet<string>>(() => new Set());
+  const toggleSolo = useCallback((trackId: string) => {
+    setSolo((cur) => {
+      const next = new Set(cur);
+      if (next.has(trackId)) next.delete(trackId);
+      else next.add(trackId);
+      return next;
+    });
+  }, []);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [time, setTime] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -950,8 +967,8 @@ export function EditorView() {
   }, [projectId, previewSize.width, previewSize.height, webcodecs]);
 
   useEffect(() => {
-    if (preview) playerRef.current?.setTimeline(preview);
-  }, [preview]);
+    if (preview) playerRef.current?.setTimeline(monitorTimeline(preview, solo));
+  }, [preview, solo]);
 
   useEffect(() => {
     if (!projectId || !webcodecs) return;
@@ -1438,6 +1455,7 @@ export function EditorView() {
             className="min-w-32 flex-1 accent-[var(--color-accent)]"
             aria-label="Seek"
           />
+          <OutputMeter playerRef={playerRef} playing={playing} />
           <Badge tone={webcodecs ? 'success' : 'warning'}>{webcodecs ? 'WebCodecs' : 'no WebCodecs'}</Badge>
         </div>
       </Card>
@@ -1563,6 +1581,8 @@ export function EditorView() {
               canEdit={canEdit}
               onContextMenu={openMenu}
               scrollRef={scrollRef}
+              solo={solo}
+              onSolo={toggleSolo}
             />
             <ul className="space-y-1.5 md:hidden" data-testid="timeline-list-overlays">
               {timeline.tracks
@@ -1584,6 +1604,33 @@ export function EditorView() {
                     >
                       <Layers className="size-3.5 text-info" />
                       <span className="min-w-0 flex-1 truncate">{itemLabel(item)}</span>
+                      <span className="tabular text-[12px] text-muted">at {formatDuration(item.start)}</span>
+                    </button>
+                  </li>
+                ))}
+            </ul>
+            <ul className="space-y-1.5 md:hidden" data-testid="timeline-list-audio">
+              {timeline.tracks
+                .filter((t) => t.kind === 'audio')
+                .flatMap((t) => t.items.map((item) => ({ item, track: t })))
+                .map(({ item, track }) => (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelected(item.id);
+                        setSelectedMarker(null);
+                      }}
+                      className={cx(
+                        'flex w-full items-center gap-2 rounded border border-dashed border-border px-2 py-2 text-left text-[13px]',
+                        selected === item.id && 'border-accent',
+                      )}
+                      data-testid="audio-item"
+                    >
+                      <AudioLines className="size-3.5 text-muted" />
+                      <span className="min-w-0 flex-1 truncate">
+                        {itemLabel(item)} <span className="text-muted">· {track.name}</span>
+                      </span>
                       <span className="tabular text-[12px] text-muted">at {formatDuration(item.start)}</span>
                     </button>
                   </li>
@@ -1657,7 +1704,7 @@ export function EditorView() {
                 seek={seek}
               />
             </Card>
-            <MixPanel timeline={timeline} apply={apply} />
+            <MixPanel timeline={timeline} apply={apply} solo={solo} onSolo={toggleSolo} />
             <LocalizationPanel timeline={timeline} apply={apply} />
             <TranscriptPanel timeline={timeline} apply={apply} />
           </div>

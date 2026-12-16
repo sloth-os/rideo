@@ -356,6 +356,8 @@ storage no longer has are all `404 not_found`.
 | PATCH | `/api/projects/:id/localizations/:lang/lines` | `{shotId, index, text}` | `Localization` (the line marked `edited`) |
 | DELETE | `/api/projects/:id/localizations/:lang` | – | `204` |
 | POST | `/api/projects/:id/timeline/effects` | – | `202 Job` (`sfx.generate`; `sfx_unavailable`) |
+| POST | `/api/projects/:id/timeline/audio/match` | `{itemIds?, role?: "dialogue", targetLufs?}` | `202 Job` (`audio.match`: the items' clip gain set to bring each to the target, [audio editing](../design/audio-editing.md#loudness-matching)) |
+| POST | `/api/projects/:id/timeline/items/:itemId/isolate` | – | `202 Job` (`audio.isolate`: the item's voice isolated and played instead of its sound; `isolation_unavailable` without a sound-effects provider; up to 30 minutes of source) |
 | POST | `/api/projects/:id/analyses` | `{resourceId}` | `{analysis, job}` (`analysis.signals` editor job) |
 | PATCH | `/api/projects/:id/analyses/:aid/suggestions` | `{decisions: [{id, status}]}` | `Analysis` |
 | POST | `/api/projects/:id/analyses/:aid/auto-edit` | – | `{timeline, commit}` |

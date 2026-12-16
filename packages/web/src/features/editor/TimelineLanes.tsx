@@ -1,4 +1,5 @@
 import {
+  type AudioItem,
   formatDuration,
   type Item,
   itemDuration,
@@ -21,7 +22,7 @@ import { cx } from '../../components/ui';
 import { dropOps, dropTargets } from './actions';
 import { MARKER_HEX } from './ClipTools';
 import type { MediaPool } from './engine/media-pool';
-import { Filmstrip, Waveform } from './LaneMedia';
+import { EnvelopeLine, Filmstrip, Waveform } from './LaneMedia';
 import { trimOps } from './trim';
 
 const TRACK_COLORS = {
@@ -119,15 +120,22 @@ function TrimHandle({
   );
 }
 
-/** A lane's header: its name, and the eye, speaker and lock (docs/design/editing-tools.md#track-controls). */
+/**
+ * A lane's header: its name, and the eye, speaker, solo and lock (docs/design/editing-tools.md#track-controls). Solo is
+ * the tab's own listening state (docs/design/audio-editing.md#monitoring).
+ */
 function TrackHeader({
   track,
   apply,
   canEdit,
+  soloed,
+  onSolo,
 }: {
   track: Track;
   apply: (ops: TimelineOp[]) => void;
   canEdit: boolean;
+  soloed?: boolean;
+  onSolo?: (trackId: string) => void;
 }) {
   const set = (patch: { muted?: boolean; hidden?: boolean; locked?: boolean }) =>
     apply([{ op: 'set_track', trackId: track.id, ...patch }]);
@@ -170,6 +178,19 @@ function TrackHeader({
             {track.muted ? <VolumeX className="size-3.5 text-warning" /> : <Volume2 className="size-3.5" />}
           </button>
         ) : null}
+        {track.kind !== 'text' && onSolo ? (
+          <button
+            type="button"
+            className={cx(toggle, 'text-[11px] font-semibold', soloed && 'bg-accent/20 text-accent')}
+            aria-pressed={!!soloed}
+            aria-label={soloed ? `Stop soloing ${track.name}` : `Solo ${track.name}`}
+            title="Solo: hear only the soloed tracks (this tab only)"
+            onClick={() => onSolo(track.id)}
+            data-testid="track-solo"
+          >
+            S
+          </button>
+        ) : null}
         <button
           type="button"
           className={toggle}
@@ -184,6 +205,21 @@ function TrackHeader({
       </span>
     </div>
   );
+}
+
+/** What an item's sound carries, for the lanes' `data-sound` (docs/design/audio-editing.md#surfaces). */
+function soundFlags(item: VideoItem | AudioItem): string {
+  const a = item.audio;
+  if (!a) return '';
+  return [
+    a.eq?.length ? 'eq' : null,
+    a.envelope ? 'envelope' : null,
+    a.isolated ? 'isolated' : null,
+    a.pan || (a.channels && a.channels !== 'stereo') ? 'panned' : null,
+    a.gainDb ? 'gain' : null,
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
 
 export interface LaneTarget {
@@ -212,6 +248,8 @@ export function TimelineLanes({
   canEdit,
   onContextMenu,
   scrollRef,
+  solo,
+  onSolo,
 }: {
   timeline: Timeline;
   zoom: number;
@@ -228,6 +266,9 @@ export function TimelineLanes({
   canEdit: boolean;
   onContextMenu: (at: { x: number; y: number }, target: LaneTarget) => void;
   scrollRef: RefObject<HTMLDivElement | null>;
+  /** Soloed tracks (docs/design/audio-editing.md#monitoring). */
+  solo?: ReadonlySet<string>;
+  onSolo?: (trackId: string) => void;
 }) {
   const primary = primaryTrack(timeline);
   const trimming = useRef(false);
@@ -328,7 +369,14 @@ export function TimelineLanes({
       <div className="w-24 shrink-0 pr-1">
         <div className="mb-1 h-5" />
         {timeline.tracks.map((track) => (
-          <TrackHeader key={track.id} track={track} apply={apply} canEdit={canEdit} />
+          <TrackHeader
+            key={track.id}
+            track={track}
+            apply={apply}
+            canEdit={canEdit}
+            soloed={solo?.has(track.id)}
+            onSolo={onSolo}
+          />
         ))}
       </div>
       <div className="min-w-0 flex-1 overflow-x-auto" ref={scrollRef} data-testid="timeline-scroll">
@@ -486,6 +534,7 @@ export function TimelineLanes({
                       }}
                       data-testid="timeline-item"
                       data-item-id={item.id}
+                      data-sound={item.kind === 'text' ? undefined : soundFlags(item) || undefined}
                       title={itemLabel(item)}
                     >
                       {video ? <Filmstrip pool={lanePool} item={video} zoom={zoom} height={40} /> : null}
@@ -493,6 +542,7 @@ export function TimelineLanes({
                       (video && track.id === primary.id && !video.muted && !video.freeze) ? (
                         <Waveform pool={lanePool} item={item as VideoItem} zoom={zoom} height={18} />
                       ) : null}
+                      {item.kind !== 'text' ? <EnvelopeLine item={item} zoom={zoom} height={40} /> : null}
                       {track.locked ? (
                         <span
                           aria-hidden

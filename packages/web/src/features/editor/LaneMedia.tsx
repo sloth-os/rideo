@@ -1,4 +1,12 @@
-import { type AudioItem, isStillMedia, itemDuration, sourceTimeAt, type VideoItem } from '@rideo/shared';
+import {
+  type AudioItem,
+  isStillMedia,
+  itemDuration,
+  placeEnvelope,
+  soundOf,
+  sourceTimeAt,
+  type VideoItem,
+} from '@rideo/shared';
 import { type RefObject, useEffect, useRef, useState } from 'react';
 import type { MediaPool } from './engine/media-pool';
 import { drawPeaks, thumbnailAt, waveformPeaks } from './engine/peaks';
@@ -89,7 +97,7 @@ export function Filmstrip({
   );
 }
 
-/** A sound's waveform across its item. */
+/** A sound's waveform across its item: the isolated voice's when it plays (docs/design/audio-editing.md#voice-isolation). */
 export function Waveform({
   pool,
   item,
@@ -104,7 +112,8 @@ export function Waveform({
   const ref = useRef<HTMLCanvasElement>(null);
   const seen = useSeen(ref);
   const [ready, setReady] = useState(false);
-  const media = item.source.media;
+  const sound = soundOf(item);
+  const media = sound.media;
   const span = itemDuration(item);
   const width = Math.min(MAX_PX, Math.max(8, Math.round(span * zoom)));
   useEffect(() => {
@@ -116,15 +125,16 @@ export function Waveform({
       .then((peaks) => {
         const ctx = canvas.getContext('2d');
         if (!alive || !peaks || !ctx) return;
+        ctx.clearRect(0, 0, width, height);
         ctx.fillStyle = getComputedStyle(canvas).color || '#9aa2b4';
-        drawPeaks(ctx, peaks, item.in, item.out, width, height);
+        drawPeaks(ctx, peaks, sound.in, sound.out, width, height);
         setReady(true);
       })
       .catch(() => undefined);
     return () => {
       alive = false;
     };
-  }, [pool, media.hash, item.in, item.out, width, height, seen]);
+  }, [pool, media.hash, sound.in, sound.out, width, height, seen]);
   if (media.hasAudio === false) return null;
   return (
     <canvas
@@ -135,7 +145,65 @@ export function Waveform({
       style={{ width, height }}
       data-testid="waveform"
       data-ready={ready}
+      data-isolated={sound.isolated || undefined}
       aria-hidden
     />
+  );
+}
+
+/**
+ * An item's volume keyframes drawn across its block (docs/design/audio-editing.md#volume-keyframes): unity gain at
+ * the middle of the block, silence at its foot, +6 dB at its top.
+ */
+export function EnvelopeLine({
+  item,
+  zoom,
+  height,
+}: {
+  item: VideoItem | AudioItem;
+  zoom: number;
+  height: number;
+}) {
+  const points = item.audio?.envelope?.points;
+  if (!points?.length) return null;
+  const span = itemDuration(item);
+  const width = Math.min(MAX_PX, Math.max(8, Math.round(span * zoom)));
+  const placed = placeEnvelope(points, {
+    start: 0,
+    end: span,
+    in: item.in,
+    speed: item.kind === 'video' ? item.speed : 1,
+  });
+  const pts =
+    'points' in placed
+      ? placed.points
+      : [
+          { t: 0, gain: placed.constant },
+          { t: span, gain: placed.constant },
+        ];
+  const y = (gain: number) => height * (1 - Math.min(2, Math.max(0, gain)) / 2);
+  return (
+    <svg
+      width={width}
+      height={height}
+      className="pointer-events-none absolute top-0 left-0 text-warning"
+      aria-hidden
+      data-testid="envelope-line"
+      data-points={points.length}
+    >
+      <polyline
+        points={pts
+          .map((p) => `${Math.round(p.t * zoom * 10) / 10},${Math.round(y(p.gain) * 10) / 10}`)
+          .join(' ')}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={1.5}
+      />
+      {points.map((p) => {
+        const x = ((p.at - item.in) / (item.kind === 'video' ? item.speed : 1)) * zoom;
+        if (x < 0 || x > width) return null;
+        return <circle key={`${p.at}-${p.gain}`} cx={x} cy={y(p.gain)} r={2.5} fill="currentColor" />;
+      })}
+    </svg>
   );
 }
