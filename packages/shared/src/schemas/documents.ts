@@ -1,4 +1,5 @@
 import type { z } from 'zod';
+import { type SoundDesign, SoundDesignSchema } from '../synth/schema';
 import { type ReviewStage, type StageReview, StageReviewSchema } from './ai-review';
 import { type Analysis, AnalysisSchema } from './analysis';
 import { type Character, CharacterSchema } from './character';
@@ -35,7 +36,8 @@ export type DocKind =
   | 'review'
   | 'link'
   | 'feedback'
-  | 'aiReview';
+  | 'aiReview'
+  | 'sound';
 
 interface DocSpec {
   kind: DocKind;
@@ -105,6 +107,8 @@ export const DOC_SPECS: DocSpec[] = [
     schema: FeedbackSchema,
     dir: 'feedback',
   },
+  /** A sound design (docs/design/sound-design.md#the-sound-document). */
+  { kind: 'sound', pattern: new RegExp(`^sounds/${ID}\\.json$`), schema: SoundDesignSchema, dir: 'sounds' },
   /** The AI review of a stage (docs/design/ai-review.md#the-document), keyed by the stage. */
   {
     kind: 'aiReview',
@@ -156,6 +160,7 @@ export const docPath = {
   link: (id: string) => `links/${id}.json`,
   feedback: (id: string) => `feedback/${id}.json`,
   aiReview: (stage: ReviewStage) => `ai-reviews/${stage}.json`,
+  sound: (id: string) => `sounds/${id}.json`,
 };
 
 export class DocValidationError extends Error {
@@ -207,6 +212,8 @@ export interface ProjectDocs {
   feedback: Record<string, Feedback>;
   /** By stage (docs/design/ai-review.md). */
   aiReviews: Partial<Record<ReviewStage, StageReview>>;
+  /** Sound designs (docs/design/sound-design.md). */
+  sounds: Record<string, SoundDesign>;
 }
 
 const COLLECTION: Partial<Record<DocKind, keyof ProjectDocs>> = {
@@ -222,6 +229,7 @@ const COLLECTION: Partial<Record<DocKind, keyof ProjectDocs>> = {
   link: 'links',
   feedback: 'feedback',
   aiReview: 'aiReviews',
+  sound: 'sounds',
 };
 
 /** Applies document changes (path → doc | null) to a ProjectDocs projection immutably. */
@@ -287,6 +295,7 @@ export function docsFromEntries(entries: Iterable<[string, unknown]>): ProjectDo
       links: {},
       feedback: {},
       aiReviews: {},
+      sounds: {},
     },
     changes,
   );

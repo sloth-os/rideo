@@ -270,6 +270,15 @@ levels and with music or room tone under their lines (Premiere Auto-Match and En
 CapCut's Normalize loudness and Enhance voice, Descript Studio Sound). *Next:* dynamics in an AudioWorklet shared with
 the render, stem separation (AudioShake), keyframed pan.
 
+**27. Sound design** (L) — *done:* [design/sound-design.md](design/sound-design.md) — sounds made in the browser by
+traditional synthesis (oscillators, FM, additive, noise, plucked strings), ten procedural models (wind, rain, fire,
+footsteps, impacts, whooshes, engines, water, thunder, creaks), performed to picture with a pad and layered in a small
+DAW; one engine plays them live (AudioWorklet), renders them offline in the tab and on the server; designs work
+offline (drafts in the browser, the Sound lab) and the audio-visual model reviews them in their shots and proposes
+edits, applied by hand or in a loop. *Why:* procedural tools (Nemisindo, GameSynth, Krotos Igniter) give controls that
+mean something and can be performed; generated effects cannot be tweaked, and Garcia and Reiss found layering and
+post-processing decide how believable a synthetic sound is.
+
 ## Suggested sequencing
 
 | Milestone | Items | Outcome |

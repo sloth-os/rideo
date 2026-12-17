@@ -1,5 +1,5 @@
 import type { Theme } from '@rideo/shared';
-import { type RefObject, useEffect, useRef } from 'react';
+import { lazy, type RefObject, Suspense, useEffect, useRef } from 'react';
 import {
   BrowserRouter,
   HashRouter,
@@ -23,6 +23,9 @@ import { LibraryPage } from './features/library/LibraryPage';
 import { GuestReviewPage } from './features/review/GuestReviewPage';
 import { SettingsPage } from './features/settings/SettingsPage';
 import { VerifyPage } from './features/verify/VerifyPage';
+
+const LabPage = lazy(() => import('./features/sounds/SoundsView').then((m) => ({ default: m.LabPage })));
+
 import { Workspace } from './features/workspace/Workspace';
 import { loginUrl, useAuth } from './lib/auth';
 import { LiveBridge } from './lib/live-bridge';
@@ -114,6 +117,15 @@ export function Studio({
         <Route path="/login" element={<LoginPage />} />
         <Route path="/review/:token" element={<GuestReviewPage />} />
         <Route path="/verify" element={<VerifyPage />} />
+        {/* The Sound lab needs no server or account: it opens offline (docs/design/sound-design.md#offline) */}
+        <Route
+          path="/lab"
+          element={
+            <Suspense fallback={<Spinner />}>
+              <LabPage />
+            </Suspense>
+          }
+        />
         <Route
           path="/"
           element={
@@ -214,5 +226,12 @@ export function Studio({
 
 /** The standalone studio, under the base the server wrote into the page (docs/design/subpath.md). */
 export function App() {
+  // Once the page is idle, the Sound lab's code is fetched so the installed app opens it offline (docs/design/sound-design.md#offline)
+  useEffect(() => {
+    const t = setTimeout(() => {
+      void import('./features/sounds/SoundsView').then((m) => m.warmOffline()).catch(() => undefined);
+    }, 4000);
+    return () => clearTimeout(t);
+  }, []);
   return <Studio routing={{ mode: 'browser', basename: getRuntime().routerBase }} />;
 }

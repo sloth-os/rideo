@@ -45,6 +45,11 @@ export const PORTS = {
   previz: E2E_PORT + 15,
   /** The fake 3D-Editor's server (MCP and export downloads) the previz studio stages its previz on. */
   deskApi: E2E_PORT + 16,
+  /**
+   * The studio of sound design (docs/design/sound-design.md#tests): it has the mock's audio-visual model, which reviews
+   * sounds; the main studio has none, as the checks of its takes would otherwise call it.
+   */
+  sounds: E2E_PORT + 17,
 } as const;
 
 /** The fake 3D-Editor's token. */

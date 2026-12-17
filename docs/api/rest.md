@@ -356,6 +356,15 @@ storage no longer has are all `404 not_found`.
 | PATCH | `/api/projects/:id/localizations/:lang/lines` | `{shotId, index, text}` | `Localization` (the line marked `edited`) |
 | DELETE | `/api/projects/:id/localizations/:lang` | – | `204` |
 | POST | `/api/projects/:id/timeline/effects` | – | `202 Job` (`sfx.generate`; `sfx_unavailable`) |
+| GET | `/api/sounds/catalog` | – | the synthesis catalog: sources and models with every parameter (range, unit, scale, automatable, performable) and the presets ([sound design](../design/sound-design.md#the-sound-document)) |
+| GET | `/api/projects/:id/sounds` | – | `SoundDesign[]` |
+| POST | `/api/projects/:id/sounds` | `{id?, name?, preset?, design?}` | `201 SoundDesign` (from a preset or a full design; `id` lets an offline tab keep the id it gave) |
+| GET, PUT, DELETE | `/api/projects/:id/sounds/:soundId` | `PUT {design}` | the sound (PUT replaces its design, validated; `bounce` and `reviews` are kept) |
+| POST | `/api/projects/:id/sounds/:soundId/bounce` | multipart `file` (WAV) + `designHash`, or no body | `{sound, resource}`: the sound's resource points at the render (rendered on the server without a body); every item of that resource plays the new file |
+| POST | `/api/projects/:id/sounds/:soundId/place` | `{at, trackId?}` | `{sound, itemId}`: an audio item of the bounce (bounced on the server first when it is not current) |
+| POST | `/api/projects/:id/sounds/:soundId/review` | `{itemId?}` | `202 Job` (`sound.review`: the audio-visual model's scores, issues and edits) |
+| POST | `/api/projects/:id/sounds/:soundId/refine` | `{itemId?, rounds?: 2, target?: 8}` | `202 Job` (`sound.refine`: review, apply, bounce, until the target) |
+| POST | `/api/projects/:id/sounds/:soundId/edits` | `{reviewId, editIds?}` | the sound with the review's edits (all, or those named) applied |
 | POST | `/api/projects/:id/timeline/audio/match` | `{itemIds?, role?: "dialogue", targetLufs?}` | `202 Job` (`audio.match`: the items' clip gain set to bring each to the target, [audio editing](../design/audio-editing.md#loudness-matching)) |
 | POST | `/api/projects/:id/timeline/items/:itemId/isolate` | – | `202 Job` (`audio.isolate`: the item's voice isolated and played instead of its sound; `isolation_unavailable` without a sound-effects provider; up to 30 minutes of source) |
 | POST | `/api/projects/:id/analyses` | `{resourceId}` | `{analysis, job}` (`analysis.signals` editor job) |

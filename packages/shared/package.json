@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./testing": "./src/testing/fixtures.ts"
+    "./testing": "./src/testing/fixtures.ts",
+    "./synth/engine": "./src/synth/engine.ts"
   },
   "dependencies": {
     "zod": "4.6.5"

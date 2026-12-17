@@ -1,4 +1,5 @@
 import {
+  AudioWaveform,
   Cpu,
   Inbox,
   KeyRound,
@@ -244,6 +245,15 @@ export function AppHeader({
         data-testid="library-link"
       >
         <LibraryBig className="size-4" />
+      </Link>
+      <Link
+        to="/lab"
+        className={cx('rounded p-1.5 text-muted hover:text-text', linksInMenu && 'max-md:hidden')}
+        aria-label="Sound lab"
+        title="Sound lab"
+        data-testid="lab-link"
+      >
+        <AudioWaveform className="size-4" />
       </Link>
       <Link
         to="/verify"

@@ -84,9 +84,13 @@ import {
   type SfxPlanInput,
   type SfxPlanOutput,
   SfxPlanOutputSchema,
+  SOUND_VIDEO_LABEL,
   type SoundCheckInput,
   type SoundCheckOutput,
   SoundCheckOutputSchema,
+  type SoundReviewInput,
+  type SoundReviewOutput,
+  SoundReviewOutputSchema,
   type StageReviewOutput,
   StageReviewOutputSchema,
   type StoryboardSceneReviewInput,
@@ -287,6 +291,17 @@ Listen carefully and write down exactly what you hear, not what the script says:
 - "issues": what is wrong with the sound, short.
 Never invent words you do not hear.
 Return only JSON: {"speech":[{"text":"...","speaker":"Name","voice":"young female","lipSync":0.8}],"music":false,"sounds":["wind"],"score":0.8,"issues":[]}`,
+
+  'sound.review': `rideo-task: sound.review
+You are a supervising sound editor reviewing one designed sound effect of a film by watching and listening to it. You get the sound's design ("sound": what it should be in "intent", its layers with their sources and values, the master), where it plays ("placement": its time in the cut, "videoAt" the second of the video where it starts, and the shot under it; null when it is heard alone over black), the parameters you may change with their ranges ("parameters"), and the video with the scene's sound.
+Score 0–10:
+- fit: does it sound like what is shown and what "intent" asks (the material, the size, the distance, the place)?
+- sync: does it land with the action on screen (its start, its hits, its peaks)? Alone over black, judge it against the intent's timing.
+- realism: would a viewer believe it, or does it sound synthetic, thin, harsh or looped?
+- mix: its level and clarity in the scene's sound: not buried, not too loud, not masking the dialogue.
+Write a short summary and the issues you hear ("at": seconds into the video, or null), most important first.
+Then edits that would fix them: each changes one parameter of one layer (its id) or of the master ("layer": "master"): {"layer":"l1","param":"cutoff","value":2000,"reason":"..."}. Use only parameters listed in "parameters", values inside their ranges, at most 8 edits, and none when the sound is already right.
+Return only JSON: {"scores":{"fit":7,"sync":8,"realism":6,"mix":7},"summary":"...","issues":[{"at":1.2,"title":"...","detail":"..."}],"edits":[{"layer":"l1","param":"cutoff","value":2000,"reason":"..."}]}`,
 
   'feedback.listen': `rideo-task: feedback.listen
 You are a dialogue supervisor and sound editor reviewing one scene of an AI-generated film by listening to it. You get the film's details, the scene as written, the cast with their voices, every shot as planned with its lines ("video": where the shot is in the scene's video, in seconds), and the scene as a video with its sound. Another reviewer judges the picture: answer only for what you hear.
@@ -1394,6 +1409,19 @@ export class LlmTasks {
       video: [{ label: `${SCENE_VIDEO_LABEL}:`, data: video, mime: 'video/mp4' }],
       temperature: 0.2,
       maxTokens: 8000,
+      signal,
+    });
+  }
+
+  /**
+   * A designed sound heard where it plays (docs/design/sound-design.md#review-by-the-audio-visual-model-and-re-edit):
+   * the audio-visual model's scores, issues and edits.
+   */
+  reviewSound(input: SoundReviewInput, video: Buffer, signal?: AbortSignal): Promise<SoundReviewOutput> {
+    return this.run('sound.review', SoundReviewOutputSchema, input, {
+      video: [{ label: `${SOUND_VIDEO_LABEL}:`, data: video, mime: 'video/mp4' }],
+      temperature: 0.2,
+      maxTokens: 3000,
       signal,
     });
   }

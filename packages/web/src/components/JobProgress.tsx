@@ -37,6 +37,8 @@ const LABEL: Record<string, string> = {
   'mask.generate': 'Removing the background',
   'audio.match': 'Matching loudness',
   'audio.isolate': 'Isolating the voice',
+  'sound.review': 'Reviewing the sound',
+  'sound.refine': 'Refining the sound',
   'score.generate': 'Scoring the cut',
   'sfx.generate': 'Adding sound effects',
   'localize.generate': 'Making a language version',

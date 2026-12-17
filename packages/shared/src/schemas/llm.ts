@@ -519,6 +519,8 @@ export const LLM_TASKS = [
   'previz.review',
   'coverage.locate',
   'coverage.hear',
+  /** docs/design/sound-design.md#review-by-the-audio-visual-model-and-re-edit */
+  'sound.review',
 ] as const;
 export type LlmTaskId = (typeof LLM_TASKS)[number];
 
@@ -534,6 +536,7 @@ export const REQUIRED_SCORES: Partial<Record<LlmTaskId, readonly string[]>> = {
   'cast.review': REVIEW_DIMENSIONS.cast,
   'storyboard.review': REVIEW_DIMENSIONS.storyboard,
   'previz.review': REVIEW_DIMENSIONS.previz,
+  'sound.review': ['fit', 'sync', 'realism', 'mix'],
 };
 
 /** The scores of `REQUIRED_SCORES[task]` a parsed answer lacks: empty when it gives them all or the task needs none. */
@@ -777,6 +780,8 @@ export const TAKE_AUDIO_LABEL = 'Take audio';
 /** The take or the scene as a video with its sound, for the audio-visual model. */
 export const TAKE_VIDEO_LABEL = 'Take video with sound';
 export const SCENE_VIDEO_LABEL = 'Scene video with sound';
+/** A designed sound where it plays (docs/design/sound-design.md#review-by-the-audio-visual-model-and-re-edit). */
+export const SOUND_VIDEO_LABEL = 'Sound in its scene';
 export const JUDGE_REFERENCE_LABEL = 'Reference images for character';
 export const JUDGE_ELEMENT_REFERENCE_LABEL = 'Reference images for element';
 export const JUDGE_FRAME_LABEL = 'Candidate frame';

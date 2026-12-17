@@ -12,7 +12,8 @@ the render (the ffmpeg soundtrack graph, [editor](editor.md#soundtrack)). Post a
 | **Effects** | sound effects planned from the shots' action lines, generated and placed at their moments | `sfx.generate` job |
 
 Each clip's own sound (clip gain, pan, EQ, volume keyframes, fade curves, loudness matching, voice isolation, solo and
-the output meter) is [audio editing](audio-editing.md).
+the output meter) is [audio editing](audio-editing.md); sounds designed in the browser (synthesis, procedural models,
+performance, layering) are [sound design](sound-design.md).
 
 ## Stems
 

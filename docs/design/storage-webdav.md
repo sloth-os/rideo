@@ -130,6 +130,7 @@ All paths are under `RIDEO_WEBDAV_ROOT` (default `/rideo`).
 │   │   ├── luts/<slug>-<hash12>.cube                   3D LUTs (color looks)
 │   │   ├── masks/<label>-matte-<hash12>.mp4           segmentation mattes (Remove the background)
 │   │   ├── isolated/<label>-voice-<hash12>.mp3        isolated voices (docs/design/audio-editing.md)
+│   │   ├── sounds/<name>-<hash12>.wav                 bounces of sound designs (docs/design/sound-design.md)
 │   │   ├── brand/<name>-<hash12>.<ext>                 a brand kit's fonts, logo and bumpers, copied when applied
 │   │   ├── stems/<exportId>-<role>-<hash12>.wav       export stems (dialogue, music, effects)
 │   │   ├── subtitles/<exportId>[-<lang>]-<hash12>.srt|.vtt  export subtitles

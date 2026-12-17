@@ -158,6 +158,14 @@ or keep going and `job_wait` until a tab picks the job up.
 | `project_access` | `projectId`, `visibility?`, `members?[{email, role}]` → members, invites and visibility (sets them when given; [accounts](accounts.md)) |
 | `score_generate` | `projectId`, `direction?` → job (a cue per scene on the Music track, [post audio](post-audio.md)) |
 | `effects_generate` | `projectId` → job (effects from the action lines on the Effects track; `sfx_unavailable` without a provider) |
+| `sound_catalog` | → the synthesis sources and models with their parameters, and the presets ([sound design](sound-design.md)) |
+| `sound_list`, `sound_get` | `projectId`, (`soundId`) → the project's sound designs |
+| `sound_create` | `projectId`, `name?`, `preset?`, `design?` → a sound design |
+| `sound_update`, `sound_delete` | `projectId`, `soundId`, (`design`) → replace or delete a design |
+| `sound_bounce` | `projectId`, `soundId` → render on the server, store, update every placement |
+| `sound_place` | `projectId`, `soundId`, `at`, `trackId?` → an audio item of the bounce on the Effects track |
+| `sound_review`, `sound_refine` | `projectId`, `soundId`, `itemId?` (`rounds?`, `target?`) → job (`sound.review`, `sound.refine`) |
+| `sound_apply_edits` | `projectId`, `soundId`, `reviewId`, `editIds?` → the design with the review's edits |
 | `audio_match` | `projectId`, `itemIds?`, `role?` (default `dialogue`), `targetLufs?` → job (`audio.match`: clip gains that bring the items to one loudness, [audio editing](audio-editing.md#loudness-matching)) |
 | `audio_isolate` | `projectId`, `itemId` → job (`audio.isolate`: the voice alone in place of the item's sound; `isolation_unavailable` without a provider) |
 | `footage_analyze` | `projectId`, `resourceId` → `{analysis, job}` (editor job) |

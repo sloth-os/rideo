@@ -51,6 +51,7 @@ import { searchIndex } from '../jobs/handlers/search-index';
 import { clipSheet } from '../jobs/handlers/sheet';
 import { shotGenerate } from '../jobs/handlers/shot';
 import { shotGroup } from '../jobs/handlers/shot-group';
+import { soundRefine, soundReview } from '../jobs/handlers/sounds';
 import {
   characterDescribe,
   characterRefs,
@@ -102,6 +103,7 @@ import { RecipeService } from './recipes';
 import { ProjectRegistry } from './registry';
 import { ReviewService } from './review';
 import { SearchService } from './search';
+import { SoundService } from './sounds';
 import { StoryService } from './story';
 import { StoryboardService } from './storyboard';
 import { UiService } from './ui';
@@ -148,6 +150,8 @@ export interface Studio {
   editor: EditorService;
   /** Feedback on exports and the project's insights (docs/design/feedback.md, docs/design/observability.md). */
   feedback: FeedbackService;
+  /** Sound designs (docs/design/sound-design.md): one service behind REST and MCP. */
+  sounds: SoundService;
   /** AI review of the screenplay and the storyboard (docs/design/ai-review.md). */
   aiReviews: AiReviewService;
   insights: InsightsService;
@@ -430,6 +434,7 @@ export function createStudio(
       previz: previzService,
     }),
     insights: new InsightsService(deps),
+    sounds: new SoundService(deps),
   } satisfies Record<string, unknown>;
   // Editor jobs: failures and cancellations are recorded on their documents; a closed tab releases its jobs.
   jobs.onEditorJobEnded = (job) => services.editor.ended(job);
@@ -490,6 +495,8 @@ export function createStudio(
   reg('mask.generate', maskGenerate);
   reg('audio.match', audioMatch);
   reg('audio.isolate', audioIsolate);
+  reg('sound.review', soundReview);
+  reg('sound.refine', soundRefine);
   reg('recipe.run', recipeRun);
   reg('voices.cast', voicesCast);
   reg('search.index', searchIndex);

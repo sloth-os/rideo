@@ -1,5 +1,5 @@
 import { createReadStream, createWriteStream } from 'node:fs';
-import { rm } from 'node:fs/promises';
+import { readFile, rm } from 'node:fs/promises';
 import { extname } from 'node:path';
 import type { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -51,6 +51,12 @@ import {
   SelectVoiceInputSchema,
   ShotRecutInputSchema,
   ShotUpdateInputSchema,
+  SoundCreateInputSchema,
+  SoundEditsInputSchema,
+  SoundPlaceInputSchema,
+  SoundRefineInputSchema,
+  SoundReviewInputSchema,
+  SoundUpdateInputSchema,
   StoryboardGenerateInputSchema,
   SuggestionDecisionsInputSchema,
   TakeEditInputSchema,
@@ -71,6 +77,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { AiReviewService } from '../domain/ai-review';
 import { DeskStateConflictError } from '../domain/desk';
+import { soundCatalog } from '../domain/sounds';
 import type { Detection, Studio } from '../domain/studio';
 import { AppError, invalid } from '../errors';
 import type { AuthedRequest } from './auth-routes';
@@ -973,6 +980,72 @@ export function registerRoutes(app: FastifyInstance, studio: Studio): void {
   );
   app.post('/api/projects/:id/timeline/effects', async (req, reply) =>
     reply.code(202).send(await studio.edit.effectsForCut(actor(), pid(req))),
+  );
+  // Sound design (docs/design/sound-design.md#surfaces)
+  app.get('/api/sounds/catalog', async () => soundCatalog());
+  app.get('/api/projects/:id/sounds', async (req) => studio.sounds.list(pid(req)));
+  app.post('/api/projects/:id/sounds', async (req, reply) =>
+    reply
+      .code(201)
+      .send(await studio.sounds.create(actor(), pid(req), parse(SoundCreateInputSchema, req.body ?? {}))),
+  );
+  app.get('/api/projects/:id/sounds/:soundId', async (req) => studio.sounds.get(pid(req), p(req, 'soundId')));
+  app.put('/api/projects/:id/sounds/:soundId', async (req) =>
+    studio.sounds.update(
+      actor(),
+      pid(req),
+      p(req, 'soundId'),
+      parse(SoundUpdateInputSchema, req.body).design,
+    ),
+  );
+  app.delete('/api/projects/:id/sounds/:soundId', async (req, reply) => {
+    await studio.sounds.remove(actor(), pid(req), p(req, 'soundId'));
+    return reply.code(204).send();
+  });
+  // The tab's bounce (multipart: the WAV and the design's hash), or none: rendered on the server
+  app.post('/api/projects/:id/sounds/:soundId/bounce', async (req) => {
+    const up = await receiveUpload(studio, req, { fileSize: 64 * 1024 * 1024 });
+    try {
+      if (!up.file) return await studio.sounds.bounce(actor(), pid(req), p(req, 'soundId'));
+      const designHash = up.fields.designHash;
+      if (!designHash) throw invalid('a bounce names the hash of the design it rendered (designHash)');
+      return await studio.sounds.bounce(actor(), pid(req), p(req, 'soundId'), {
+        bytes: await readFile(up.file.path),
+        designHash,
+      });
+    } finally {
+      await Promise.all(Object.values(up.files).map((f) => rm(f.path, { force: true })));
+    }
+  });
+  app.post('/api/projects/:id/sounds/:soundId/place', async (req) =>
+    studio.sounds.place(actor(), pid(req), p(req, 'soundId'), parse(SoundPlaceInputSchema, req.body)),
+  );
+  app.post('/api/projects/:id/sounds/:soundId/review', async (req, reply) =>
+    reply
+      .code(202)
+      .send(
+        await studio.sounds.review(
+          actor(),
+          pid(req),
+          p(req, 'soundId'),
+          parse(SoundReviewInputSchema, req.body ?? {}),
+        ),
+      ),
+  );
+  app.post('/api/projects/:id/sounds/:soundId/refine', async (req, reply) =>
+    reply
+      .code(202)
+      .send(
+        await studio.sounds.refine(
+          actor(),
+          pid(req),
+          p(req, 'soundId'),
+          parse(SoundRefineInputSchema, req.body ?? {}),
+        ),
+      ),
+  );
+  app.post('/api/projects/:id/sounds/:soundId/edits', async (req) =>
+    studio.sounds.applyEdits(actor(), pid(req), p(req, 'soundId'), parse(SoundEditsInputSchema, req.body)),
   );
   // Audio editing (docs/design/audio-editing.md#surfaces)
   app.post('/api/projects/:id/timeline/audio/match', async (req, reply) =>

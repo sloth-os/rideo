@@ -128,6 +128,8 @@ export const ERROR_CODES = [
   'sfx_unavailable',
   /** docs/design/audio-editing.md#voice-isolation */
   'isolation_unavailable',
+  /** docs/design/sound-design.md#review-by-the-audio-visual-model-and-re-edit */
+  'omni_unavailable',
   'segmentation_unavailable',
   'performance_unavailable',
   'localization_incomplete',

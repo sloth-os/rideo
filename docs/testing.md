@@ -579,6 +579,9 @@ starts, a file or a folder (by its newest file) more than a day old removed and 
   `sfx_unavailable` and `features.sfx` without a provider. `post-audio-render.test.ts` runs the shared graphs with
   native ffmpeg: the music stem is −12 dB under speech and follows the ramps, the stems sum to the mix, loudness
   normalization to −14 and −23 LUFS keeps the stems summing, silence and `off` are left alone.
+- **Sound design** (`sound-design.test.ts`; [sound design](design/sound-design.md#tests)): sounds made, bounced by
+  the tab and by the server onto one file, placed and updated in the cut; the mock's audio-visual review and its edits;
+  refine reaching the target in two rounds; the same over MCP.
 - **Audio editing** (`audio-editing.test.ts`, `audio-jobs.test.ts`; [audio editing](design/audio-editing.md#tests)):
   the shared soundtrack graph on native ffmpeg with each clip's sound (EQ, pan and channels, clip gain, volume
   keyframes, equal-power fades, the isolated voice), each measured against the shared reference; *Match loudness*
@@ -738,7 +741,7 @@ starts, a file or a folder (by its newest file) more than a day old removed and 
 
 Projects: `desktop` (1440×900) runs every spec except `responsive`; `mobile` (412×915, touch) runs
 `responsive`, `mcp-sync`, `provenance`, `elements`, `dialogue`, `storyboard`, `director-desk`, `directing`, `take-editing`,
-`multi-shot`, `post-audio`, `audio-editing`, `localization`, `finishing`, `accounts`, `review`, `interchange`, `editor-depth`,
+`multi-shot`, `post-audio`, `audio-editing`, `sound-design`, `localization`, `finishing`, `accounts`, `review`, `interchange`, `editor-depth`,
 `editing-tools`, `recipes`, `brand`, `search`, `performance`, `engine`, `pwa`, `settings`, `browser-storage`, `subpath`, `embed`,
 `feedback`, `insights`, `library` and `desk-units`. The
 web server stops with SIGTERM so the stack removes its data; stale stack directories older than an hour are removed
@@ -765,6 +768,7 @@ when a new stack starts. Specs:
 | `review.spec.ts` | (desktop and mobile) a note at 0:01.0 with a box drawn on the take, a reply, resolved (the tile's open count); a review of the pilot with a share link deciding `pilot_approved` ("0 of 1 approval", and a second review asking for 2 "0 of 2 approvals"); the client, in a separate browser without an account, names themselves, draws an arrow, comments and asks for changes (no sideways scroll); the studio's bell leads to the note live; after the pilot clip is approved the client's approval approves the gate ("1 of 1 approval" on the guest page and the card); the revoked link opens nothing |
 | `finishing.spec.ts` | (desktop and mobile) a vertical delivery from the export dialog: focus tracks prepared, reframed, cut down, upscaled by the enhancement model, three thumbnails on the card; a ProRes master listed with its download and stems |
 | `localization.spec.ts` | (desktop and mobile) captions set to word by word; Spanish added with dubbing (the close-up lip-synced); a line corrected in the translations dialog makes its dub stale until *Dub* runs again; the dubbed Spanish variant exported with sidecar subtitles (language badge, VTT download) |
+| `sound-design.spec.ts` | (desktop and mobile) the Sounds view: a sound from a preset, a parameter changed, Play, Perform with the pad recorded into automation, Bounce and place on the Effects track, the audio-visual review and Apply all, Update in cut; offline, an edit kept in the browser and saved when the connection returns; the Sound lab opened with no connection |
 | `audio-editing.spec.ts` | (desktop and mobile) the inspector's Sound section on the clip's sound: clip gain, pan, the *Voice clarity* EQ, a volume keyframe at the playhead, the equal-power curve; *Match loudness* on the item; *Isolate voice* (the mock's Voice Isolator) and *Use the original*; solo; the cut exported in the tab with ffmpeg.wasm, whose soundtrack runs the new filters |
 | `post-audio.spec.ts` | (desktop and mobile) the Mix card: ducking on after assembly, depth −18 dB, *Score the cut* with a direction (Cue 1 on the Music track), *Add sound effects* (an Effects track, its lane on desktop); an export rendered in the tab at broadcast loudness with stems; the export card shows about −23 LUFS and the three stem downloads |
 | `multi-shot.spec.ts` | (desktop and mobile) the multi-shot setting off and on in the project settings; a scene from its references (rendered once for new projects), its renders and set plates (on for new projects) changed and saved, the dialog without sideways scroll; a clip on `mock-multishot-v1` renders two shots in one request (`shot 1 of 2`, `shot 2 of 2` badges) and the third alone |

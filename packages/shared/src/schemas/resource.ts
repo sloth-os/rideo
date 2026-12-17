@@ -30,7 +30,7 @@ export const ResourceSchema = z.object({
   media: MediaRefSchema,
   createdAt: IsoDateSchema,
   /** `library`: used from the studio library (docs/design/library.md#use-in-project-update-and-link-apply). */
-  origin: z.enum(['upload', 'generated', 'inbox', 'url', 'library']),
+  origin: z.enum(['upload', 'generated', 'inbox', 'url', 'library', 'synthesized']),
   status: z.enum(['processing', 'ready', 'failed']).default('ready'),
   error: z.string().max(2000).optional(),
   notes: z.string().max(4000).optional(),
@@ -39,6 +39,8 @@ export const ResourceSchema = z.object({
     .optional(),
   /** The library version it came from or was saved as (docs/design/library.md#copy-on-apply). */
   library: LibraryOriginSchema.nullable().optional(),
+  /** A sound design's bounce (docs/design/sound-design.md#in-the-cut): the sound and the design it rendered. */
+  synthesis: z.object({ soundId: IdSchema, designHash: z.string().min(1).max(40) }).optional(),
 });
 export type Resource = z.infer<typeof ResourceSchema>;
 

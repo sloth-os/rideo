@@ -39,6 +39,8 @@ export const ID_PREFIXES = {
   feedback: 'fbk',
   /** An item of the studio library (docs/design/library.md#the-item). */
   libraryItem: 'lib',
+  /** A sound design (docs/design/sound-design.md#the-sound-document). */
+  sound: 'snd',
 } as const;
 
 export type IdKind = keyof typeof ID_PREFIXES;

@@ -1,5 +1,6 @@
 import { isTerminalJob, type View } from '@rideo/shared';
 import {
+  AudioWaveform,
   BarChart3,
   Box,
   Clapperboard,
@@ -65,6 +66,7 @@ const STORY_NAV: NavItem[] = [
   { view: 'storyboard', label: 'Storyboard', icon: LayoutGrid },
   { view: 'clips', label: 'Clips', icon: Clapperboard },
   { view: 'editor', label: 'Editor', icon: Scissors },
+  { view: 'sounds', label: 'Sounds', icon: AudioWaveform },
   { view: 'search', label: 'Search', icon: Search },
   { view: 'history', label: 'History', icon: GitBranch },
   { view: 'exports', label: 'Exports', icon: Download },
@@ -76,6 +78,7 @@ const EDIT_NAV: NavItem[] = [
   { view: 'resources', label: 'Footage', icon: FolderOpen },
   { view: 'analysis', label: 'Analysis', icon: ScanSearch },
   { view: 'editor', label: 'Editor', icon: Scissors },
+  { view: 'sounds', label: 'Sounds', icon: AudioWaveform },
   { view: 'search', label: 'Search', icon: Search },
   { view: 'history', label: 'History', icon: GitBranch },
   { view: 'exports', label: 'Exports', icon: Download },
@@ -88,12 +91,15 @@ const EDIT_NAV: NavItem[] = [
  */
 const STUDIO_LINKS: { to: string; label: string; icon: LucideIcon; testid: string; admin?: boolean }[] = [
   { to: '/library', label: 'Library', icon: LibraryBig, testid: 'mnav-library' },
+  { to: '/lab', label: 'Sound lab', icon: AudioWaveform, testid: 'mnav-lab' },
   { to: '/brand', label: 'Brand kits', icon: Palette, testid: 'mnav-brand-kits' },
   { to: '/settings', label: 'Settings', icon: Settings, testid: 'mnav-settings', admin: true },
 ];
 
 // The editor pulls in mediabunny (WebCodecs); load it only when the editor is opened.
 const EditorView = lazy(() => import('../editor/EditorView').then((m) => ({ default: m.EditorView })));
+// The sound designer brings the synthesis engine's worker and worklet (docs/design/sound-design.md)
+const SoundsView = lazy(() => import('../sounds/SoundsView').then((m) => ({ default: m.SoundsView })));
 
 const VIEWS: Record<View, ComponentType> = {
   overview: Overview,
@@ -110,6 +116,7 @@ const VIEWS: Record<View, ComponentType> = {
   exports: ExportsView,
   search: SearchView,
   insights: InsightsView,
+  sounds: SoundsView,
 };
 
 function ContextPanel({ projectId }: { projectId: string }) {

@@ -21,6 +21,8 @@ export const VIEWS = [
   'search',
   /** docs/design/observability.md#insights */
   'insights',
+  /** docs/design/sound-design.md#surfaces */
+  'sounds',
 ] as const;
 export const ViewSchema = z.enum(VIEWS);
 export type View = z.infer<typeof ViewSchema>;

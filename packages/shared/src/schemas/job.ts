@@ -21,6 +21,9 @@ export const JOB_KINDS = [
   /** Audio editing (docs/design/audio-editing.md): clip gains that match loudness, a voice isolated. */
   'audio.match',
   'audio.isolate',
+  /** Sound design (docs/design/sound-design.md#review-by-the-audio-visual-model-and-re-edit). */
+  'sound.review',
+  'sound.refine',
   'recipe.run',
   'voices.cast',
   'search.index',
@@ -84,6 +87,8 @@ export const JOB_LANES: Record<JobKind, Lane> = {
   'mask.generate': 'video',
   'audio.match': 'media',
   'audio.isolate': 'music',
+  'sound.review': 'llm',
+  'sound.refine': 'llm',
   'recipe.run': 'control',
   'voices.cast': 'control',
   'search.index': 'llm',
@@ -146,6 +151,8 @@ export const JOB_GATEWAY: Record<JobKind, 'required' | 'optional' | 'none'> = {
   'mask.generate': 'required',
   'audio.match': 'none',
   'audio.isolate': 'required',
+  'sound.review': 'required',
+  'sound.refine': 'required',
   'recipe.run': 'optional',
   'voices.cast': 'required',
   'search.index': 'required',

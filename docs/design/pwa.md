@@ -22,7 +22,8 @@ gates to approve, agents and jobs to watch.
 | hashed build files (`/assets/…`) | cache first (they never change), except the ffmpeg.wasm cores (64 MB, the browser's HTTP cache keeps them) |
 | `/api/…`, `/mcp`, `/dav/…`, media | never cached: always the network |
 
-  A new version activates at once and the old caches are deleted.
+  A new version activates at once and the old caches are deleted. The **Sound lab** (`/lab`,
+  [sound design](sound-design.md#offline)) needs nothing but the shell: it opens and renders with no connection.
 - **Install**: where the browser offers it (`beforeinstallprompt`), the Inbox has *Install the app*; Safari on iOS
   shows how (Share → Add to Home Screen). Installed, the app follows the safe areas of the screen.
 

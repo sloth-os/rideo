@@ -30,6 +30,8 @@ import type {
   Job,
   LoudnessTarget,
   Notification,
+  NumberParam,
+  ParamSpec,
   Probe,
   Project,
   ProjectBrand,
@@ -55,6 +57,9 @@ import type {
   SettingsTestTarget,
   SettingsView,
   ShotRecutInput,
+  SOURCE_INFO,
+  SoundDesign,
+  SourceKind,
   StageReview,
   TagInfo,
   Theme,
@@ -66,6 +71,21 @@ import type {
 
 import { workspaceEnabled, workspaceId } from '../workspace/id';
 import { apiUrl, getRuntime } from './runtime';
+
+/** What the synthesis catalog lists (docs/design/sound-design.md#surfaces). */
+export interface SoundCatalog {
+  sources: ({ kind: SourceKind; params: ParamSpec[] } & (typeof SOURCE_INFO)[SourceKind])[];
+  layerParams: NumberParam[];
+  masterParams: NumberParam[];
+  presets: {
+    id: string;
+    label: string;
+    approach: string;
+    intent: string;
+    durationSec: number;
+    layers: string[];
+  }[];
+}
 
 export interface ProblemDetails {
   type: string;
@@ -660,6 +680,42 @@ export const api = {
   scoreCut: (id: string, body: { direction?: string }) =>
     request<Job>('POST', `${p(id)}/timeline/score`, body),
   generateEffects: (id: string) => request<Job>('POST', `${p(id)}/timeline/effects`, {}),
+  /** Sound design (docs/design/sound-design.md#surfaces). */
+  soundCatalog: () => request<SoundCatalog>('GET', '/sounds/catalog'),
+  listSounds: (id: string) => request<SoundDesign[]>('GET', `${p(id)}/sounds`),
+  createSound: (id: string, body: { id?: string; name?: string; preset?: string; design?: unknown }) =>
+    request<SoundDesign>('POST', `${p(id)}/sounds`, body),
+  updateSound: (id: string, soundId: string, design: unknown) =>
+    request<SoundDesign>('PUT', `${p(id)}/sounds/${soundId}`, { design }),
+  deleteSound: (id: string, soundId: string) => request<void>('DELETE', `${p(id)}/sounds/${soundId}`),
+  /** The tab's bounce (a WAV and the design's hash), or none: rendered on the server. */
+  bounceSound: (id: string, soundId: string, upload?: { wav: Blob; designHash: string }) => {
+    if (!upload)
+      return request<{ sound: SoundDesign; resource: Resource }>(
+        'POST',
+        `${p(id)}/sounds/${soundId}/bounce`,
+        {},
+      );
+    const form = new FormData();
+    form.set('designHash', upload.designHash);
+    form.set('file', upload.wav, 'bounce.wav');
+    return request<{ sound: SoundDesign; resource: Resource }>(
+      'POST',
+      `${p(id)}/sounds/${soundId}/bounce`,
+      form,
+    );
+  },
+  placeSound: (id: string, soundId: string, body: { at: number; trackId?: string }) =>
+    request<{ sound: SoundDesign; itemId: string }>('POST', `${p(id)}/sounds/${soundId}/place`, body),
+  reviewSound: (id: string, soundId: string, body: { itemId?: string } = {}) =>
+    request<Job>('POST', `${p(id)}/sounds/${soundId}/review`, body),
+  refineSound: (
+    id: string,
+    soundId: string,
+    body: { itemId?: string; rounds?: number; target?: number } = {},
+  ) => request<Job>('POST', `${p(id)}/sounds/${soundId}/refine`, body),
+  applySoundEdits: (id: string, soundId: string, body: { reviewId: string; editIds?: string[] }) =>
+    request<SoundDesign>('POST', `${p(id)}/sounds/${soundId}/edits`, body),
   /** Audio editing (docs/design/audio-editing.md#surfaces): loudness matching and voice isolation. */
   matchLoudness: (id: string, body: { itemIds?: string[]; role?: AudioRole; targetLufs?: number }) =>
     request<Job>('POST', `${p(id)}/timeline/audio/match`, body),

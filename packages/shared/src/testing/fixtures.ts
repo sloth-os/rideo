@@ -294,6 +294,7 @@ export function docs(overrides: Partial<ProjectDocs> = {}): ProjectDocs {
     links: {},
     feedback: {},
     aiReviews: {},
+    sounds: {},
     ...overrides,
   };
 }

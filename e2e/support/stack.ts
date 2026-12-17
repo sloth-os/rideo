@@ -176,6 +176,8 @@ await start(
     RIDEO_DESK_API_TOKEN: DESK_API_TOKEN,
   }),
 );
+// Sound design (docs/design/sound-design.md#tests): a studio with the mock's audio-visual model to review sounds
+await start('sounds studio', await env(PORTS.sounds, { RIDEO_OMNI_MODEL: 'mock-omni' }));
 // The main studio last.
 await start(
   `main studio (gateway ${gateway.url})`,

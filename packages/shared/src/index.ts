@@ -67,6 +67,7 @@ export * from './search';
 export * from './settings';
 export * from './story/normalize';
 export * from './storyboard';
+export * from './synth';
 export * from './theme';
 export * from './timeline/assemble';
 export * from './timeline/keyframes';

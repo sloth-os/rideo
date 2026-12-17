@@ -19,6 +19,7 @@ import type { PrevizService } from '../../domain/previz';
 import type { ProjectService } from '../../domain/projects';
 import type { RecipeService } from '../../domain/recipes';
 import type { SearchService } from '../../domain/search';
+import type { SoundService } from '../../domain/sounds';
 import type { StoryService } from '../../domain/story';
 import type { StoryboardService } from '../../domain/storyboard';
 import type { VoiceService } from '../../domain/voices';
@@ -49,6 +50,8 @@ export interface HandlerDeps extends Deps {
     aiReviews: AiReviewService;
     desk: DeskService;
     previz: PrevizService;
+    /** Sound designs (docs/design/sound-design.md). */
+    sounds: SoundService;
   };
 }
 

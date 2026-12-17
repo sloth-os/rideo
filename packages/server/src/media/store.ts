@@ -75,7 +75,9 @@ export type MediaKind =
   /** A scene's master take, kept as the model made it (docs/design/coverage.md). */
   | 'masters'
   /** Isolated voices (docs/design/audio-editing.md#voice-isolation). */
-  | 'isolated';
+  | 'isolated'
+  /** Bounces of sound designs (docs/design/sound-design.md#in-the-cut). */
+  | 'sounds';
 
 export interface PutOptions {
   kind: MediaKind;

@@ -74,6 +74,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { currentPrincipal, type Principal } from '../auth/context';
 import type { ProjectState } from '../domain/projects';
+import { soundCatalog } from '../domain/sounds';
 import type { Studio } from '../domain/studio';
 import { AppError, invalid, toAppError } from '../errors';
 import { VERSION } from '../http/app';
@@ -1123,6 +1124,103 @@ function buildServer(studio: Studio): McpServer {
     'Add sound effects planned from the shots’ action lines to the Effects track (job; needs a sound-effects provider).',
     { projectId: PROJECT },
     (a, actor) => studio.edit.effectsForCut(actor, a.projectId),
+  );
+  // Sound design (docs/design/sound-design.md#surfaces): the same service as REST
+  const SOUND = z.string().describe('a sound design id (snd_…)');
+  tool(
+    'sound_catalog',
+    'The synthesis catalog: every source (traditional: oscillator, fm, additive, noise, pluck; sample; procedural models: wind, rain, fire, footsteps, impact, whoosh, engine, water, thunder, creak) with its parameters (range, unit, scale, automatable), the layer and master parameters, and the presets to start from.',
+    {},
+    async () => soundCatalog(),
+    ro,
+  );
+  tool(
+    'sound_list',
+    'The project’s sound designs.',
+    { projectId: PROJECT },
+    (a) => studio.sounds.list(a.projectId),
+    ro,
+  );
+  tool(
+    'sound_get',
+    'One sound design: its layers, master, bounce and the audio-visual model’s reviews.',
+    { projectId: PROJECT, soundId: SOUND },
+    (a) => studio.sounds.get(a.projectId, a.soundId),
+    ro,
+  );
+  tool(
+    'sound_create',
+    'Create a sound design from a preset (see sound_catalog) or a full design {name, intent, durationSec, seed, layers, master}; it renders in the browser or with sound_bounce.',
+    {
+      projectId: PROJECT,
+      name: z.string().max(120).optional(),
+      preset: z.string().max(60).optional(),
+      design: z.record(z.string(), z.unknown()).optional(),
+    },
+    (a, actor) =>
+      studio.sounds.create(actor, a.projectId, { name: a.name, preset: a.preset, design: a.design }),
+  );
+  tool(
+    'sound_update',
+    'Replace a sound design’s content (name, intent, durationSec, seed, layers, master); its bounce and reviews stay. A parameter may be a number or a curve {points:[{t,v}]} (seconds from the layer’s start).',
+    { projectId: PROJECT, soundId: SOUND, design: z.record(z.string(), z.unknown()) },
+    (a, actor) => studio.sounds.update(actor, a.projectId, a.soundId, a.design),
+  );
+  tool(
+    'sound_delete',
+    'Delete a sound design (its bounce stays in the cut).',
+    { projectId: PROJECT, soundId: SOUND },
+    async (a, actor) => {
+      await studio.sounds.remove(actor, a.projectId, a.soundId);
+      return { deleted: a.soundId };
+    },
+  );
+  tool(
+    'sound_bounce',
+    'Render a sound design on the server (the same engine as the browser) and keep it as the sound’s audio resource; every placement in the cut plays the new render.',
+    { projectId: PROJECT, soundId: SOUND },
+    (a, actor) => studio.sounds.bounce(actor, a.projectId, a.soundId),
+  );
+  tool(
+    'sound_place',
+    'Place a sound design in the cut: an audio item of its bounce at `at` seconds on the Effects track (or trackId), bounced first when needed.',
+    { projectId: PROJECT, soundId: SOUND, at: z.number().min(0), trackId: z.string().optional() },
+    (a, actor) => studio.sounds.place(actor, a.projectId, a.soundId, { at: a.at, trackId: a.trackId }),
+  );
+  tool(
+    'sound_review',
+    'Have the audio-visual model watch and hear the sound where it plays (or alone): scores (fit, sync, realism, mix), issues and parameter edits, kept in the sound (job).',
+    { projectId: PROJECT, soundId: SOUND, itemId: z.string().optional() },
+    (a, actor) => studio.sounds.review(actor, a.projectId, a.soundId, { itemId: a.itemId }),
+  );
+  tool(
+    'sound_refine',
+    'Review, apply every edit and bounce again, until the mean score reaches the target (default 8) or after the rounds (default 2, at most 3) (job).',
+    {
+      projectId: PROJECT,
+      soundId: SOUND,
+      itemId: z.string().optional(),
+      rounds: z.number().int().min(1).max(3).optional(),
+      target: z.number().min(5).max(10).optional(),
+    },
+    (a, actor) =>
+      studio.sounds.refine(actor, a.projectId, a.soundId, {
+        itemId: a.itemId,
+        rounds: a.rounds,
+        target: a.target,
+      }),
+  );
+  tool(
+    'sound_apply_edits',
+    'Apply a review’s edits (all, or the ids named) to the sound design as one new version.',
+    {
+      projectId: PROJECT,
+      soundId: SOUND,
+      reviewId: z.string(),
+      editIds: z.array(z.string()).max(12).optional(),
+    },
+    (a, actor) =>
+      studio.sounds.applyEdits(actor, a.projectId, a.soundId, { reviewId: a.reviewId, editIds: a.editIds }),
   );
   // Audio editing (docs/design/audio-editing.md#surfaces); the clip sound itself is `set_audio` in timeline_apply
   tool(

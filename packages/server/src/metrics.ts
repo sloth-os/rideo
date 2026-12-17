@@ -608,6 +608,13 @@ export class Metrics {
   readonly localization = this.add(
     new Counter('rideo_localization_total', 'Localization operations (translate, dub, lipsync) by outcome'),
   );
+  /** Sound design (docs/design/sound-design.md#surfaces): renders, bounces, reviews, refines and edits by outcome. */
+  readonly sounds = this.add(
+    new Counter(
+      'rideo_sound_total',
+      'Sound-design operations (render, bounce, review, refine, edit) by outcome',
+    ),
+  );
   /** Post audio (docs/design/post-audio.md): score cues, sound effects and loudness passes by outcome. */
   readonly postAudio = this.add(
     new Counter(

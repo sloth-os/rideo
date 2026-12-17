@@ -39,6 +39,7 @@ import {
 } from './fixtures';
 import { parseDataUri } from './png';
 import { frameCaption } from './search';
+import { soundReview } from './sound-review';
 import { voiceJudge } from './speech';
 
 type Part =
@@ -299,6 +300,9 @@ export function answer(req: ChatRequest, opts: ChatOptions = {}): string {
       break;
     case 'sound.check':
       out = soundCheck(input, { watched: videoCount > 0, muffled: opts.muffled?.() ?? false });
+      break;
+    case 'sound.review':
+      out = soundReview(input as never);
       break;
     case 'feedback.film':
       out = feedbackFilm(input);
