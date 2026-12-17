@@ -39,6 +39,7 @@ import {
   reframeTimeline,
   resolveDelivery,
   sortedClips,
+  stockCredits,
   subtitleCues,
   type Timeline,
   type TimelineOp,
@@ -597,6 +598,8 @@ export class EditService extends Service {
         thumbnails: delivery.thumbnails,
       }),
       thumbnails: [],
+      // The stock sounds this export plays (docs/design/freesound.md#credits)
+      credits: stockCredits(render ?? shown, docs.resources, docs.sounds),
     };
     await this.mutate(
       actor,

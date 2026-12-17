@@ -198,6 +198,41 @@ export async function probeEndpoint(
             : `Connected in ${seconds(Date.now() - started)}: ${ep.model} is available`,
         );
       }
+      case 'soundLibrary': {
+        // A one-result search through the proxy (docs/design/freesound.md#in-the-studio)
+        const res = await proxy.fetch(api, 'apiv2/search/?query=rain&page_size=1&fields=id', {
+          timeoutMs: 30_000,
+        });
+        const body = await res.text();
+        if (!res.ok) {
+          if (res.status === 401 || res.status === 403) {
+            const said = (() => {
+              try {
+                return String((JSON.parse(body) as { detail?: unknown }).detail ?? '');
+              } catch {
+                return '';
+              }
+            })();
+            if (!said.includes('mm-gateway') && !body.includes('urn:mm-gateway:problem:'))
+              return {
+                ok: false,
+                detail: `Freesound refused the API key (${res.status}${said ? `: ${said}` : ''})`,
+              };
+          }
+          return { ok: false, detail: describeProxyFailure(res.status, body, ep.base.domain) };
+        }
+        let count: number | null = null;
+        try {
+          const parsed = JSON.parse(body) as { count?: unknown };
+          count = typeof parsed.count === 'number' ? parsed.count : null;
+        } catch {
+          // an answer we cannot read
+        }
+        if (count === null) return { ok: false, detail: 'Freesound answered without a count of sounds' };
+        return done(
+          `Connected in ${seconds(Date.now() - started)}: ${count.toLocaleString('en-US')} sounds match “rain”`,
+        );
+      }
     }
   } catch (err) {
     if (err instanceof LlmError)

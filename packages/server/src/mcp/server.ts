@@ -30,6 +30,14 @@ import {
   ExportQualitySchema,
   elementsInUse,
   FocusKindSchema,
+  FREESOUND_KIND_SPECS,
+  FreesoundKindSchema,
+  FreesoundLicenseIdSchema,
+  FreesoundPlaceInputSchema,
+  FreesoundPlaceSearchSchema,
+  FreesoundSearchInputSchema,
+  FreesoundSortSchema,
+  type FreesoundSound,
   isTerminalJob,
   LanguageCodeSchema,
   LENS_PRESETS,
@@ -39,6 +47,7 @@ import {
   LibraryListInputSchema,
   LibrarySaveInputSchema,
   LoudnessTargetSchema,
+  licenseShort,
   MotionReferenceSchema,
   type Permission,
   ProjectSettingsPatchSchema,
@@ -85,6 +94,7 @@ import {
   directScenePrompt,
   dubPrompt,
   reviewNotesPrompt,
+  soundTheFilmPrompt,
   variationsPrompt,
 } from './prompts';
 import type { ToolDef, ToolRegistry } from './registry';
@@ -1240,6 +1250,133 @@ function buildServer(studio: Studio): McpServer {
     { projectId: PROJECT, itemId: z.string() },
     (a, actor) => studio.edit.isolateVoice(actor, a.projectId, a.itemId),
   );
+  // Freesound (docs/design/freesound.md#agents-tools-a-resource-and-a-prompt): recorded sounds found, judged without
+  // listening (licence, length, tags, tempo, loopability) and placed in one call
+  const forAgent = (s: FreesoundSound) => {
+    const { previews: _previews, ...rest } = s;
+    return {
+      ...rest,
+      licenseLabel: licenseShort(s.license),
+      previewUrl: `${studio.deps.config.publicUrl}/api/freesound/sounds/${s.id}/preview`,
+    };
+  };
+  const KIND = FreesoundKindSchema.describe(
+    `What the sound is for: ${Object.entries(FREESOUND_KIND_SPECS)
+      .map(([k, v]) => `${k} (${v.help})`)
+      .join('; ')}`,
+  );
+  const PAGE = {
+    page: z.number().int().min(1).optional(),
+    pageSize: z.number().int().min(1).max(50).optional().describe('Results a page (default 15, at most 50)'),
+  };
+  tool(
+    'freesound_search',
+    'Search Freesound’s recorded sounds (Creative Commons). Results carry licence, length, tags, tempo (bpm), loopability, Freesound’s rating and downloads, and a studio preview URL. With projectId the project’s allowed licences apply and results it already imported carry inProject. Freesound allows 60 calls a minute: search once with good words and filters rather than many times.',
+    {
+      query: z
+        .string()
+        .max(200)
+        .optional()
+        .describe(
+          'Words (“wooden door creak”), "phrases", +must, -not; empty with filters: everything they allow',
+        ),
+      kind: KIND.optional(),
+      minSec: z.number().min(0).optional(),
+      maxSec: z.number().min(0).optional(),
+      licenses: z
+        .array(FreesoundLicenseIdSchema)
+        .optional()
+        .describe('cc0, by, by-nc, sampling+; default: the project’s (CC0 and Attribution)'),
+      sort: FreesoundSortSchema.optional(),
+      loopable: z.boolean().optional().describe('Only sounds Freesound found loopable (beds, music loops)'),
+      bpmMin: z.number().optional(),
+      bpmMax: z.number().optional(),
+      ...PAGE,
+      projectId: PROJECT.optional(),
+    },
+    async (a) => {
+      const out = await studio.freesound.search(FreesoundSearchInputSchema.parse(a));
+      return { ...out, results: out.results.map(forAgent) };
+    },
+    ro,
+  );
+  tool(
+    'freesound_get',
+    'One Freesound sound with everything the API says about it: description, tags, category, licence, length, channels, tempo, key, loopability, its pack.',
+    { soundId: z.number().int().positive() },
+    async (a) => forAgent(await studio.freesound.get(a.soundId)),
+    ro,
+  );
+  tool(
+    'freesound_similar',
+    'Freesound sounds that sound like this one (its similarity search): alternatives when a sound is close but not right.',
+    { soundId: z.number().int().positive(), ...PAGE },
+    async (a) => {
+      const out = await studio.freesound.similar(a.soundId, a);
+      return { ...out, results: out.results.map(forAgent) };
+    },
+    ro,
+  );
+  tool(
+    'freesound_pack',
+    'The sounds of a Freesound pack (a recording session: variations of one footstep, door or hit), from a sound’s pack.id.',
+    { packId: z.number().int().positive(), ...PAGE },
+    async (a) => {
+      const out = await studio.freesound.pack(a.packId, a);
+      return { ...out, results: out.results.map(forAgent) };
+    },
+    ro,
+  );
+  tool(
+    'freesound_import',
+    'Import a Freesound sound into the project’s resources (its HQ preview, credited with author and licence); once per project. Refused when the project does not allow its licence.',
+    { projectId: PROJECT, soundId: z.number().int().positive(), kind: KIND.optional() },
+    async (a, actor) => {
+      const out = await studio.freesound.import(actor, a.projectId, a);
+      return { ...out, sound: forAgent(out.sound) };
+    },
+  );
+  tool(
+    'freesound_place',
+    'Put a Freesound sound on the cut in one call: soundId, or query (+ search filters) for the best match the project may use. kind picks the track (effect → Effects, ambience → Ambience, music → Music); at is seconds on the cut; lengthSec how long it plays; fill repeats it with crossfades to fill lengthSec (ambiences, music loops); in/out take a part; gainDb is clip gain (ambience beds about -18, effects about -6); fades in seconds. Imports it first (credited).',
+    {
+      projectId: PROJECT,
+      soundId: z.number().int().positive().optional(),
+      query: z.string().max(200).optional(),
+      search: FreesoundPlaceSearchSchema.optional(),
+      at: z.number().min(0),
+      kind: KIND.optional(),
+      trackId: z.string().optional(),
+      in: z.number().min(0).optional(),
+      out: z.number().positive().optional(),
+      lengthSec: z.number().positive().optional(),
+      fill: z.boolean().optional(),
+      gainDb: z.number().min(-30).max(30).optional(),
+      fadeIn: z.number().min(0).max(30).optional(),
+      fadeOut: z.number().min(0).max(30).optional(),
+    },
+    async (a, actor) => {
+      const { projectId, ...rest } = a;
+      const parsed = FreesoundPlaceInputSchema.safeParse(rest);
+      if (!parsed.success) throw invalid(parsed.error.issues.map((i) => i.message).join('; '));
+      const out = await studio.freesound.place(actor, projectId, parsed.data);
+      return { ...out, sound: forAgent(out.sound) };
+    },
+  );
+  tool(
+    'audio_credits',
+    'The credits of the stock sounds the cut plays (Freesound’s attribution: name, author, link, licence), as a list and as text to put in the film’s description or end titles.',
+    { projectId: PROJECT },
+    (a) => studio.freesound.credits(a.projectId),
+    ro,
+  );
+  tool(
+    'soundtrack_get',
+    'The soundtrack as one summary: every audio item with its stem (dialogue, effects, music), times on the cut, source (take, dialogue, generated, stock, synthesized, upload…) and credit; each scene’s span and how many dialogue, effects, ambience and music items sound in it; the gaps (stretches without music, scenes without effects or ambience); the ducking.',
+    { projectId: PROJECT },
+    (a) => studio.freesound.soundtrack(a.projectId),
+    ro,
+  );
   tool(
     'footage_analyze',
     'Analyze an uploaded video and propose edit suggestions. The signals are computed by an open studio tab of the project (editor job), then the AI suggestions run on the server.',
@@ -2016,6 +2153,13 @@ function buildServer(studio: Studio): McpServer {
     (docs, a) => dubPrompt(docs, a.language),
   );
   prompt(
+    'sound_the_film',
+    'Sound the film',
+    'Ambiences, effects and music from Freesound and the studio’s audio tools, levelled, listened to and credited.',
+    { ...P, sceneId: z.string().optional().describe('Only this scene, sc_…') } as never,
+    (docs, a) => soundTheFilmPrompt(docs, (a as { sceneId?: string }).sceneId || undefined),
+  );
+  prompt(
     'make_variations',
     'Make variations',
     'Generate variations of the shots of a clip, compare them and pick.',
@@ -2092,6 +2236,19 @@ function buildServer(studio: Studio): McpServer {
     new ResourceTemplate('rideo://projects/{projectId}/timeline', { list: undefined }),
     { mimeType: 'application/json', description: 'The cut: tracks and their items' },
     async (uri, vars) => json(uri, (await readable(String(vars.projectId))).timeline),
+  );
+  server.registerResource(
+    'soundtrack',
+    new ResourceTemplate('rideo://projects/{projectId}/soundtrack', { list: undefined }),
+    {
+      mimeType: 'application/json',
+      description:
+        'The soundtrack: items with stems, times, sources and credits; scenes; gaps (docs/design/freesound.md)',
+    },
+    async (uri, vars) => {
+      await readable(String(vars.projectId));
+      return json(uri, await studio.freesound.soundtrack(String(vars.projectId)));
+    },
   );
   server.registerResource(
     'projects',

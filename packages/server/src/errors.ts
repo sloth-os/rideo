@@ -44,6 +44,8 @@ const STATUS: Record<ErrorCode, number> = {
   library_conflict: 412,
   coverage_no_master: 409,
   coverage_cuts_a_figure: 422,
+  freesound_unavailable: 422,
+  freesound_rate_limited: 429,
   internal_error: 500,
 };
 

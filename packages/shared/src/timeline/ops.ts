@@ -50,6 +50,8 @@ export const DEFAULT_TRACK_IDS = {
 export const DIALOGUE_TRACK_ID = 'trk_dialoguetrack01';
 /** The track of generated sound effects (docs/design/post-audio.md#effects-from-action-lines). */
 export const EFFECTS_TRACK_ID = 'trk_effectstrack01';
+/** The track of ambience beds placed from Freesound (docs/design/freesound.md#kinds); an effects stem. */
+export const AMBIENCE_TRACK_ID = 'trk_ambiencetrack01';
 
 /**
  * The stem of a track's sound (docs/design/post-audio.md#stems): its `role`, else the primary video's production

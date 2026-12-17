@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { StockCreditSchema } from '../freesound/license';
 import { ActorSchema, IdSchema, IsoDateSchema, MediaRefSchema } from './common';
 import { ContentCredentialsStampSchema, DisclosureStampSchema } from './provenance';
 import { UsageSchema } from './usage';
@@ -357,6 +358,8 @@ export const ExportSchema = z.object({
   /** The resolved delivery (docs/design/finishing.md); null on exports from before deliveries. */
   delivery: DeliverySchema.nullable().default(null),
   thumbnails: z.array(MediaRefSchema).max(10).default([]),
+  /** The stock sounds the rendered timeline plays, with their credits (docs/design/freesound.md#credits). */
+  credits: z.array(StockCreditSchema).max(500).default([]),
   durationSec: z.number().nonnegative().optional(),
   width: z.number().int().positive().optional(),
   height: z.number().int().positive().optional(),

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { StockCreditSchema } from '../freesound/license';
 import { IdSchema, IsoDateSchema, MediaRefSchema } from './common';
 import { LibraryOriginSchema } from './library-link';
 
@@ -29,8 +30,11 @@ export const ResourceSchema = z.object({
   name: z.string().min(1).max(300),
   media: MediaRefSchema,
   createdAt: IsoDateSchema,
-  /** `library`: used from the studio library (docs/design/library.md#use-in-project-update-and-link-apply). */
-  origin: z.enum(['upload', 'generated', 'inbox', 'url', 'library', 'synthesized']),
+  /**
+   * `library`: used from the studio library (docs/design/library.md#use-in-project-update-and-link-apply); `stock`: from
+   * a stock library such as Freesound, with its `credit` (docs/design/freesound.md#import-and-place).
+   */
+  origin: z.enum(['upload', 'generated', 'inbox', 'url', 'library', 'synthesized', 'stock']),
   status: z.enum(['processing', 'ready', 'failed']).default('ready'),
   error: z.string().max(2000).optional(),
   notes: z.string().max(4000).optional(),
@@ -41,6 +45,8 @@ export const ResourceSchema = z.object({
   library: LibraryOriginSchema.nullable().optional(),
   /** A sound design's bounce (docs/design/sound-design.md#in-the-cut): the sound and the design it rendered. */
   synthesis: z.object({ soundId: IdSchema, designHash: z.string().min(1).max(40) }).optional(),
+  /** A stock sound's source and licence: what its credit says (docs/design/freesound.md#credits). */
+  credit: StockCreditSchema.optional(),
 });
 export type Resource = z.infer<typeof ResourceSchema>;
 

@@ -176,8 +176,12 @@ await start(
     RIDEO_DESK_API_TOKEN: DESK_API_TOKEN,
   }),
 );
-// Sound design (docs/design/sound-design.md#tests): a studio with the mock's audio-visual model to review sounds
-await start('sounds studio', await env(PORTS.sounds, { RIDEO_OMNI_MODEL: 'mock-omni' }));
+// Sound design (docs/design/sound-design.md#tests): a studio with the mock's audio-visual model to review sounds,
+// and Freesound through the mock's emulation (docs/design/freesound.md#tests)
+await start(
+  'sounds studio',
+  await env(PORTS.sounds, { RIDEO_OMNI_MODEL: 'mock-omni', RIDEO_SOUND_LIBRARY_PROVIDER: 'freesound' }),
+);
 // The main studio last.
 await start(
   `main studio (gateway ${gateway.url})`,

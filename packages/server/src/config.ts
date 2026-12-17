@@ -339,6 +339,10 @@ export const EnvSchema = z
     RIDEO_SFX_PROXY_DOMAIN: str(),
     RIDEO_SFX_API_KEY: str(),
     RIDEO_SFX_MODEL: str(),
+    /** The sound library (docs/design/freesound.md): unset, Freesound while a key is set here. */
+    RIDEO_SOUND_LIBRARY_PROVIDER: z.enum(['freesound', 'off']).optional(),
+    RIDEO_SOUND_LIBRARY_PROXY_DOMAIN: str(),
+    RIDEO_SOUND_LIBRARY_API_KEY: str(),
     RIDEO_LIPSYNC_MODEL: str('auto'),
     RIDEO_EDIT_MODEL: str('auto'),
     /** Performance takes (docs/design/performance.md): `auto`, a model id or `off`. */
@@ -565,6 +569,8 @@ export interface Config {
   tts?: TtsEndpoint;
   /** Generated sound effects; unset when RIDEO_SFX_PROVIDER=off. */
   sfx?: SfxEndpoint;
+  /** Recorded sounds from Freesound (docs/design/freesound.md); unset while the sound library is off. */
+  soundLibrary?: ProxyApi & { provider: 'freesound' };
   /** The audio-capable LLM that checks speakers of native-audio takes (rule V4). */
   voiceJudge?: ProxyApi & { provider: 'openai' | 'gemini'; model: string };
   /**
@@ -749,6 +755,13 @@ export function loadConfig(
     embeddings: endpoints.embeddings ? api(endpoints.embeddings) : undefined,
     tts: endpoints.tts ? api(endpoints.tts) : undefined,
     sfx: endpoints.sfx ? api(endpoints.sfx) : undefined,
+    soundLibrary: endpoints.soundLibrary
+      ? {
+          provider: 'freesound',
+          domain: endpoints.soundLibrary.base.domain,
+          prefix: endpoints.soundLibrary.base.prefix,
+        }
+      : undefined,
     voiceJudge: endpoints.voiceJudge ? api(endpoints.voiceJudge) : undefined,
     omni: endpoints.omni ? api(endpoints.omni) : undefined,
     fallbacks: {

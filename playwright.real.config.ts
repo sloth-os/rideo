@@ -7,6 +7,8 @@ const baseURL = `http://127.0.0.1:${REAL_PORTS.studio}`;
 export default defineConfig({
   testDir: 'e2e/real',
   testMatch: /\.spec\.ts$/,
+  // The Freesound suite has its own key and config (playwright.freesound.config.ts)
+  testIgnore: /[\\/]freesound[\\/]/,
   outputDir: 'test-results/real',
   // Video models take minutes per shot, and the provider's checks reason for minutes (docs/testing.md#real-models-e2ereal).
   timeout: 75 * 60_000,

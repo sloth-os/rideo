@@ -17,6 +17,7 @@ Code). Rideo fills them with the project's material when they are fetched:
 | `cast_voices` | `projectId` | the speaking characters and their voices; the steps: `voices_cast`, audition the candidates, pick and lock |
 | `dub_film` | `projectId`, `language` | the cut's lines and existing languages; the steps: `localize` with dubbing, check and correct translations, export the language variant |
 | `make_variations` | `projectId`, `clipId` | the clip's shots and takes; the steps: `batch_variations`, compare, `take_select` |
+| `sound_the_film` | `projectId`, `sceneId?` | the scenes with their action and what sounds in them, the gaps, the credits; the steps: an ambience per scene, effects at their moments, music, levels and ducking, listening, credits, naming the Freesound, generation, synthesis and mixing tools ([Freesound](freesound.md#agents-tools-a-resource-and-a-prompt)) |
 
 Each prompt is one user message: the material as Markdown, then the steps, naming the tools. Arguments are validated;
 an unknown project or scene is an MCP error.
@@ -29,6 +30,7 @@ an unknown project or scene is an MCP error.
 | `rideo://projects/{projectId}/review-notes` | open review threads, grouped by take and export (JSON) |
 | `rideo://projects/{projectId}/scenes/{sceneId}` | a scene with its clips, shots, selected takes and their consistency (JSON) |
 | `rideo://projects/{projectId}/timeline` | the cut: tracks and items with their source, timing and effects (JSON) |
+| `rideo://projects/{projectId}/soundtrack` | the soundtrack: every audio item with its stem, times, source and credit; each scene's span and sound; the gaps (JSON) |
 
 ## Recipes
 

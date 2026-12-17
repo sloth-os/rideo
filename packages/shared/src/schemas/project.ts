@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ProjectBrandSchema } from '../brand/schema';
+import { DEFAULT_FREESOUND_LICENSES, FreesoundLicenseIdSchema } from '../freesound/license';
 import { fnv1a32 } from '../util/hash';
 import { ProjectAccessSchema } from './accounts';
 import { DEFAULT_REVIEW_SETTINGS, ReviewSettingsSchema } from './ai-review';
@@ -327,6 +328,16 @@ export const ProjectSettingsSchema = z.object({
     .default({ allowAgents: true, allowAgentOverrides: false }),
   /** The brand kit applied to the project, resolved onto its media (docs/design/brand-kits.md). */
   brand: ProjectBrandSchema.nullable().default(null),
+  /** The licences of Freesound sounds the project may use (docs/design/freesound.md#licences). */
+  freesound: z
+    .object({
+      licenses: z
+        .array(FreesoundLicenseIdSchema)
+        .min(1)
+        .max(4)
+        .default([...DEFAULT_FREESOUND_LICENSES]),
+    })
+    .default({ licenses: [...DEFAULT_FREESOUND_LICENSES] }),
 });
 export type ProjectSettings = z.infer<typeof ProjectSettingsSchema>;
 

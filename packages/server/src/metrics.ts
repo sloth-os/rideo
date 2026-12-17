@@ -608,6 +608,13 @@ export class Metrics {
   readonly localization = this.add(
     new Counter('rideo_localization_total', 'Localization operations (translate, dub, lipsync) by outcome'),
   );
+  /** Freesound (docs/design/freesound.md#observability): API calls, previews, imports and places by outcome. */
+  readonly freesound = this.add(
+    new Counter(
+      'rideo_freesound_total',
+      'Freesound calls and actions (search, sound, similar, pack, preview, import, place) by outcome',
+    ),
+  );
   /** Sound design (docs/design/sound-design.md#surfaces): renders, bounces, reviews, refines and edits by outcome. */
   readonly sounds = this.add(
     new Counter(

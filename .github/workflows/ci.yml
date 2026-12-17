@@ -189,6 +189,58 @@ jobs:
             test-results/real/
           retention-days: 7
 
+  # The real Freesound API (docs/testing.md#the-real-freesound-api-e2erealfreesound): a real mm-gateway whose Freesound
+  # proxy carries the FREESOUND_API_KEY secret. Pushes to main and manual runs only; skipped with a notice without it.
+  freesound-real:
+    name: Freesound (real API)
+    runs-on: ubuntu-24.04
+    if: github.event_name != 'pull_request'
+    timeout-minutes: 20
+    steps:
+      - id: check
+        env:
+          FREESOUND_API_KEY: ${{ secrets.FREESOUND_API_KEY }}
+        run: |
+          if [ -n "$FREESOUND_API_KEY" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice title=Freesound suite skipped::FREESOUND_API_KEY is not set (docs/testing.md#the-real-freesound-api-e2erealfreesound)"
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v5
+        if: steps.check.outputs.configured == 'true'
+      - uses: actions/setup-node@v5
+        if: steps.check.outputs.configured == 'true'
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: Install ffmpeg
+        if: steps.check.outputs.configured == 'true'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - uses: ./.github/actions/npm-ci
+        if: steps.check.outputs.configured == 'true'
+      - name: Install Chromium
+        if: steps.check.outputs.configured == 'true'
+        run: npx playwright install --with-deps chromium
+      - run: npm run build -w @rideo/web
+        if: steps.check.outputs.configured == 'true'
+      # The key reaches this step only: the stack hands it to the gateway container's environment.
+      - name: Freesound through mm-gateway
+        if: steps.check.outputs.configured == 'true'
+        env:
+          FREESOUND_API_KEY: ${{ secrets.FREESOUND_API_KEY }}
+          MM_GATEWAY_IMAGE: ${{ vars.MM_GATEWAY_IMAGE }}
+        run: npx playwright test -c playwright.freesound.config.ts
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.check.outputs.configured == 'true'
+        with:
+          name: freesound-real
+          path: |
+            playwright-report-freesound/
+            test-results/freesound/
+          if-no-files-found: ignore
+          retention-days: 7
+
   docker:
     name: Docker image
     runs-on: ubuntu-24.04

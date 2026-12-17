@@ -14,6 +14,7 @@ import {
   AudioWaveform,
   Captions,
   Clapperboard,
+  Library,
   LifeBuoy,
   MessageSquareText,
   Mic,
@@ -38,6 +39,8 @@ const ICONS: Record<SettingEndpointId, ReactNode> = {
   tts: <Mic className="size-4" />,
   sfx: <AudioWaveform className="size-4" />,
   voiceJudge: <UserCheck className="size-4" />,
+  // Recorded sounds (docs/design/freesound.md)
+  soundLibrary: <Library className="size-4" />,
   // Fallbacks on another provider (docs/design/ai-gateway.md#outages)
   llmFallback: <LifeBuoy className="size-4" />,
   visionFallback: <LifeBuoy className="size-4" />,
@@ -181,7 +184,7 @@ export function EndpointCard({
         return (
           <div
             key={shownFields.map((f) => f.env).join()}
-            className={cx('grid grid-cols-1 gap-x-4', line.length > 1 && 'md:grid-cols-2')}
+            className={cx('grid grid-cols-1 gap-x-4', shownFields.length > 1 && 'md:grid-cols-2')}
           >
             {shownFields.map(row)}
           </div>

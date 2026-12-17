@@ -7,3 +7,9 @@ export const REAL_PORTS = {
   /** mm-gateway, when the suite starts it. */
   gateway: REAL_PORT + 1,
 } as const;
+
+/** The real Freesound suite's ports (e2e/real/freesound/stack.ts), beside the real-model suite's. */
+export const FREESOUND_PORTS = {
+  studio: REAL_PORT + 2,
+  gateway: REAL_PORT + 3,
+} as const;

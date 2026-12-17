@@ -582,6 +582,11 @@ starts, a file or a folder (by its newest file) more than a day old removed and 
 - **Sound design** (`sound-design.test.ts`; [sound design](design/sound-design.md#tests)): sounds made, bounced by
   the tab and by the server onto one file, placed and updated in the cut; the mock's audio-visual review and its edits;
   refine reaching the target in two rounds; the same over MCP.
+- **Freesound** (`freesound.test.ts`; [Freesound](design/freesound.md#tests)): the mock gateway's Freesound through the
+  proxy: searches by kind, licence, length, tempo and loopability, cached; a sound, similar sounds, a pack, the preview
+  streamed; imports once per project; places on each kind's track, the best match of a query, fills with crossfades,
+  trims and gain; the project's licences refuse a sound; credits of the cut and of an export; the minute budget and
+  Freesound's 429; the library off and a refused key; REST and MCP giving the same; the Settings test.
 - **Audio editing** (`audio-editing.test.ts`, `audio-jobs.test.ts`; [audio editing](design/audio-editing.md#tests)):
   the shared soundtrack graph on native ffmpeg with each clip's sound (EQ, pan and channels, clip gain, volume
   keyframes, equal-power fades, the isolated voice), each measured against the shared reference; *Match loudness*
@@ -741,7 +746,7 @@ starts, a file or a folder (by its newest file) more than a day old removed and 
 
 Projects: `desktop` (1440×900) runs every spec except `responsive`; `mobile` (412×915, touch) runs
 `responsive`, `mcp-sync`, `provenance`, `elements`, `dialogue`, `storyboard`, `director-desk`, `directing`, `take-editing`,
-`multi-shot`, `post-audio`, `audio-editing`, `sound-design`, `localization`, `finishing`, `accounts`, `review`, `interchange`, `editor-depth`,
+`multi-shot`, `post-audio`, `audio-editing`, `sound-design`, `freesound`, `localization`, `finishing`, `accounts`, `review`, `interchange`, `editor-depth`,
 `editing-tools`, `recipes`, `brand`, `search`, `performance`, `engine`, `pwa`, `settings`, `browser-storage`, `subpath`, `embed`,
 `feedback`, `insights`, `library` and `desk-units`. The
 web server stops with SIGTERM so the stack removes its data; stale stack directories older than an hour are removed
@@ -769,6 +774,7 @@ when a new stack starts. Specs:
 | `finishing.spec.ts` | (desktop and mobile) a vertical delivery from the export dialog: focus tracks prepared, reframed, cut down, upscaled by the enhancement model, three thumbnails on the card; a ProRes master listed with its download and stems |
 | `localization.spec.ts` | (desktop and mobile) captions set to word by word; Spanish added with dubbing (the close-up lip-synced); a line corrected in the translations dialog makes its dub stale until *Dub* runs again; the dubbed Spanish variant exported with sidecar subtitles (language badge, VTT download) |
 | `sound-design.spec.ts` | (desktop and mobile) the Sounds view: a sound from a preset, a parameter changed, Play, Perform with the pad recorded into automation, Bounce and place on the Effects track, the audio-visual review and Apply all, Update in cut; offline, an edit kept in the browser and saved when the connection returns; the Sound lab opened with no connection |
+| `freesound.spec.ts` | (desktop and mobile) the Settings page's Sound library card and its test; the Sounds view's Freesound tab: a search by kind, a preview played through the studio, a result added to the cut with Fill, its item on the kind's track, the credits with Copy; Project settings' licences narrowing the search |
 | `audio-editing.spec.ts` | (desktop and mobile) the inspector's Sound section on the clip's sound: clip gain, pan, the *Voice clarity* EQ, a volume keyframe at the playhead, the equal-power curve; *Match loudness* on the item; *Isolate voice* (the mock's Voice Isolator) and *Use the original*; solo; the cut exported in the tab with ffmpeg.wasm, whose soundtrack runs the new filters |
 | `post-audio.spec.ts` | (desktop and mobile) the Mix card: ducking on after assembly, depth −18 dB, *Score the cut* with a direction (Cue 1 on the Music track), *Add sound effects* (an Effects track, its lane on desktop); an export rendered in the tab at broadcast loudness with stems; the export card shows about −23 LUFS and the three stem downloads |
 | `multi-shot.spec.ts` | (desktop and mobile) the multi-shot setting off and on in the project settings; a scene from its references (rendered once for new projects), its renders and set plates (on for new projects) changed and saved, the dialog without sideways scroll; a clip on `mock-multishot-v1` renders two shots in one request (`shot 1 of 2`, `shot 2 of 2` badges) and the third alone |
@@ -901,6 +907,28 @@ keyframe and per video: the cost stays bounded, and a strict verdict on a good p
 from being exercised. A run takes about an hour and costs a dozen or so images, a few short videos and a few dozen vision
 calls. Retries are off: a failure is reported, not paid for twice.
 
+### The real Freesound API (`e2e/real/freesound`)
+
+The mock answers like Freesound's documentation and source say it does; this suite asks Freesound itself, through a
+real mm-gateway, with the repository's `FREESOUND_API_KEY` secret. It costs nothing but a few dozen of the key's 2,000
+calls a day.
+
+```bash
+export FREESOUND_API_KEY=…   # MM_GATEWAY_IMAGE as above (optional)
+npm run test:e2e:freesound   # builds the web app, starts mm-gateway in Docker and a studio, runs e2e/real/freesound
+```
+
+`e2e/real/freesound/env.ts` (unit-tested in `env.test.ts`) maps the key to a gateway configuration with one proxy,
+`freesound.org` at `https://freesound.org`, whose account's header is `authorization: ${RIDEO_REAL_FREESOUND_CREDENTIAL}`
+(`Token <key>`, named whole like the vision credential), one key for the studio, and no backends; the studio gets
+the gateway and `RIDEO_SOUND_LIBRARY_PROVIDER=freesound`, every other endpoint off. `stack.ts` starts both with the
+same gateway launcher as the real-model suite and saves the gateway's log without the key.
+`freesound.spec.ts` checks, against what Freesound really answers: the Settings test; a search for each kind with
+its category filter, the licence filter (only CC0 and Attribution deed URLs come back) and a duration range; tempo
+and loopability filters accepted; a sound's details, similar sounds and its pack; a preview streamed as MP3; an import
+whose resource decodes and is credited with the sound's deed URL; a place with fill on the Ambience track; the
+credits text; and the Freesound tab in the browser finding, playing and adding a sound.
+
 ### Measuring the first pass (`scripts/first-pass.mjs`)
 
 The real-model suite checks contracts; it does not grade what the models make. `scripts/first-pass.mjs` does, against
@@ -923,6 +951,7 @@ and `--until pilot` adds the pilot's video.
 | `e2e` | Playwright desktop + mobile; traces and screenshots uploaded on failure |
 | `real-ai-check` | on pushes to `main` and manual runs (never pull requests): whether the suite's variables and secrets are set (repository or organization); a notice names what is missing |
 | `real-ai` | when they are: the real-model suite (`playwright.real.config.ts`); the keys reach that step only, not `npm ci`; the report, the studio's log and the gateway's (redacted) log are uploaded |
+| `freesound-real` | on pushes to `main` and manual runs: the real Freesound API suite (`playwright.freesound.config.ts`) when the `FREESOUND_API_KEY` secret is set (a notice says it was skipped otherwise); the key reaches that step only |
 | `docker` | builds the production image (pushed to GHCR on `main`) |
 
 Every job that installs uses `.github/actions/npm-ci`: `npm ci` with c2pa-node's native binary fetched with the job's

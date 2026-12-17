@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { FreesoundLicenseIdSchema } from '../freesound/license';
 import { AuditEventTypeSchema } from './accounts';
 import { EditSuggestionSchema } from './analysis';
 import {
@@ -198,6 +199,8 @@ export const ProjectSettingsPatchSchema = z
     /** docs/design/first-pass.md#the-brief-adapted-for-the-video-model */
     brief: z.object({ adapt: z.boolean() }).partial(),
     approvals: z.object({ allowAgents: z.boolean(), allowAgentOverrides: z.boolean() }).partial(),
+    /** docs/design/freesound.md#licences */
+    freesound: z.object({ licenses: z.array(FreesoundLicenseIdSchema).min(1).max(4) }).partial(),
   })
   .partial();
 export type ProjectSettingsPatch = z.infer<typeof ProjectSettingsPatchSchema>;

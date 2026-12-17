@@ -2,6 +2,8 @@ import {
   DIALOGUE_LEVELS,
   type DialogueLevel,
   type DialogueMode,
+  FREESOUND_LICENSE_IDS,
+  FREESOUND_LICENSES,
   formatDuration,
   isTerminalJob,
   LATEST_PROMPT_VERSION,
@@ -88,6 +90,7 @@ function SettingsDialog({
           review: s.review,
           brief: s.brief,
           coverage: s.coverage,
+          freesound: s.freesound,
         },
       });
       useUi.getState().toast('Settings saved', 'success');
@@ -789,6 +792,32 @@ function SettingsDialog({
           <p className="mt-2 text-[12px] text-muted">
             Exports always carry C2PA Content Credentials. A visible label is added for the whole film; it
             cannot be turned off when a character's likeness is a real person (EU AI Act Article 50).
+          </p>
+        </div>
+        {/* The licences of Freesound sounds the project may use (docs/design/freesound.md#licences) */}
+        <div
+          className="rounded-[var(--radius-control)] border border-border p-3"
+          data-testid="freesound-licenses-setting"
+        >
+          <p className="mb-2 text-[13px] font-medium">Freesound licences</p>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {FREESOUND_LICENSE_IDS.map((id) =>
+              toggle(
+                `${FREESOUND_LICENSES[id].name}${FREESOUND_LICENSES[id].commercial === 'yes' ? '' : FREESOUND_LICENSES[id].commercial === 'no' ? ' (no commercial use)' : ' (limited)'}`,
+                s.freesound.licenses.includes(id),
+                (v) => {
+                  const next = FREESOUND_LICENSE_IDS.filter((l) =>
+                    l === id ? v : s.freesound.licenses.includes(l),
+                  );
+                  // At least one licence: the last one stays
+                  if (next.length) setS({ ...s, freesound: { licenses: next } });
+                },
+                `freesound-license-${id}`,
+              ),
+            )}
+          </div>
+          <p className="mt-2 text-[12px] text-muted">
+            What searches ask for and what may be placed in the cut. Every sound is credited in the export.
           </p>
         </div>
         {toggle(

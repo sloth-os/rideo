@@ -44,7 +44,7 @@ endpoint from it and the server derives the endpoints, their keys and the gatewa
 | mm-gateway | `MM_GATEWAY_URL`, `MM_GATEWAY_API_KEY`, `MM_GATEWAY_ADMIN_KEY`, `MM_GATEWAY_ROUTING_PROFILE`, `RIDEO_GATEWAY_POLL_MS`, `RIDEO_GATEWAY_TIMEOUT_IMAGE_SEC` / `_VIDEO_SEC` / `_MUSIC_SEC`, `RIDEO_MODEL_VIDEO_LINKS` (videos to models as [public links](public-links.md#videos-to-models)) |
 | Models | `RIDEO_IMAGE_MODEL`, `RIDEO_VIDEO_MODEL`, `RIDEO_MUSIC_MODEL`, `RIDEO_EDIT_MODEL`, `RIDEO_LIPSYNC_MODEL`, `RIDEO_ENHANCE_MODEL`, `RIDEO_PERFORMANCE_MODEL` |
 | Language, vision and speech | `RIDEO_LLM_PROVIDER` / `_PROXY_DOMAIN` / `_API_KEY` / `_MODEL`, `RIDEO_LLM_TIMEOUT_SEC`, `RIDEO_LLM_MAX_OUTPUT_TOKENS`, `RIDEO_CHECK_REASONING`, `RIDEO_LLM_PAUSE_SEC`, `RIDEO_VISION_PROVIDER` / `_PROXY_DOMAIN` / `_API_KEY` / `_MODEL`, `RIDEO_OMNI_PROVIDER` / `_PROXY_DOMAIN` / `_API_KEY` / `_MODEL`, `RIDEO_STT_PROXY_DOMAIN` / `_API_KEY` / `_MODEL`, `RIDEO_EMBEDDINGS_PROXY_DOMAIN` / `_API_KEY` / `_MODEL` |
-| Voices and sound | `RIDEO_TTS_PROVIDER` / `_PROXY_DOMAIN` / `_API_KEY` / `_MODEL`, `RIDEO_SFX_PROVIDER` / `_PROXY_DOMAIN` / `_API_KEY` / `_MODEL`, `RIDEO_VOICE_JUDGE_PROVIDER` / `_PROXY_DOMAIN` / `_API_KEY` / `_MODEL` |
+| Voices and sound | `RIDEO_TTS_PROVIDER` / `_PROXY_DOMAIN` / `_API_KEY` / `_MODEL`, `RIDEO_SFX_PROVIDER` / `_PROXY_DOMAIN` / `_API_KEY` / `_MODEL`, `RIDEO_VOICE_JUDGE_PROVIDER` / `_PROXY_DOMAIN` / `_API_KEY` / `_MODEL`, `RIDEO_SOUND_LIBRARY_PROVIDER` / `_PROXY_DOMAIN` / `_API_KEY` ([Freesound](freesound.md)) |
 | Consistency | `RIDEO_CONSISTENCY_JUDGE`, `RIDEO_CONSISTENCY_THRESHOLD`, `RIDEO_CONSISTENCY_MAX_ATTEMPTS` |
 | Accounts | `RIDEO_OIDC_ISSUER`, `RIDEO_OIDC_CLIENT_ID`, `RIDEO_OIDC_CLIENT_SECRET`, `RIDEO_OIDC_SCOPES`, `RIDEO_OIDC_NAME`, `RIDEO_ADMINS`, `RIDEO_OIDC_ALLOWED_DOMAINS`, `RIDEO_SESSION_DAYS`, `RIDEO_USER_NAME` |
 | Brand and provenance | `RIDEO_BRAND_NAME`, `RIDEO_BRAND_OWNER`, `RIDEO_BRAND_URL`, `RIDEO_WATERMARK_STRENGTH`, `RIDEO_C2PA`, `RIDEO_C2PA_CERT`, `RIDEO_C2PA_KEY`, `RIDEO_C2PA_TSA_URL`, `RIDEO_C2PA_TRUST_ANCHORS`, `RIDEO_VAPID_SUBJECT` |
@@ -127,6 +127,7 @@ reached in one of two ways:
 | Embeddings (`embeddings`) | `RIDEO_EMBEDDINGS_PROXY_DOMAIN`, `_API_KEY`, `_MODEL` (OpenAI-style) | – | no base URL |
 | Dialogue voices (`tts`) | `RIDEO_TTS_PROVIDER`, `_PROXY_DOMAIN`, `_API_KEY`, `_MODEL` | the provider's defaults | `off` |
 | Sound effects (`sfx`; also voice isolation, [audio editing](audio-editing.md#voice-isolation)) | `RIDEO_SFX_PROVIDER`, `_PROXY_DOMAIN`, `_API_KEY`, `_MODEL` | `api.elevenlabs.io` | `off` |
+| Sound library (`soundLibrary`, [Freesound](freesound.md)) | `RIDEO_SOUND_LIBRARY_PROVIDER`, `_PROXY_DOMAIN`, `_API_KEY` (no model) | `https://freesound.org/apiv2` | `off`; unset, off unless a key is set here (then Freesound) |
 | Speaker check (`voiceJudge`) | `RIDEO_VOICE_JUDGE_PROVIDER`, `_PROXY_DOMAIN`, `_API_KEY`, `_MODEL` | vision (not Anthropic) | `off` |
 | Audio-visual model (`omni`) | `RIDEO_OMNI_PROVIDER`, `_PROXY_DOMAIN`, `_API_KEY`, `_MODEL` | vision (provider and base URL; not Anthropic) | no model is set, or `off` |
 | Text model, fallback (`llmFallback`) | `RIDEO_LLM_FALLBACK_PROVIDER`, `_PROXY_DOMAIN`, `_API_KEY`, `_MODEL` | – | no base URL or no model ([fallbacks](ai-gateway.md#outages)) |
@@ -139,6 +140,7 @@ reached in one of two ways:
 | `gemini` | Google Gemini | `generativelanguage.googleapis.com` | `v1beta` | `x-goog-api-key: <key>` |
 | `anthropic` | Anthropic | `api.anthropic.com` | `v1` | `x-api-key: <key>` |
 | `elevenlabs` | ElevenLabs | `api.elevenlabs.io` | `v1` | `xi-api-key: <key>` |
+| `freesound` | Freesound | `freesound.org` | `apiv2` | `authorization: Token <key>` |
 
 ### API base URL
 
@@ -231,7 +233,8 @@ Changing the gateway URL leaves what was registered on the previous gateway as i
 **Test** (`POST /api/settings/test` with the endpoint's id as `target`) checks the **saved** settings (the card asks to
 save first while it has unsaved changes) with the smallest real call through the proxy: a one-word completion for the
 text, vision and speaker-check models (`rideo-task: settings.test`), half a second of silence for speech-to-text, one
-embedding, and the provider's model list for voices and sound effects. It answers `{ok, detail, latencyMs}`: *qwen-max
+embedding, the provider's model list for voices and sound effects, and a one-result search for the sound library
+(*Connected in 0.4 s: 41,220 sounds match “rain”*). It answers `{ok, detail, latencyMs}`: *qwen-max
 answered in 0.8 s: “OK”*, or the gateway's or provider's refusal (*The provider refused the key (401)*, *mm-gateway
 has no proxy for ai.example.com*).
 

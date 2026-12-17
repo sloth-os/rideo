@@ -179,6 +179,10 @@ URL without a path keeps it ([API base URL](settings.md#api-base-url)). `keyFor(
 for the domains whose proxy it registered, else `MM_GATEWAY_API_KEY`. A call to a domain whose registration is still
 running waits for it.
 
+The sound library goes the same way: Freesound's search, sounds, similar sounds and packs are
+`/proxy/freesound.org/apiv2/…` with the key in the proxy account's `authorization: Token <key>`; its previews are
+public files, downloaded like gateway outputs ([Freesound](freesound.md#the-api-through-mm-gateway)).
+
 ### Proxies registered by the studio
 
 When API keys are set in Settings, `GatewayProxies` (`server/src/gateway/proxy-sync.ts`) keeps the gateway's proxies

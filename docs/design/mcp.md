@@ -166,6 +166,13 @@ or keep going and `job_wait` until a tab picks the job up.
 | `sound_place` | `projectId`, `soundId`, `at`, `trackId?` → an audio item of the bounce on the Effects track |
 | `sound_review`, `sound_refine` | `projectId`, `soundId`, `itemId?` (`rounds?`, `target?`) → job (`sound.review`, `sound.refine`) |
 | `sound_apply_edits` | `projectId`, `soundId`, `reviewId`, `editIds?` → the design with the review's edits |
+| `freesound_search` | `query?`, `kind?`, `minSec?`, `maxSec?`, `licenses?`, `sort?`, `loopable?`, `bpmMin?`, `bpmMax?`, `page?`, `pageSize?`, `projectId?` → recorded sounds on Freesound with licence, length, tags, tempo and a preview URL ([Freesound](freesound.md)) |
+| `freesound_get` | `soundId` → one sound with everything the API says about it |
+| `freesound_similar`, `freesound_pack` | `soundId` / `packId`, `page?`, `pageSize?` → sounds like it, the other sounds of its pack |
+| `freesound_import` | `projectId`, `soundId` → a credited resource (once per project) |
+| `freesound_place` | `projectId`, `soundId` or `query` (+ `search`), `at`, `kind?`, `trackId?`, `in?`, `out?`, `lengthSec?`, `fill?`, `gainDb?`, `fadeIn?`, `fadeOut?` → the sound (or the query's best match) on the kind's track, filled with crossfades |
+| `audio_credits` | `projectId` → the cut's stock-sound credits, as a list and as text |
+| `soundtrack_get` | `projectId` → the soundtrack: items with their sources and credits, each scene's sound, the gaps |
 | `audio_match` | `projectId`, `itemIds?`, `role?` (default `dialogue`), `targetLufs?` → job (`audio.match`: clip gains that bring the items to one loudness, [audio editing](audio-editing.md#loudness-matching)) |
 | `audio_isolate` | `projectId`, `itemId` → job (`audio.isolate`: the voice alone in place of the item's sound; `isolation_unavailable` without a provider) |
 | `footage_analyze` | `projectId`, `resourceId` → `{analysis, job}` (editor job) |

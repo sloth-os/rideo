@@ -73,7 +73,8 @@ asset of the take, with its language.
 `org.rideo.provenance` `{project, asset: {kind: "stem", exportId, stem}, timelineCommit}`. They carry no watermark.
 
 Manifests never contain names of real people, consent details or prompts: they travel with the file to
-the public.
+the public. Stock sounds from Freesound are ingredients like any resource; their creators' credits are recorded on the
+export (`Export.credits`), not in the manifest ([Freesound](freesound.md#credits)).
 
 ### Signing credentials
 

@@ -13,7 +13,8 @@ the render (the ffmpeg soundtrack graph, [editor](editor.md#soundtrack)). Post a
 
 Each clip's own sound (clip gain, pan, EQ, volume keyframes, fade curves, loudness matching, voice isolation, solo and
 the output meter) is [audio editing](audio-editing.md); sounds designed in the browser (synthesis, procedural models,
-performance, layering) are [sound design](sound-design.md).
+performance, layering) are [sound design](sound-design.md); recorded effects, ambiences and music from Freesound, placed
+with their credits, are [Freesound](freesound.md).
 
 ## Stems
 

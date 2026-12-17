@@ -27,6 +27,7 @@
     "test:integration": "vitest run --project server-integration --project mock-gateway",
     "test:e2e": "npm run build -w @rideo/web && npm run build:lib && npm run build:e2e-host && playwright test",
     "test:e2e:real": "npm run build -w @rideo/web && playwright test -c playwright.real.config.ts",
+    "test:e2e:freesound": "npm run build -w @rideo/web && playwright test -c playwright.freesound.config.ts",
     "test:coverage": "vitest run --project shared --project server-unit --project web --project e2e-harness --coverage",
     "build:lib": "npm run build:lib -w @rideo/web",
     "build:e2e-host": "vite build --config e2e/fixtures/embed/vite.config.ts"

@@ -77,7 +77,9 @@ export type MediaKind =
   /** Isolated voices (docs/design/audio-editing.md#voice-isolation). */
   | 'isolated'
   /** Bounces of sound designs (docs/design/sound-design.md#in-the-cut). */
-  | 'sounds';
+  | 'sounds'
+  /** Freesound previews imported, credited (docs/design/freesound.md#import-and-place). */
+  | 'freesound';
 
 export interface PutOptions {
   kind: MediaKind;

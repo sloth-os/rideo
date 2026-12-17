@@ -14,6 +14,7 @@ import type {
   CommentThread,
   CommitSummary,
   ConsentInput,
+  CreditEntry,
   DeliveryInput,
   DeskState,
   Diff,
@@ -25,6 +26,11 @@ import type {
   Export,
   ExportQuality,
   Feedback,
+  FreesoundKind,
+  FreesoundLicenseId,
+  FreesoundPage,
+  FreesoundPlaceInput,
+  FreesoundSound,
   Inbox,
   Insights,
   Job,
@@ -59,6 +65,7 @@ import type {
   ShotRecutInput,
   SOURCE_INFO,
   SoundDesign,
+  SoundtrackSummary,
   SourceKind,
   StageReview,
   TagInfo,
@@ -159,6 +166,8 @@ export interface PublicConfig {
     sfx?: { provider: string } | null;
     /** Voice isolation (docs/design/audio-editing.md#voice-isolation). */
     isolation?: { provider: string } | null;
+    /** Freesound's recorded sounds (docs/design/freesound.md#in-the-studio). */
+    freesound?: { provider: 'freesound' } | null;
     /** NLE hand-off: the WebDAV root as clients reach it (docs/design/interchange.md). */
     interchange?: { mediaBase: string };
     /** Telemetry from the studio (docs/design/observability.md#telemetry-from-the-studio). */
@@ -401,6 +410,14 @@ function saveDeskState(
 export function shotListUrl(projectId: string, format: 'csv' | 'pdf'): string {
   return apiUrl(`/projects/${projectId}/shotlist.${format}${access()}`);
 }
+
+/** A Freesound sound's preview, streamed through the studio (docs/design/freesound.md#in-the-studio). */
+export function freesoundPreviewUrl(soundId: number): string {
+  return apiUrl(`/freesound/sounds/${soundId}/preview${access()}`);
+}
+
+/** A search's answer: a page of sounds, the filter sent and the licences asked for. */
+export type FreesoundSearchResult = FreesoundPage & { filter: string; licenses: FreesoundLicenseId[] };
 
 export function mediaUrl(projectId: string, path: string): string {
   return apiUrl(`/projects/${projectId}/media/${path}${access()}`);
@@ -716,6 +733,36 @@ export const api = {
   ) => request<Job>('POST', `${p(id)}/sounds/${soundId}/refine`, body),
   applySoundEdits: (id: string, soundId: string, body: { reviewId: string; editIds?: string[] }) =>
     request<SoundDesign>('POST', `${p(id)}/sounds/${soundId}/edits`, body),
+  /** Freesound (docs/design/freesound.md#surfaces): searches, sounds, imports, places, credits, the soundtrack. */
+  freesoundSearch: (params: Record<string, string>, signal?: AbortSignal) =>
+    request<FreesoundSearchResult>(
+      'GET',
+      `/freesound/search?${new URLSearchParams(params)}`,
+      undefined,
+      {},
+      signal,
+    ),
+  freesoundSound: (soundId: number) => request<FreesoundSound>('GET', `/freesound/sounds/${soundId}`),
+  freesoundSimilar: (soundId: number, page = 1, pageSize = 12) =>
+    request<FreesoundPage>('GET', `/freesound/sounds/${soundId}/similar?page=${page}&pageSize=${pageSize}`),
+  freesoundPack: (packId: number, page = 1, pageSize = 12) =>
+    request<FreesoundPage>('GET', `/freesound/packs/${packId}/sounds?page=${page}&pageSize=${pageSize}`),
+  freesoundImport: (id: string, body: { soundId: number; kind?: FreesoundKind }) =>
+    request<{ sound: FreesoundSound; resource: Resource; created: boolean }>(
+      'POST',
+      `${p(id)}/freesound/import`,
+      body,
+    ),
+  freesoundPlace: (id: string, body: FreesoundPlaceInput) =>
+    request<{
+      sound: FreesoundSound;
+      resource: Resource;
+      created: boolean;
+      trackId: string;
+      itemIds: string[];
+    }>('POST', `${p(id)}/freesound/place`, body),
+  credits: (id: string) => request<{ credits: CreditEntry[]; text: string }>('GET', `${p(id)}/credits`),
+  soundtrack: (id: string) => request<SoundtrackSummary>('GET', `${p(id)}/soundtrack`),
   /** Audio editing (docs/design/audio-editing.md#surfaces): loudness matching and voice isolation. */
   matchLoudness: (id: string, body: { itemIds?: string[]; role?: AudioRole; targetLufs?: number }) =>
     request<Job>('POST', `${p(id)}/timeline/audio/match`, body),

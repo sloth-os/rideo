@@ -26,6 +26,7 @@ import { OffJudge, VisionLlmJudge } from '../consistency/judge';
 import { LlmVoiceJudge } from '../consistency/voice';
 import { DeskApi } from '../desk/api';
 import { AppError } from '../errors';
+import { FreesoundClient } from '../freesound/client';
 import { GatewayClient } from '../gateway/gateway-client';
 import { ProxyClient } from '../gateway/proxy-client';
 import { GatewayProxies } from '../gateway/proxy-sync';
@@ -88,6 +89,7 @@ import { EditService } from './edit';
 import { EditorService } from './editor';
 import { ElementService } from './elements';
 import { FeedbackService } from './feedback';
+import { FreesoundService } from './freesound';
 import { HistoryService } from './history';
 import { InboxService } from './inbox';
 import { InsightsService } from './insights';
@@ -152,6 +154,8 @@ export interface Studio {
   feedback: FeedbackService;
   /** Sound designs (docs/design/sound-design.md): one service behind REST and MCP. */
   sounds: SoundService;
+  /** Freesound's recorded sounds (docs/design/freesound.md): one service behind REST and MCP. */
+  freesound: FreesoundService;
   /** AI review of the screenplay and the storyboard (docs/design/ai-review.md). */
   aiReviews: AiReviewService;
   insights: InsightsService;
@@ -435,6 +439,16 @@ export function createStudio(
     }),
     insights: new InsightsService(deps),
     sounds: new SoundService(deps),
+    freesound: new FreesoundService(
+      deps,
+      config.soundLibrary
+        ? new FreesoundClient(proxy, config.soundLibrary, {
+            metrics,
+            log: log.child({ component: 'freesound' }),
+            gatewayUrl: config.gateway.url,
+          })
+        : undefined,
+    ),
   } satisfies Record<string, unknown>;
   // Editor jobs: failures and cancellations are recorded on their documents; a closed tab releases its jobs.
   jobs.onEditorJobEnded = (job) => services.editor.ended(job);

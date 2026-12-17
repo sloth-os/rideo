@@ -6,10 +6,10 @@ import {
   SoundDesignSchema,
   soundFromPreset,
 } from '@rideo/shared';
-import { ArrowLeft, AudioWaveform, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, AudioWaveform, Library, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router';
-import { Badge, Button, Card, cx, EmptyState, Select } from '../../components/ui';
+import { Link, useSearchParams } from 'react-router';
+import { Badge, Button, Card, cx, EmptyState, PRESSED, Select } from '../../components/ui';
 import { api } from '../../lib/api';
 import { useConfig } from '../../lib/config';
 import { useProject } from '../../store/project';
@@ -17,6 +17,7 @@ import { reportError, useUi } from '../../store/ui';
 import { draftKey, LAB, shown, useSoundDrafts } from './drafts';
 import { SYNTH_WORKLET_URL } from './engine/live';
 import { RENDER_WORKER_URL } from './engine/render';
+import { FreesoundPanel } from './FreesoundPanel';
 import { SoundDesigner } from './SoundDesigner';
 
 /** Presets grouped by approach, for the New sound menu. */
@@ -107,6 +108,19 @@ export function SoundsView() {
   const status = useSoundDrafts((s) => s.status);
   const { load, edit, discard, flush } = useSoundDrafts.getState();
   const [selected, setSelected] = useState<string | null>(null);
+  // Designs, or recorded sounds from Freesound (docs/design/freesound.md#in-the-studio); `?tab=freesound` opens it
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('tab') === 'freesound' ? 'freesound' : 'designs';
+  const setTab = (next: 'designs' | 'freesound') =>
+    setParams(
+      (prev) => {
+        const out = new URLSearchParams(prev);
+        if (next === 'freesound') out.set('tab', 'freesound');
+        else out.delete('tab');
+        return out;
+      },
+      { replace: true },
+    );
   useEffect(() => {
     void load(projectId);
   }, [projectId, load]);
@@ -149,7 +163,33 @@ export function SoundsView() {
           Sound lab
         </Link>
       </div>
-      {!sounds.length ? (
+      <div className="flex gap-1" role="tablist" aria-label="Sounds">
+        <Button
+          size="sm"
+          role="tab"
+          aria-selected={tab === 'designs'}
+          className={cx(tab === 'designs' && PRESSED)}
+          icon={<AudioWaveform className="size-3.5" />}
+          onClick={() => setTab('designs')}
+          data-testid="sounds-tab-designs"
+        >
+          Designs
+        </Button>
+        <Button
+          size="sm"
+          role="tab"
+          aria-selected={tab === 'freesound'}
+          className={cx(tab === 'freesound' && PRESSED)}
+          icon={<Library className="size-3.5" />}
+          onClick={() => setTab('freesound')}
+          data-testid="sounds-tab-freesound"
+        >
+          Freesound
+        </Button>
+      </div>
+      {tab === 'freesound' ? (
+        <FreesoundPanel projectId={projectId} docs={docs} enabled={!!cfg?.features.freesound} />
+      ) : !sounds.length ? (
         <EmptyState icon={<AudioWaveform className="size-8" />} title="No sounds yet">
           Start from a preset: a procedural model (wind, rain, fire, footsteps, an engine…), a synth, or a
           layered hit. It plays and renders in this browser, offline too.

@@ -1,5 +1,5 @@
-import { type Export, formatDuration, isTerminalJob, languageName } from '@rideo/shared';
-import { Download, MessageSquare, ShieldCheck } from 'lucide-react';
+import { creditsText, type Export, formatDuration, isTerminalJob, languageName } from '@rideo/shared';
+import { Copy, Download, MessageSquare, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { ContentCredentialsPanel } from '../../components/ContentCredentials';
 import { Entity } from '../../components/Entity';
@@ -8,7 +8,7 @@ import { MediaVideo } from '../../components/Media';
 import { Badge, Button, EmptyState, SectionHeader } from '../../components/ui';
 import { api, mediaUrl, type WatermarkDetection } from '../../lib/api';
 import { useProject } from '../../store/project';
-import { reportError } from '../../store/ui';
+import { reportError, useUi } from '../../store/ui';
 import { AiReviewPanel } from '../ai-review/AiReviewPanel';
 import { PublicLinkButton } from '../links/PublicLinks';
 import { openThreads, useReviewDialog } from '../review/ReviewHost';
@@ -149,6 +149,25 @@ function ExportCard({ e, projectId }: { e: Export; projectId: string }) {
           <div className="flex items-center gap-1.5 text-[12px]">
             <ShieldCheck className="size-3.5 text-success" /> Watermark <code>{e.watermarkId}</code>
           </div>
+        ) : null}
+        {e.credits?.length ? (
+          // The stock sounds it plays, credited as their licences ask (docs/design/freesound.md#credits)
+          <details className="text-[12px]" data-testid="export-credits" data-count={e.credits.length}>
+            <summary className="cursor-pointer text-muted">Sound credits ({e.credits.length})</summary>
+            <pre className="mt-1 font-sans break-words whitespace-pre-wrap">{creditsText(e.credits)}</pre>
+            <Button
+              size="sm"
+              icon={<Copy className="size-3.5" />}
+              onClick={() =>
+                navigator.clipboard
+                  .writeText(creditsText(e.credits))
+                  .then(() => useUi.getState().toast('Credits copied', 'success'), reportError)
+              }
+              data-testid="export-copy-credits"
+            >
+              Copy credits
+            </Button>
+          </details>
         ) : null}
         {e.media ? (
           <div className="flex flex-wrap gap-2">

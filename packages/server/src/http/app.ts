@@ -396,6 +396,8 @@ export async function buildServer(
         sfx: config.sfx ? { provider: config.sfx.provider } : null,
         /** Voice isolation uses the sound-effects provider (docs/design/audio-editing.md#voice-isolation). */
         isolation: config.sfx ? { provider: config.sfx.provider } : null,
+        /** Recorded sounds from Freesound (docs/design/freesound.md#in-the-studio). */
+        freesound: config.soundLibrary ? { provider: config.soundLibrary.provider } : null,
         /** NLE hand-off (docs/design/interchange.md#where-the-media-is): the WebDAV root clients reach. */
         interchange: { mediaBase: studio.interchange.defaultMediaBase() },
         /** The 3D-Editor's desk page (docs/design/director-desk.md#the-setting); null: no desk. */

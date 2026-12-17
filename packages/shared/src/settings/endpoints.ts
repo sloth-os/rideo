@@ -48,6 +48,14 @@ export const PROVIDER_APIS = {
     header: 'xi-api-key',
     scheme: '',
   },
+  /** Freesound's APIv2, token authentication (docs/design/freesound.md#the-api-through-mm-gateway). */
+  freesound: {
+    label: 'Freesound',
+    domain: 'freesound.org',
+    version: 'apiv2',
+    header: 'authorization',
+    scheme: 'Token ',
+  },
 } as const satisfies Record<string, ProviderApi>;
 export type ProviderApiId = keyof typeof PROVIDER_APIS;
 
@@ -65,6 +73,8 @@ export const SETTING_ENDPOINT_IDS = [
   'embeddings',
   'tts',
   'sfx',
+  // Recorded sounds (docs/design/freesound.md)
+  'soundLibrary',
   'voiceJudge',
   // Fallbacks for an endpoint that is paused or overloaded (docs/design/ai-gateway.md#outages)
   'llmFallback',
@@ -85,12 +95,16 @@ export interface SettingEndpoint {
   /** The provider select; endpoints without one speak `fixedProvider`'s API. */
   provider?: string;
   fixedProvider?: ProviderApiId;
-  /** The provider when the select is empty: OpenAI's API, or the parent endpoint's (`inherits`). */
-  providerFrom?: 'openai' | 'parent';
-  /** The API base URL (or just its domain), its key and the model. */
+  /**
+   * The provider when the select is empty: OpenAI's API, the parent endpoint's (`inherits`), or `keyProvider` while a
+   * key is set here (`key`: an endpoint that is off until someone gives it a key).
+   */
+  providerFrom?: 'openai' | 'parent' | 'key';
+  keyProvider?: ProviderApiId;
+  /** The API base URL (or just its domain), its key and the model (none: an API without models). */
   url: string;
   key: string;
-  model: string;
+  model?: string;
   /** Provider, base URL and model left empty come from this endpoint (when the provider matches). */
   inherits?: SettingEndpointId;
   /** Off while the base URL is empty (optional endpoints). */
@@ -204,6 +218,19 @@ export const SETTING_ENDPOINTS: readonly SettingEndpoint[] = [
     models: { elevenlabs: 'eleven_text_to_sound_v2' },
   },
   {
+    id: 'soundLibrary',
+    group: 'audio',
+    label: 'Sound library',
+    help: 'Recorded effects, ambiences and music from Freesound: agents and the Sounds view search, hear and place them, and the cut keeps their credits. Free Freesound keys are for non-commercial use.',
+    provider: 'RIDEO_SOUND_LIBRARY_PROVIDER',
+    providerFrom: 'key',
+    keyProvider: 'freesound',
+    url: 'RIDEO_SOUND_LIBRARY_PROXY_DOMAIN',
+    key: 'RIDEO_SOUND_LIBRARY_API_KEY',
+    paths: { freesound: 'apiv2/search/' },
+    models: {},
+  },
+  {
     id: 'voiceJudge',
     group: 'audio',
     label: 'Speaker check',
@@ -273,6 +300,11 @@ export function settingEndpoint(id: SettingEndpointId): SettingEndpoint {
 /** The endpoint a setting belongs to (its card on the Settings page). */
 export function endpointOfSetting(env: string): SettingEndpoint | undefined {
   return SETTING_ENDPOINTS.find((e) => [e.provider, e.url, e.key, e.model].includes(env));
+}
+
+/** Whether an endpoint names a model (APIs like Freesound's have none). */
+export function endpointHasModel(e: SettingEndpoint): e is SettingEndpoint & { model: string } {
+  return !!e.model;
 }
 
 /** Where an API is: the gateway proxy's domain, the origin it is registered at, and the path standing for the version. */
@@ -360,6 +392,8 @@ export function resolveEndpoints(values: Values, opts: { gateway: boolean }): Re
     else if (chosen === 'off') provider = undefined;
     else if (isProvider(chosen)) provider = chosen;
     else if (e.providerFrom === 'openai') provider = 'openai';
+    // An endpoint that is off until it is given a key (the sound library)
+    else if (e.providerFrom === 'key') provider = v(e.key) ? e.keyProvider : undefined;
     // The speaker check and the audio-visual models need audio input, which Anthropic models do not take (no path)
     else if (e.providerFrom === 'parent') provider = parent?.provider;
     if (!provider || !e.paths[provider] || (e.needsModel && !v(e.model))) {
@@ -375,9 +409,9 @@ export function resolveEndpoints(values: Values, opts: { gateway: boolean }): Re
     const base =
       (rawUrl ? parseApiBase(rawUrl) : null) ??
       (sameAsParent ? parent.base : parseApiBase(PROVIDER_APIS[provider].domain)!);
-    const model = v(e.model) ?? e.models[provider] ?? parent?.model ?? '';
-    // No model, no endpoint: a fallback with no model of its own and none to inherit is off
-    if (!model) {
+    const model = e.model ? (v(e.model) ?? e.models[provider] ?? parent?.model ?? '') : '';
+    // No model, no endpoint: a fallback with no model of its own and none to inherit is off (APIs without models aside)
+    if (!model && e.model) {
       out[e.id] = null;
       continue;
     }

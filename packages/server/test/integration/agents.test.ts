@@ -252,6 +252,7 @@ describe('agents over MCP', () => {
         'address_review_notes',
         'cast_voices',
         'dub_film',
+        'sound_the_film',
         'make_variations',
       ]);
       const direct = await client.getPrompt({
@@ -286,6 +287,19 @@ describe('agents over MCP', () => {
       });
       expect(await read(`rideo://projects/${pid}/review-notes`)).toEqual([]);
       expect(await read(`rideo://projects/${pid}/timeline`)).toBeNull();
+      // The soundtrack and the prompt that sounds a film, before there is a cut (docs/design/freesound.md)
+      expect(await read(`rideo://projects/${pid}/soundtrack`)).toEqual({
+        durationSec: 0,
+        tracks: [],
+        items: [],
+        scenes: [],
+        gaps: [],
+        ducking: null,
+      });
+      const sound = await client.getPrompt({ name: 'sound_the_film', arguments: { projectId: pid } });
+      expect((sound.messages[0]!.content as { text: string }).text).toContain(
+        'No scene has takes on the cut yet: assemble it first (`timeline_assemble`).',
+      );
 
       const call = async (name: string, args: Record<string, unknown>) => {
         const r = await client.callTool({ name, arguments: args });

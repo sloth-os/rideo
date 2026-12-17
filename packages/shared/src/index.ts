@@ -14,6 +14,7 @@ export * from './digest';
 export * from './directing';
 export * from './feedback';
 export * from './finishing';
+export * from './freesound';
 export * from './ids';
 export * from './interchange';
 export * from './library';

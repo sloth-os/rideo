@@ -19,3 +19,4 @@ dist-lib/
 build/types/
 e2e/fixtures/embed/dist/
 playwright-report-real/
+playwright-report-freesound/

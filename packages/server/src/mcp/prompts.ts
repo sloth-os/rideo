@@ -6,7 +6,9 @@ import {
   type ProjectDocs,
   plural,
   sortedClips,
+  soundtrackSummary,
   speakingCharacters,
+  stockCredits,
   threadsFor,
   voiceOf,
   voiceStatus,
@@ -207,5 +209,86 @@ ${bullet(shotLines(clip, docs))}
 1. \`batch_variations\` with \`clipId: "${clip.id}"\` (2–4 per shot), or only the shots that need them (\`shotIds\`).
 2. Compare the takes of each shot (the Clips view's A/B comparison; \`ui_focus\` on a shot).
 3. Select the best take of each shot (\`take_select\`), and ask the user before approving the clip.
+`;
+}
+
+/**
+ * `sound_the_film` (docs/design/freesound.md#agents-tools-a-resource-and-a-prompt): the scenes with their action and
+ * what sounds in them, the gaps and the credits, then the steps with Freesound and the studio's other audio tools.
+ */
+export function soundTheFilmPrompt(docs: ProjectDocs, sceneId?: string): string {
+  const summary = soundtrackSummary(docs);
+  const screenplay = new Map((docs.screenplay?.scenes ?? []).map((s) => [s.id, s]));
+  if (sceneId && !screenplay.has(sceneId) && !summary.scenes.some((s) => s.id === sceneId))
+    throw new Error(`scene ${sceneId} not found`);
+  const scenes = summary.scenes.filter((s) => !sceneId || s.id === sceneId);
+  const span = (a: number, b: number) => `${a.toFixed(1)}–${b.toFixed(1)} s`;
+  const name = (id: string) => {
+    const s = summary.scenes.find((x) => x.id === id);
+    return s && s.index >= 0 ? `scene ${s.index + 1}` : `scene \`${id}\``;
+  };
+  const table = scenes.length
+    ? [
+        '| # | Scene | On the cut | Dialogue | Effects | Ambience | Music |',
+        '|---|---|---|---|---|---|---|',
+        ...scenes.map(
+          (s) =>
+            `| ${s.index >= 0 ? s.index + 1 : '–'} | ${s.heading || '(untitled)'} (\`${s.id}\`) | ${span(s.start, s.end)} | ${s.dialogue} | ${s.effects} | ${s.ambience} | ${s.music} |`,
+        ),
+      ].join('\n')
+    : '_No scene has takes on the cut yet: assemble it first (`timeline_assemble`)._';
+  const action = scenes
+    .map((s) => {
+      const sc = screenplay.get(s.id);
+      const text = (sc?.action || sc?.summary || '').replace(/\s+/g, ' ').trim();
+      return text
+        ? `### ${name(s.id)}: ${s.heading}\n\n${text.length > 700 ? `${text.slice(0, 699)}…` : text}`
+        : null;
+    })
+    .filter((x): x is string => !!x)
+    .join('\n\n');
+  const gaps = summary.gaps.filter(
+    (g) =>
+      !sceneId ||
+      g.sceneId === sceneId ||
+      (g.kind === 'music' && scenes.some((s) => g.start < s.end && g.end > s.start)),
+  );
+  const gapLines = gaps.map((g) =>
+    g.kind === 'music'
+      ? `no music from ${g.start.toFixed(1)} s to ${g.end.toFixed(1)} s`
+      : `${name(g.sceneId ?? '')} (${span(g.start, g.end)}) has no effects or ambience`,
+  );
+  const credits = stockCredits(docs.timeline, docs.resources, docs.sounds);
+  const d = summary.ducking;
+  const licences = docs.project.settings.freesound?.licenses ?? ['cc0', 'by'];
+  return `# Sound “${docs.project.title}”${sceneId ? `, ${name(sceneId)}` : ''}
+
+Project \`${docs.project.id}\`. The cut runs ${summary.durationSec.toFixed(1)} s. Ducking: ${
+    d?.enabled ? `music ${d.depthDb} dB under speech` : 'off'
+  }. Freesound licences this project allows: ${licences.join(', ')}.
+
+## Scenes and what sounds in them
+
+${table}
+
+${action}
+
+## Gaps
+
+${gapLines.length ? bullet(gapLines) : '- none'}
+
+## Credits so far
+
+${credits.length ? bullet(credits.map((c) => c.line)) : '- none yet'}
+
+## Steps
+
+1. Read \`rideo://projects/${docs.project.id}/soundtrack\` (or \`soundtrack_get\`) for every item, its source and its credit, and again after each change.
+2. **Ambience**: for each scene without one, \`freesound_place\` {projectId, query: the place and time of day (“night city street rain”), kind: "ambience", at: the scene's start, lengthSec: its length, fill: true, gainDb: -18, fadeIn: 1, fadeOut: 1}.
+3. **Effects**: for each action that makes a sound, pick its moment on the cut and \`freesound_search\` {query, kind: "effect", maxSec: 6, projectId}; judge by tags, length and rating (you cannot listen), then \`freesound_place\` {soundId, at, gainDb}. Variations of a repeated sound (steps, knocks): \`freesound_pack\` or \`freesound_similar\`. Nothing recorded fits: \`effects_generate\` (generated from the action lines) or \`sound_create\` + \`sound_place\` (a designed sound, rendered in the studio). Crowds, walla and voices on a radio: kind "speech".
+4. **Music**: \`freesound_search\` {kind: "music", loopable: true, bpmMin, bpmMax} then \`freesound_place\` {soundId, kind: "music", at, lengthSec, fill: true, fadeIn: 2, fadeOut: 3}; or \`score_generate\` for cues composed to the scenes.
+5. **Levels**: \`timeline_apply\` with \`set_audio\` (gainDb, eq, pan), \`set_volume\`, \`set_fades\`; \`set_mix\` {ducking: {enabled: true, depthDb: -12}} so music dips under speech; \`audio_match\` to bring takes to one loudness; \`audio_isolate\` keeps a line's voice without what was recorded under it.
+6. **Listen**: \`export_render\`, then \`export_feedback\` (the audio-visual model watches and listens) and fix what it hears.
+7. **Credits**: \`audio_credits\`, and put its text in the film's description or end titles.
 `;
 }

@@ -7,6 +7,7 @@ import { extname, join } from 'node:path';
 import { promisify } from 'node:util';
 import type { CoverageHearOutput } from '@rideo/shared';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
+import { freesoundPreview, handleFreesound } from './freesound';
 import {
   type GenerateContext,
   isLipSyncRequest,
@@ -401,6 +402,15 @@ export async function buildMockGateway(opts: MockGatewayOptions = {}): Promise<M
     return reply.send(createReadStream(path));
   });
 
+  // Freesound's previews, public files on its CDN (docs/design/freesound.md#mock-gateway)
+  app.get('/freesound-cdn/previews/:name', async (req, reply) => {
+    const path = await freesoundPreview((req.params as { name: string }).name, dir);
+    if (!path) return problem(req, reply, 404, 'not_found', 'No such preview.');
+    const st = await stat(path);
+    reply.header('content-length', st.size).header('access-control-allow-origin', '*').type('audio/mpeg');
+    return reply.send(createReadStream(path));
+  });
+
   app.all('/proxy/:domain/*', async (req, reply) => {
     const { domain } = req.params as { domain: string; '*': string };
     const path = (req.params as { '*': string })['*'];
@@ -437,6 +447,11 @@ export async function buildMockGateway(opts: MockGatewayOptions = {}): Promise<M
       );
     }
     counters.proxyCalls[domain] = (counters.proxyCalls[domain] ?? 0) + 1;
+    // Freesound's APIv2 (docs/design/freesound.md#mock-gateway)
+    if (domain === 'freesound.org') {
+      const answer = handleFreesound(path, req.query as Record<string, string>, baseUrl(req));
+      if (answer) return reply.code(answer.status).send(answer.body);
+    }
     // Model lists (endpoint tests): the mock's chat and speech models
     if (req.method === 'GET' && /(^|\/)models$/.test(path))
       return {

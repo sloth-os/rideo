@@ -1,7 +1,7 @@
 import { createReadStream, createWriteStream } from 'node:fs';
 import { readFile, rm } from 'node:fs/promises';
 import { extname } from 'node:path';
-import type { Readable } from 'node:stream';
+import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import {
   AddElementReferenceInputSchema,
@@ -26,6 +26,11 @@ import {
   ElementReferenceViewSchema,
   ElementUpdateInputSchema,
   ExportInputSchema,
+  FreesoundImportInputSchema,
+  FreesoundKindSchema,
+  FreesoundPageInputSchema,
+  FreesoundPlaceInputSchema,
+  FreesoundSearchInputSchema,
   GenerateElementRefsInputSchema,
   GenerateRefsInputSchema,
   ImportScreenplayInputSchema,
@@ -84,6 +89,26 @@ import type { AuthedRequest } from './auth-routes';
 
 /** A project route's `:id`, as the handlers read it (the app's permission hook checks it first, with this). */
 export const IdParam = z.object({ id: z.string().regex(/^prj_[0-9a-z]{10,32}$/) });
+
+/** Query-string numbers as numbers (the schemas validate them). */
+function numbers(query: unknown, keys: string[]): Record<string, unknown> {
+  const q = { ...((query ?? {}) as Record<string, unknown>) };
+  for (const k of keys) if (typeof q[k] === 'string' && q[k] !== '') q[k] = Number(q[k]);
+  return q;
+}
+
+/** `GET /api/freesound/search`'s query as the search input (docs/design/freesound.md#surfaces). */
+export function freesoundSearchQuery(query: unknown): Record<string, unknown> {
+  const q = numbers(query, ['minSec', 'maxSec', 'bpmMin', 'bpmMax', 'page', 'pageSize']);
+  if (typeof q.licenses === 'string')
+    q.licenses = q.licenses
+      .split(',')
+      .map((l) => l.trim())
+      .filter(Boolean);
+  if (q.loopable === 'true' || q.loopable === 'false') q.loopable = q.loopable === 'true';
+  for (const k of Object.keys(q)) if (q[k] === '') delete q[k];
+  return q;
+}
 
 function parse<T>(schema: z.ZodType<T>, value: unknown): T {
   return schema.parse(value ?? {});
@@ -1047,6 +1072,54 @@ export function registerRoutes(app: FastifyInstance, studio: Studio): void {
   app.post('/api/projects/:id/sounds/:soundId/edits', async (req) =>
     studio.sounds.applyEdits(actor(), pid(req), p(req, 'soundId'), parse(SoundEditsInputSchema, req.body)),
   );
+  // Freesound (docs/design/freesound.md#surfaces): searches and sounds for any member; a project's need its read
+  const soundIdOf = (req: FastifyRequest) =>
+    parse(z.object({ soundId: z.coerce.number().int().positive() }), req.params).soundId;
+  const pageOf = (req: FastifyRequest) =>
+    parse(FreesoundPageInputSchema, numbers(req.query, ['page', 'pageSize']));
+  app.get('/api/freesound/search', async (req) => {
+    const input = parse(FreesoundSearchInputSchema, freesoundSearchQuery(req.query));
+    if (input.projectId)
+      await studio.deps.accounts.authorize(
+        (req as AuthedRequest).principal ?? studio.deps.accounts.studioPrincipal(),
+        input.projectId,
+        'project.read',
+      );
+    return studio.freesound.search(input);
+  });
+  app.get('/api/freesound/sounds/:soundId', async (req) => studio.freesound.get(soundIdOf(req)));
+  app.get('/api/freesound/sounds/:soundId/similar', async (req) =>
+    studio.freesound.similar(soundIdOf(req), pageOf(req)),
+  );
+  app.get('/api/freesound/packs/:packId/sounds', async (req) =>
+    studio.freesound.pack(
+      parse(z.object({ packId: z.coerce.number().int().positive() }), req.params).packId,
+      pageOf(req),
+    ),
+  );
+  app.get('/api/freesound/sounds/:soundId/preview', async (req, reply) => {
+    const quality = (req.query as { quality?: string }).quality === 'lq' ? 'lq' : 'hq';
+    const ac = new AbortController();
+    req.raw.on('close', () => ac.abort());
+    const res = await studio.freesound.preview(soundIdOf(req), quality, ac.signal);
+    reply.header('content-type', res.headers.get('content-type')?.split(';')[0] || 'audio/mpeg');
+    const length = res.headers.get('content-length');
+    if (length) reply.header('content-length', length);
+    reply.header('cache-control', 'private, max-age=86400');
+    return reply.send(Readable.fromWeb(res.body as never));
+  });
+  app.post('/api/projects/:id/freesound/import', async (req) =>
+    studio.freesound.import(
+      actor(),
+      pid(req),
+      parse(FreesoundImportInputSchema.extend({ kind: FreesoundKindSchema.optional() }), req.body),
+    ),
+  );
+  app.post('/api/projects/:id/freesound/place', async (req) =>
+    studio.freesound.place(actor(), pid(req), parse(FreesoundPlaceInputSchema, req.body)),
+  );
+  app.get('/api/projects/:id/credits', async (req) => studio.freesound.credits(pid(req)));
+  app.get('/api/projects/:id/soundtrack', async (req) => studio.freesound.soundtrack(pid(req)));
   // Audio editing (docs/design/audio-editing.md#surfaces)
   app.post('/api/projects/:id/timeline/audio/match', async (req, reply) =>
     reply

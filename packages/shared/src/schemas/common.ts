@@ -130,6 +130,10 @@ export const ERROR_CODES = [
   'isolation_unavailable',
   /** docs/design/sound-design.md#review-by-the-audio-visual-model-and-re-edit */
   'omni_unavailable',
+  /** docs/design/freesound.md#errors: the sound library is off, or Freesound refused the key */
+  'freesound_unavailable',
+  /** docs/design/freesound.md#budget-and-caches */
+  'freesound_rate_limited',
   'segmentation_unavailable',
   'performance_unavailable',
   'localization_incomplete',

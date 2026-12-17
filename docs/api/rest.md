@@ -365,6 +365,15 @@ storage no longer has are all `404 not_found`.
 | POST | `/api/projects/:id/sounds/:soundId/review` | `{itemId?}` | `202 Job` (`sound.review`: the audio-visual model's scores, issues and edits) |
 | POST | `/api/projects/:id/sounds/:soundId/refine` | `{itemId?, rounds?: 2, target?: 8}` | `202 Job` (`sound.refine`: review, apply, bounce, until the target) |
 | POST | `/api/projects/:id/sounds/:soundId/edits` | `{reviewId, editIds?}` | the sound with the review's edits (all, or those named) applied |
+| GET | `/api/freesound/search` | query: `query`, `kind` (`effect`, `ambience`, `music`, `speech`, `instrument`, `any`), `minSec`, `maxSec`, `licenses` (`cc0,by,by-nc,sampling+`), `sort` (`relevance`, `downloads`, `rating`, `newest`, `shortest`, `longest`), `loopable`, `bpmMin`, `bpmMax`, `page`, `pageSize` (≤ 50), `projectId` | `{count, page, pages, results: FreesoundSound[], filter, licenses}` ([Freesound](../design/freesound.md#search); results the project has carry `inProject`) |
+| GET | `/api/freesound/sounds/:soundId` | – | `FreesoundSound` |
+| GET | `/api/freesound/sounds/:soundId/similar` | query: `page`, `pageSize` | a page of `FreesoundSound` like the search's |
+| GET | `/api/freesound/packs/:packId/sounds` | query: `page`, `pageSize` | a page of the pack's sounds |
+| GET | `/api/freesound/sounds/:soundId/preview` | query: `quality` (`hq`, `lq`) | the MP3 preview, streamed through the studio (`cache-control: private, max-age=86400`) |
+| POST | `/api/projects/:id/freesound/import` | `{soundId}` | `{sound, resource, created}`: the HQ preview as a credited resource (`created: false` when the project had it) |
+| POST | `/api/projects/:id/freesound/place` | `{soundId? \| query? + search?, at, kind?, trackId?, in?, out?, lengthSec?, fill?, gainDb?, fadeIn?, fadeOut?}` | `{sound, resource, created, trackId, itemIds}` ([place](../design/freesound.md#import-and-place)) |
+| GET | `/api/projects/:id/credits` | – | `{credits, text}`: the stock sounds the cut uses, in Freesound's attribution format |
+| GET | `/api/projects/:id/soundtrack` | – | the soundtrack summary: items with sources and credits, scenes, gaps ([agents](../design/freesound.md#agents-tools-a-resource-and-a-prompt)) |
 | POST | `/api/projects/:id/timeline/audio/match` | `{itemIds?, role?: "dialogue", targetLufs?}` | `202 Job` (`audio.match`: the items' clip gain set to bring each to the target, [audio editing](../design/audio-editing.md#loudness-matching)) |
 | POST | `/api/projects/:id/timeline/items/:itemId/isolate` | – | `202 Job` (`audio.isolate`: the item's voice isolated and played instead of its sound; `isolation_unavailable` without a sound-effects provider; up to 30 minutes of source) |
 | POST | `/api/projects/:id/analyses` | `{resourceId}` | `{analysis, job}` (`analysis.signals` editor job) |

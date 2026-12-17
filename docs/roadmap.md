@@ -279,6 +279,14 @@ edits, applied by hand or in a loop. *Why:* procedural tools (Nemisindo, GameSyn
 mean something and can be performed; generated effects cannot be tweaked, and Garcia and Reiss found layering and
 post-processing decide how believable a synthetic sound is.
 
+**28. Freesound** (M) — *done:* [design/freesound.md](design/freesound.md) — recorded sounds from Freesound searched by
+kind (effects, ambiences, music, voices, instrument samples), length, licence, tempo and loopability, heard through the
+studio, imported with their credit and placed on the kind's track, filled with crossfaded copies; the project's
+licences gate what it may use; every export records its credits. Agents get the same as tools (one call places the
+best match of a query), the soundtrack as a resource and a prompt that sounds a film with every audio tool. *Why:*
+recorded sounds are what audiences find most believable (Garcia and Reiss), and agents need to find, judge and place
+them without listening. *Next:* each person's Freesound sign-in for original files.
+
 ## Suggested sequencing
 
 | Milestone | Items | Outcome |
