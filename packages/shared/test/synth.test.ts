@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   adsr,
   applyRecording,
@@ -26,6 +26,10 @@ import {
 /** Sound design's engine (docs/design/sound-design.md#the-engine): what each part makes, and that it is repeatable. */
 
 const SR = 48_000;
+
+// Renders are CPU-bound DSP: coverage instrumentation (CI's unit job) makes them several times slower than a plain
+// run, and rendering every model and preset took 9.7 s there (December 18, 2026), past the 5 s default.
+vi.setConfig({ testTimeout: 60_000 });
 const NOW = '2026-12-17T10:00:00.000Z';
 
 function design(layers: Partial<SoundLayer>[], over: Partial<SoundDesign> = {}): SoundDesign {
