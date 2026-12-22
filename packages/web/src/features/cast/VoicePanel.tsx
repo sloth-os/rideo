@@ -1,11 +1,23 @@
-import { type Character, dialogueMode, isTerminalJob, voiceOf, voiceReady } from '@rideo/shared';
+import {
+  type Character,
+  dialogueMode,
+  isTerminalJob,
+  type VoiceCandidate,
+  type VoiceSource,
+  voiceGap,
+  voiceOf,
+  voiceSpeakable,
+  voiceUsable,
+} from '@rideo/shared';
 import { AudioLines, Check, Lock, Mic, Sparkles, Unlock } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { Link } from 'react-router';
 import { ConsentDialog } from '../../components/ConsentDialog';
 import { Editable } from '../../components/Editable';
 import { JobRow } from '../../components/JobProgress';
 import { Badge, Button, cx } from '../../components/ui';
 import { api, mediaUrl } from '../../lib/api';
+import { useAuth } from '../../lib/auth';
 import { useConfig } from '../../lib/config';
 import { useProject } from '../../store/project';
 import { reportError } from '../../store/ui';
@@ -24,6 +36,13 @@ function Sample({ projectId, path, label }: { projectId: string; path: string; l
   );
 }
 
+/** What the badge of a chosen voice says it is. */
+const SOURCE: Record<VoiceSource, string> = { designed: 'chosen', cloned: 'cloned', preset: 'preset' };
+
+/** An offered voice's name: its number, and a preset's own name. */
+const offerName = (cand: VoiceCandidate, i: number) =>
+  `Voice ${i + 1}${cand.source === 'preset' ? ` · ${cand.voiceId}` : ''}`;
+
 /**
  * A character's voice (docs/design/dialogue.md#voice-of-a-character): design previews, pick one or clone a
  * recording with consent, then lock it. The lock is independent of the face.
@@ -31,6 +50,7 @@ function Sample({ projectId, path, label }: { projectId: string; path: string; l
 export function VoicePanel({ c }: { c: Character }) {
   const { projectId, jobs, docs } = useProject();
   const cfg = useConfig();
+  const admin = useAuth((s) => s.me?.admin);
   const [pending, setPending] = useState<File | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   if (!projectId || !docs) return null;
@@ -41,7 +61,12 @@ export function VoicePanel({ c }: { c: Character }) {
   const job = Object.values(jobs).find(
     (j) => !isTerminalJob(j) && j.kind === 'voice.design' && j.params.characterId === c.id,
   );
-  const lockable = !!v.sample && (mode !== 'tts' || !!v.voiceId);
+  const spoken = mode === 'tts';
+  const lockable = !!v.sample && voiceUsable(v, spoken);
+  const gap = mode === 'off' ? null : voiceGap(c, mode);
+  // Made before voices came from mm-gateway's speech API: heard, but not spoken any more
+  const outdated =
+    gap === 'outdated' || (spoken && !v.voiceId && v.candidates.some((x) => !voiceSpeakable(x)));
   const chosen = (hash: string) => v.sample?.hash === hash;
   return (
     <section className="border-t border-border px-4 py-3" data-testid="voice-panel">
@@ -54,8 +79,8 @@ export function VoicePanel({ c }: { c: Character }) {
             <Lock className="size-3" /> voice v{v.lock.version}
           </Badge>
         ) : v.sample ? (
-          <Badge tone="info">{v.source === 'cloned' ? 'cloned' : 'chosen'}</Badge>
-        ) : mode !== 'off' && voiceReady(c, mode) === false ? (
+          <Badge tone="info">{SOURCE[v.source ?? 'designed']}</Badge>
+        ) : gap ? (
           <Badge tone="warning">no voice yet</Badge>
         ) : null}
         {locked ? (
@@ -72,8 +97,12 @@ export function VoicePanel({ c }: { c: Character }) {
             <Button
               size="sm"
               icon={<Sparkles className="size-3.5" />}
-              disabled={!tts || !!job}
-              title={tts ? 'Design three voices from the description' : 'Needs a TTS provider on the server'}
+              disabled={!tts?.design || !!job}
+              title={
+                tts?.design
+                  ? 'Design voices from the description'
+                  : 'Needs a speech model (Settings → Voices and sound)'
+              }
               onClick={() => api.designVoice(projectId, c.id).catch(reportError)}
               data-testid="design-voice"
             >
@@ -118,13 +147,26 @@ export function VoicePanel({ c }: { c: Character }) {
           </>
         )}
       </div>
-      {!tts ? (
-        <p className="mt-2 text-[12px] text-muted">
-          Voices need a TTS provider on the server (RIDEO_TTS_PROVIDER).
+      {cfg && !tts?.design ? (
+        <p className="mt-2 text-[12px] text-muted" data-testid="voice-needs-model">
+          {tts ? 'mm-gateway has no speech model for the dialogue voices.' : 'Voices need a speech model.'}{' '}
+          {admin ? (
+            <Link to="/settings#audio" className="font-medium text-accent hover:underline">
+              Set one in Settings
+            </Link>
+          ) : (
+            'Ask an administrator to set one.'
+          )}
         </p>
       ) : mode === 'off' ? (
         <p className="mt-2 text-[12px] text-muted">
           Dialogue audio is off for this project (Overview → Settings).
+        </p>
+      ) : null}
+      {outdated ? (
+        <p className="mt-2 text-[12px] text-warning" data-testid="voice-outdated">
+          Made before voices came from mm-gateway, which cannot speak it:{' '}
+          {locked ? 'unlock it, then design or clone a new one.' : 'design or clone a new one.'}
         </p>
       ) : null}
       <div className="mt-2 text-[13px]">
@@ -170,7 +212,9 @@ export function VoicePanel({ c }: { c: Character }) {
               )}
               data-testid="voice-candidate"
             >
-              <span className="w-14 text-[12px] font-medium">Voice {i + 1}</span>
+              <span className="min-w-14 text-[12px] font-medium" title={cand.model ?? undefined}>
+                {offerName(cand, i)}
+              </span>
               <div className="min-w-0 flex-1">
                 <Sample projectId={projectId} path={cand.sample.path} label={`${c.name} voice ${i + 1}`} />
               </div>
@@ -178,7 +222,7 @@ export function VoicePanel({ c }: { c: Character }) {
                 <Badge tone="success">
                   <Check className="size-3" /> chosen
                 </Badge>
-              ) : (
+              ) : voiceUsable(cand, spoken) ? (
                 <Button
                   size="sm"
                   onClick={() => api.selectVoice(projectId, c.id, cand.id).catch(reportError)}
@@ -186,7 +230,7 @@ export function VoicePanel({ c }: { c: Character }) {
                 >
                   Use
                 </Button>
-              )}
+              ) : null}
             </li>
           ))}
         </ul>

@@ -1,9 +1,9 @@
-import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   type Character,
   docPath,
   fnv1a32,
+  GATEWAY_VOICES,
   newId,
   plural,
   type VoiceCandidate,
@@ -13,9 +13,9 @@ import {
 import { AppError, notFound } from '../../errors';
 import { extFor } from '../../media/store';
 import type { JobContext } from '../queue';
-import { commitAs, docsFor, type HandlerDeps } from './common';
+import { commitAs, docsFor, gatewayOptions, type HandlerDeps } from './common';
 
-/** `voice.design` (docs/design/dialogue.md#voice-of-a-character): previews to pick from, replacing earlier ones. */
+/** `voice.design` (docs/design/dialogue.md#voice-of-a-character): voices to pick from, replacing earlier ones. */
 export async function voiceDesign(deps: HandlerDeps, ctx: JobContext) {
   const { characterId } = ctx.job.params as { characterId: string };
   const projectId = ctx.job.projectId;
@@ -33,23 +33,35 @@ export async function voiceDesign(deps: HandlerDeps, ctx: JobContext) {
     voice.description.trim() ||
     [c.identity.age, c.identity.gender, c.personality].filter((x) => x?.trim()).join(', ');
   ctx.progress(0.1, 1, 'designing voices');
-  const previews = await tts.design({
-    description,
-    text: voiceSampleText(c, lines),
-    seed: fnv1a32(`voice:${characterId}:${voice.candidates.length}`),
-    signal: ctx.signal,
-  });
+  const offers = await tts.design(
+    {
+      name: c.name,
+      description,
+      text: voiceSampleText(c, lines),
+      seed: fnv1a32(`voice:${characterId}:${voice.candidates.length}`),
+    },
+    (modality, step) => gatewayOptions(ctx, modality, step),
+  );
   const candidates: VoiceCandidate[] = await deps.media.withTmpDir(async (dir) => {
     const out: VoiceCandidate[] = [];
-    for (const [i, p] of previews.slice(0, 4).entries()) {
-      const path = join(dir, `preview-${i}.${extFor(p.mime)}`);
-      await writeFile(path, p.audio);
+    for (const [i, offer] of offers.entries()) {
+      const { uri, mime } = offer.sample;
+      const path = join(dir, `preview-${i}.${extFor(mime)}`);
+      await deps.media.downloadTo(uri, path, ctx.signal);
       const sample = await deps.media.putFile(projectId, path, {
         kind: 'voices',
         name: `${c.name}-voice-${i + 1}`,
-        mime: p.mime,
+        mime,
       });
-      out.push({ id: newId('voice'), voiceId: p.voiceId, sample, createdAt: new Date().toISOString() });
+      out.push({
+        id: newId('voice'),
+        provider: GATEWAY_VOICES,
+        voiceId: offer.voiceId,
+        model: offer.model,
+        source: offer.source,
+        sample,
+        createdAt: new Date().toISOString(),
+      });
     }
     return out;
   });

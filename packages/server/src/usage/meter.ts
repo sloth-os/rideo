@@ -72,11 +72,11 @@ export class UsageMeter {
     return fresh;
   }
 
-  /** A language, vision or speech call: tokens, time and cost. */
+  /** A language, vision or listening call: tokens, time and cost. */
   llm(e: {
     task: string;
     model: string;
-    modality: 'text' | 'vision' | 'speech';
+    modality: 'text' | 'vision';
     seconds: number;
     tokensIn?: number;
     tokensOut?: number;
@@ -115,49 +115,60 @@ export class UsageMeter {
 
   /** A gateway task that finished: what it generated and what it cost (the gateway's cost first, else the table). */
   gateway(e: {
-    modality: 'image' | 'video' | 'music';
+    modality: 'image' | 'video' | 'music' | 'audio' | 'voice';
     model: string;
     seconds: number;
     task: GatewayTask;
     /** The duration asked for (video and music), used when the task does not report one. */
     requestedSeconds?: number;
+    /** The characters spoken (a line, or a designed voice's preview), used when the task does not report them. */
+    characters?: number;
   }): number {
     const { metrics } = this.deps;
     const usage = (e.task.usage ?? {}) as Record<string, unknown>;
     const num = (k: string) => (typeof usage[k] === 'number' ? (usage[k] as number) : undefined);
-    const units =
-      e.modality === 'image'
-        ? (num('output_count') ?? e.task.outputs?.length ?? 1)
-        : (num('duration_seconds') ?? num('video_duration') ?? e.requestedSeconds ?? 0);
-    const unit = e.modality === 'image' ? 'images' : `${e.modality}_seconds`;
-    metrics.gatewayTaskSeconds.observe({ modality: e.modality, model: e.model }, e.seconds);
-    metrics.gatewayUsage.inc({ modality: e.modality, model: e.model, unit }, units);
+    const seconds = () => num('duration_seconds') ?? num('video_duration') ?? e.requestedSeconds ?? 0;
+    const characters = () => num('input_characters') ?? e.characters ?? 0;
     const price = this.deps.prices()[e.model];
+    // What each kind of task counts and is priced by; speech and voices share the ledger's `speech`
+    const kind = {
+      image: () => ({
+        ledger: 'image' as const,
+        units: num('output_count') ?? e.task.outputs?.length ?? 1,
+        each: price?.image,
+      }),
+      video: () => ({ ledger: 'video' as const, units: seconds(), each: price?.videoSecond }),
+      music: () => ({ ledger: 'music' as const, units: seconds(), each: price?.musicSecond }),
+      audio: () => ({ ledger: 'speech' as const, units: characters(), each: price?.character }),
+      voice: () => ({ ledger: 'speech' as const, units: characters(), each: price?.character }),
+    };
+    const { ledger, units, each } = kind[e.modality]();
+    const made = {
+      image: { unit: 'images', count: units },
+      video: { unit: 'video_seconds', count: units },
+      music: { unit: 'music_seconds', count: units },
+      audio: { unit: 'audio_characters', count: units },
+      voice: { unit: 'voices', count: 1 },
+    }[e.modality];
+    metrics.gatewayTaskSeconds.observe({ modality: e.modality, model: e.model }, e.seconds);
+    metrics.gatewayUsage.inc({ modality: e.modality, model: e.model, unit: made.unit }, made.count);
     const reported = num('cost');
-    const tablePriced = priced(price);
-    const cost =
-      reported !== undefined
-        ? reported
-        : tablePriced
-          ? (e.modality === 'image'
-              ? units * (price!.image ?? 0)
-              : units * ((e.modality === 'video' ? price!.videoSecond : price!.musicSecond) ?? 0)) +
-            (price!.request ?? 0)
-          : 0;
-    const isPriced = reported !== undefined || tablePriced;
-    if (isPriced) metrics.costUsd.inc({ modality: e.modality, model: e.model }, cost);
-    else metrics.usageUnpriced.inc({ modality: e.modality, model: e.model });
+    const isPriced = reported !== undefined || priced(price);
+    const cost = reported ?? (priced(price) ? units * (each ?? 0) + (price!.request ?? 0) : 0);
+    if (isPriced) metrics.costUsd.inc({ modality: ledger, model: e.model }, cost);
+    else metrics.usageUnpriced.inc({ modality: ledger, model: e.model });
     const scope = currentUsage();
     if (!scope) return cost;
     const u = scope.usage;
-    if (e.modality === 'image') u.images += units;
-    else if (e.modality === 'video') {
+    if (ledger === 'image') u.images += units;
+    else if (ledger === 'video') {
       u.videoSeconds = round6(u.videoSeconds + units);
       u.videoCount += 1;
-    } else u.musicSeconds = round6(u.musicSeconds + units);
+    } else if (ledger === 'music') u.musicSeconds = round6(u.musicSeconds + units);
+    else u.ttsCharacters += units;
     u.costUsd = round6(u.costUsd + cost);
     if (!isPriced) u.unpriced += 1;
-    const m = this.model(scope, e.model, e.modality)!;
+    const m = this.model(scope, e.model, ledger)!;
     m.calls += 1;
     m.seconds = round6(m.seconds + e.seconds);
     m.units = round6(m.units + units);
@@ -178,24 +189,6 @@ export class UsageMeter {
       scope.usage.discardedCostUsd = round6(scope.usage.discardedCostUsd + t.costUsd);
       scope.tasks.delete(id);
     }
-  }
-
-  /** Characters spoken by TTS (dialogue voices). */
-  speech(e: { model: string; characters: number; seconds: number }): void {
-    const price = this.deps.prices()[e.model];
-    const cost = priced(price) ? e.characters * (price!.character ?? 0) + (price!.request ?? 0) : 0;
-    if (priced(price)) this.deps.metrics.costUsd.inc({ modality: 'speech', model: e.model }, cost);
-    else this.deps.metrics.usageUnpriced.inc({ modality: 'speech', model: e.model });
-    const scope = currentUsage();
-    if (!scope) return;
-    scope.usage.ttsCharacters += e.characters;
-    scope.usage.costUsd = round6(scope.usage.costUsd + cost);
-    if (!priced(price)) scope.usage.unpriced += 1;
-    const m = this.model(scope, e.model, 'speech')!;
-    m.calls += 1;
-    m.seconds = round6(m.seconds + e.seconds);
-    m.units += e.characters;
-    m.costUsd = round6(m.costUsd + cost);
   }
 }
 

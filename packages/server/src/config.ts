@@ -3,6 +3,7 @@ import {
   desiredProxies,
   deskHostProblem,
   deskUrlProblem,
+  gatewayModelOf,
   type ModelVideoLinks,
   ModelVideoLinksSchema,
   type Prices,
@@ -280,6 +281,8 @@ export const EnvSchema = z
     // a whole scene in one request takes HappyWan 20 minutes with four at once (docs/design/multi-shot.md#reference-mode)
     RIDEO_GATEWAY_TIMEOUT_VIDEO_SEC: num(3600),
     RIDEO_GATEWAY_TIMEOUT_MUSIC_SEC: num(600),
+    // a line of dialogue, and making a voice (docs/design/ai-gateway.md#speech-and-voices)
+    RIDEO_GATEWAY_TIMEOUT_AUDIO_SEC: num(600),
     // a stored video to a model as a public link, or inline (docs/design/public-links.md#videos-to-models)
     RIDEO_MODEL_VIDEO_LINKS: ModelVideoLinksSchema.optional().default('auto'),
     // AI endpoints through the gateway proxy (docs/design/settings.md#provider-endpoints-and-api-keys): the base URL
@@ -300,6 +303,11 @@ export const EnvSchema = z
     RIDEO_OMNI_PROXY_DOMAIN: str(),
     RIDEO_OMNI_API_KEY: str(),
     RIDEO_OMNI_MODEL: str(),
+    /** The model that directs the 3D-Editor (docs/design/previz.md#the-blocking); the text model when unset. */
+    RIDEO_DESK_LLM_PROVIDER: z.enum(['openai', 'gemini', 'anthropic']).optional(),
+    RIDEO_DESK_LLM_PROXY_DOMAIN: str(),
+    RIDEO_DESK_LLM_API_KEY: str(),
+    RIDEO_DESK_LLM_MODEL: str(),
     // Fallbacks on another provider while an endpoint is paused or overloaded (docs/design/ai-gateway.md#outages)
     RIDEO_LLM_FALLBACK_PROVIDER: z.enum(['openai', 'gemini', 'anthropic']).optional(),
     RIDEO_LLM_FALLBACK_PROXY_DOMAIN: str(),
@@ -331,10 +339,13 @@ export const EnvSchema = z
     RIDEO_EMBEDDINGS_PROXY_DOMAIN: str(),
     RIDEO_EMBEDDINGS_API_KEY: str(),
     RIDEO_EMBEDDINGS_MODEL: str(),
-    RIDEO_TTS_PROVIDER: z.enum(['elevenlabs', 'openai', 'off']).optional().default('off'),
-    RIDEO_TTS_PROXY_DOMAIN: str(),
-    RIDEO_TTS_API_KEY: str(),
+    /** Dialogue voices (docs/design/settings.md#gateway-models): `off`, `auto` or a speech model of the gateway. */
     RIDEO_TTS_MODEL: str(),
+    RIDEO_TTS_PREVIEWS: z
+      .string()
+      .optional()
+      .transform((v) => (v === undefined || v === '' ? 3 : Number(v)))
+      .pipe(z.number('a number from 1 to 4').int('a whole number').min(1, 'at least 1').max(4, 'at most 4')),
     RIDEO_SFX_PROVIDER: z.enum(['elevenlabs', 'off']).optional().default('off'),
     RIDEO_SFX_PROXY_DOMAIN: str(),
     RIDEO_SFX_API_KEY: str(),
@@ -348,10 +359,6 @@ export const EnvSchema = z
     /** Performance takes (docs/design/performance.md): `auto`, a model id or `off`. */
     RIDEO_PERFORMANCE_MODEL: str('auto'),
     RIDEO_ENHANCE_MODEL: str('auto'),
-    RIDEO_VOICE_JUDGE_PROVIDER: z.enum(['openai', 'gemini', 'off']).optional(),
-    RIDEO_VOICE_JUDGE_PROXY_DOMAIN: str(),
-    RIDEO_VOICE_JUDGE_API_KEY: str(),
-    RIDEO_VOICE_JUDGE_MODEL: str(),
     RIDEO_CONSISTENCY_JUDGE: z.enum(['vision-llm', 'off']).optional().default('vision-llm'),
     RIDEO_CONSISTENCY_THRESHOLD: num(0.75),
     RIDEO_CONSISTENCY_MAX_ATTEMPTS: num(3),
@@ -449,10 +456,18 @@ export interface LlmEndpoint extends ProxyApi {
   model: string;
 }
 
-/** Text-to-speech through the gateway proxy (docs/design/dialogue.md#providers). */
-export interface TtsEndpoint extends ProxyApi {
-  provider: 'elevenlabs' | 'openai';
+/** Whether two endpoints are one model of one API. */
+export function sameModel(a: LlmEndpoint, b: LlmEndpoint): boolean {
+  const same = (k: 'provider' | 'domain' | 'prefix' | 'model') => (a[k] ?? null) === (b[k] ?? null);
+  return same('provider') && same('domain') && same('prefix') && same('model');
+}
+
+/** Dialogue voices: mm-gateway's speech API (docs/design/dialogue.md#the-speech-model). */
+export interface SpeechConfig {
+  /** `auto` (the gateway chooses) or a speech model of the gateway. */
   model: string;
+  /** Voices a design offers to choose from. */
+  previews: number;
 }
 
 /** Sound effects through the gateway proxy (docs/design/post-audio.md#effects-from-action-lines). */
@@ -541,7 +556,8 @@ export interface Config {
       performance: string;
     };
     pollMs: number;
-    timeoutsSec: { image: number; video: number; music: number };
+    /** Per kind of task; `audio` is speech, `voice` designing or cloning one. */
+    timeoutsSec: { image: number; video: number; music: number; audio: number; voice: number };
     /** How a job hands a stored video to a model (docs/design/public-links.md#videos-to-models). */
     videoLinks: ModelVideoLinks;
   };
@@ -565,19 +581,23 @@ export interface Config {
   stt?: ProxyApi & { model: string };
   /** Caption embeddings for semantic search; unset: search ranks by words. */
   embeddings?: ProxyApi & { model: string };
-  /** Dialogue voices; unset when RIDEO_TTS_PROVIDER=off. */
-  tts?: TtsEndpoint;
+  /** Dialogue voices; unset while RIDEO_TTS_MODEL is empty or `off`. */
+  tts?: SpeechConfig;
   /** Generated sound effects; unset when RIDEO_SFX_PROVIDER=off. */
   sfx?: SfxEndpoint;
   /** Recorded sounds from Freesound (docs/design/freesound.md); unset while the sound library is off. */
   soundLibrary?: ProxyApi & { provider: 'freesound' };
-  /** The audio-capable LLM that checks speakers of native-audio takes (rule V4). */
-  voiceJudge?: ProxyApi & { provider: 'openai' | 'gemini'; model: string };
   /**
    * The audio-visual model: watches video with its sound for the sound check of takes and listening feedback
-   * (docs/design/continuity.md#quality-checks-in-the-gate); unset until a model is named.
+   * (docs/design/continuity.md#quality-checks-in-the-gate), and compares voices for the speaker check (rule V4);
+   * unset until a model is named.
    */
   omni?: ProxyApi & { provider: 'openai' | 'gemini'; model: string };
+  /**
+   * The model that directs the 3D-Editor (docs/design/previz.md#the-blocking): the text model's endpoint unless one
+   * is set for it. Unset without a gateway.
+   */
+  deskLlm?: LlmEndpoint;
   /** Each family's fallback on another provider (docs/design/ai-gateway.md#outages); unset unless configured. */
   fallbacks: {
     text?: LlmEndpoint;
@@ -658,6 +678,7 @@ export function loadConfig(
   const endpoints = resolveEndpoints(e as unknown as Record<string, string | undefined>, {
     gateway: !!e.MM_GATEWAY_URL,
   });
+  const speechModel = e.MM_GATEWAY_URL ? gatewayModelOf(e.RIDEO_TTS_MODEL) : null;
   const cfg: Config = {
     host: e.RIDEO_HOST!,
     port,
@@ -742,6 +763,8 @@ export function loadConfig(
         image: e.RIDEO_GATEWAY_TIMEOUT_IMAGE_SEC,
         video: e.RIDEO_GATEWAY_TIMEOUT_VIDEO_SEC,
         music: e.RIDEO_GATEWAY_TIMEOUT_MUSIC_SEC,
+        audio: e.RIDEO_GATEWAY_TIMEOUT_AUDIO_SEC,
+        voice: e.RIDEO_GATEWAY_TIMEOUT_AUDIO_SEC,
       },
       videoLinks: e.RIDEO_MODEL_VIDEO_LINKS,
     },
@@ -753,7 +776,7 @@ export function loadConfig(
     llmPauseMs: Math.max(0, e.RIDEO_LLM_PAUSE_SEC) * 1000,
     stt: endpoints.stt ? api(endpoints.stt) : undefined,
     embeddings: endpoints.embeddings ? api(endpoints.embeddings) : undefined,
-    tts: endpoints.tts ? api(endpoints.tts) : undefined,
+    tts: speechModel ? { model: speechModel, previews: e.RIDEO_TTS_PREVIEWS } : undefined,
     sfx: endpoints.sfx ? api(endpoints.sfx) : undefined,
     soundLibrary: endpoints.soundLibrary
       ? {
@@ -762,8 +785,8 @@ export function loadConfig(
           prefix: endpoints.soundLibrary.base.prefix,
         }
       : undefined,
-    voiceJudge: endpoints.voiceJudge ? api(endpoints.voiceJudge) : undefined,
     omni: endpoints.omni ? api(endpoints.omni) : undefined,
+    deskLlm: endpoints.desk ? api(endpoints.desk) : undefined,
     fallbacks: {
       ...(endpoints.llmFallback ? { text: api(endpoints.llmFallback) } : {}),
       ...(endpoints.visionFallback ? { vision: api(endpoints.visionFallback) } : {}),

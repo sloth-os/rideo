@@ -24,11 +24,11 @@ export interface VoiceJudge {
   judge(req: VoiceJudgeRequest): Promise<VoiceVerdict[]>;
 }
 
-/** An audio-capable LLM (OpenAI audio models, Gemini) through the gateway proxy. */
+/** The audio-visual model (`RIDEO_OMNI_*`), the one that also hears whether every line is spoken. */
 export class LlmVoiceJudge implements VoiceJudge {
   readonly id: string;
   constructor(private readonly llm: LlmTasks) {
-    this.id = `audio-llm:${llm.audio?.model ?? 'none'}`;
+    this.id = `audio-llm:${llm.omni?.model ?? 'none'}`;
   }
 
   async judge(req: VoiceJudgeRequest): Promise<VoiceVerdict[]> {
@@ -86,7 +86,9 @@ export async function verifyVoices(input: {
       issues: ['the take has no sound'],
     }));
   } else if (!input.judge) {
-    return unverified('no audio-capable judge is configured for the speaker check');
+    return unverified(
+      'the speaker check needs an audio-visual model (Settings → Language, vision and speech)',
+    );
   } else {
     try {
       voices = await input.judge.judge({

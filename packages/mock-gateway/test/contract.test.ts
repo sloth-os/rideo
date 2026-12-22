@@ -1115,3 +1115,103 @@ describe('management (docs/design/ai-gateway.md#mock-gateway)', () => {
     ).toBe(200);
   });
 });
+
+describe('speech and voices (docs/design/ai-gateway.md#mock-gateway)', () => {
+  const PREVIEW =
+    'Who keeps sending these letters? My name is Mira. I have waited a long time to tell this story, and I will.';
+  const DESIGN = {
+    input: [{ type: 'text', text: 'A warm alto with a coastal accent, unhurried.' }],
+    parameters: { name: 'Mira', preview_text: PREVIEW },
+  };
+  const line = (text: string, parameters: object = { voice: 'default' }) => ({
+    input: [{ type: 'text', text }],
+    parameters,
+  });
+  /** A task made and waited for, its answers checked against the gateway's own schema. */
+  async function made(path: string, at: string, schema: string, body: unknown): Promise<any> {
+    const { res, json } = await post(path, body);
+    expect(res.status).toBe(202);
+    expectSchema(schema, json);
+    const done = await waitTask(`${at}/${json.id}`);
+    expectSchema(schema, done);
+    return done;
+  }
+  const design = () => made('/v1/voices/designs', '/v1/voices', 'VoiceResponse', DESIGN);
+
+  it('designs a voice, clones its preview, speaks with both and lists them', async () => {
+    const voice = await design();
+    expect(voice).toMatchObject({ kind: 'designed', status: 'succeeded', model: 'mock-speech-v1' });
+    const clone = await made('/v1/voices', '/v1/voices', 'VoiceResponse', {
+      input: [{ type: 'audio', uri: voice.preview.uri }],
+      parameters: { name: 'Mira again' },
+      consent: { granted: true },
+    });
+    expect(clone).toMatchObject({ kind: 'cloned', status: 'succeeded' });
+    for (const id of [voice.id, clone.id]) {
+      const said = await made(
+        '/v1/audio',
+        '/v1/audio',
+        'AudioTaskResponse',
+        line('Hello there.', { voice: id, timestamps: 'word' }),
+      );
+      expect(said.outputs[0].words.map((w: any) => w.text)).toEqual(['Hello', 'there.']);
+    }
+    const list = (await (await fetch(`${gw.url}/v1/voices`, { headers: auth })).json()) as any;
+    expectSchema('VoiceListResponse', list);
+    expect(list.data.map((v: any) => v.id)).toEqual(expect.arrayContaining(['default', voice.id, clone.id]));
+  });
+
+  it('takes and refuses the requests the gateway’s contract does', async () => {
+    const consent = { granted: true };
+    const audio = [{ type: 'audio', uri: 'data:audio/mpeg;base64,AA==' }];
+    const cases: [path: string, schema: string, body: object][] = [
+      ['/v1/audio', 'AudioRequest', line('Hi.')],
+      ['/v1/audio', 'AudioRequest', line('Hi.', { voice: 'default', pitch: 2 })],
+      ['/v1/audio', 'AudioRequest', line('Hi.', { voice: 'default', timestamps: 'letter' })],
+      ['/v1/audio', 'AudioRequest', { input: [], parameters: { voice: 'default' } }],
+      ['/v1/voices/designs', 'VoiceDesignRequest', DESIGN],
+      ['/v1/voices/designs', 'VoiceDesignRequest', { input: DESIGN.input, parameters: {} }],
+      ['/v1/voices', 'VoiceCloneRequest', { input: audio, parameters: { name: 'Ada' } }],
+      [
+        '/v1/voices',
+        'VoiceCloneRequest',
+        { input: audio, parameters: { name: 'Ada' }, consent: { granted: false } },
+      ],
+      ['/v1/voices', 'VoiceCloneRequest', { input: [], parameters: { name: 'Ada' }, consent }],
+    ];
+    for (const [path, schema, body] of cases) {
+      const allowed = ajv.getSchema(`mmg#/components/schemas/${schema}`)!(body) as boolean;
+      const { res, json } = await post(path, body);
+      expect([JSON.stringify(body), res.status === 202]).toEqual([JSON.stringify(body), allowed]);
+      if (!allowed) expect(json.code).toBe('validation_error');
+    }
+  });
+
+  it('names what it cannot speak, repeats a create as it was answered, and fails or forgets when asked', async () => {
+    const code = async (body: object) => {
+      const { res, json } = await post('/v1/audio', body);
+      return [res.status, json.code];
+    };
+    expect(await code(line('x', { voice: 'voice_gone' }))).toEqual([404, 'task_not_found']);
+    expect(await code(line('x', { voice: 'nobody' }))).toEqual([400, 'invalid_request_error']);
+    expect(await code({ model: 'nope', ...line('x') })).toEqual([404, 'model_not_found']);
+    expect(await code({ model: 'mock-speech-lite-v1', ...line('x', { voice: 'default', seed: 1 }) })).toEqual(
+      [422, 'validation_error'],
+    );
+
+    gw.failSpeech(1);
+    const key = { 'idempotency-key': 'speech-replay' };
+    const first = await post('/v1/audio', line('Again.'), key);
+    expect((await waitTask(`/v1/audio/${first.json.id}`)).error).toMatchObject({
+      code: 'generation_failed',
+      message: 'Speech generation failed.',
+    });
+    const replay = await post('/v1/audio', line('Again.'), key);
+    expect(replay.res.headers.get('idempotency-replayed')).toBe('true');
+    expect(replay.json).toEqual(first.json);
+
+    const voice = await design();
+    gw.forgetVoices();
+    expect(await code(line('x', { voice: voice.id }))).toEqual([404, 'task_not_found']);
+  });
+});

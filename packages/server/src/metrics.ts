@@ -530,12 +530,10 @@ export class Metrics {
   readonly c2pa = this.add(
     new Counter('rideo_c2pa_operations_total', 'C2PA Content Credentials signs and reads by result'),
   );
-  /** Dialogue (docs/design/dialogue.md): TTS calls by provider, operation and outcome; spoken characters. */
-  readonly tts = this.add(
-    new Counter('rideo_tts_requests_total', 'TTS requests by provider, op and outcome'),
-  );
+  /** Dialogue (docs/design/dialogue.md): speech and voices by model, operation and outcome; spoken characters. */
+  readonly tts = this.add(new Counter('rideo_tts_requests_total', 'TTS requests by model, op and outcome'));
   readonly ttsCharacters = this.add(
-    new Counter('rideo_tts_characters_total', 'Characters of text spoken by TTS, by provider'),
+    new Counter('rideo_tts_characters_total', 'Characters of text spoken by TTS, by model'),
   );
   readonly lipSync = this.add(new Counter('rideo_lipsync_passes_total', 'Lip-sync passes by outcome'));
   readonly storyboardFrames = this.add(

@@ -73,9 +73,8 @@ export function freesoundStudioEnv(gateway: { url: string; apiKey: string }): Re
     MM_GATEWAY_URL: gateway.url,
     MM_GATEWAY_API_KEY: gateway.apiKey,
     RIDEO_SOUND_LIBRARY_PROVIDER: 'freesound',
-    RIDEO_TTS_PROVIDER: 'off',
+    RIDEO_TTS_MODEL: 'off',
     RIDEO_SFX_PROVIDER: 'off',
-    RIDEO_VOICE_JUDGE_PROVIDER: 'off',
     RIDEO_STT_PROXY_DOMAIN: '',
     RIDEO_EMBEDDINGS_PROXY_DOMAIN: '',
   };

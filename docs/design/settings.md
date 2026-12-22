@@ -2,8 +2,8 @@
 
 Most of what used to live in the `.env` file is set in the studio itself: **Settings** (`/settings`, for
 administrators) edits where projects are stored, the mm-gateway connection, the models, the language, vision and
-speech providers (with their API keys), voices and sound effects, the consistency gate, accounts, the brand and
-provenance, job limits and the studio's look. The environment keeps what the process needs before it can serve a page
+speech providers (with their API keys), the model that directs the 3D-Editor, dialogue voices and sound effects, the
+consistency gate, accounts, the brand and provenance, job limits and the studio's look. The environment keeps what the process needs before it can serve a page
 (listen address, data directory, base path, the studio token) and can still pin any setting, which then shows as
 locked in the UI.
 
@@ -38,13 +38,18 @@ and the provider APIs (`PROVIDER_APIS`: default domain, API version, credential 
 endpoint from it and the server derives the endpoints, their keys and the gateway proxies from it
 ([provider endpoints and API keys](#provider-endpoints-and-api-keys)).
 
+Two smaller tables beside it (the same file) declare the other cards: `SETTING_GATEWAY_MODELS`, a model of
+mm-gateway's own API with a card (the dialogue voices: no provider, base URL or key here, [gateway
+models](#gateway-models)), and `SETTING_SHARED_MODELS`, a use that has no model of its own because it runs on another
+card's (the speaker check, on the audio-visual model).
+
 | Group | Settings (environment variables) |
 |---|---|
 | Storage | `RIDEO_STORAGE`, `RIDEO_WEBDAV_URL`, `RIDEO_WEBDAV_USERNAME`, `RIDEO_WEBDAV_PASSWORD`, `RIDEO_WEBDAV_ROOT`, `RIDEO_DAV_USERNAME`, `RIDEO_DAV_PASSWORD`, `RIDEO_WEBDAV_SYNC_INTERVAL_SEC`, `RIDEO_COALESCE_WINDOW_SEC` |
-| mm-gateway | `MM_GATEWAY_URL`, `MM_GATEWAY_API_KEY`, `MM_GATEWAY_ADMIN_KEY`, `MM_GATEWAY_ROUTING_PROFILE`, `RIDEO_GATEWAY_POLL_MS`, `RIDEO_GATEWAY_TIMEOUT_IMAGE_SEC` / `_VIDEO_SEC` / `_MUSIC_SEC`, `RIDEO_MODEL_VIDEO_LINKS` (videos to models as [public links](public-links.md#videos-to-models)) |
+| mm-gateway | `MM_GATEWAY_URL`, `MM_GATEWAY_API_KEY`, `MM_GATEWAY_ADMIN_KEY`, `MM_GATEWAY_ROUTING_PROFILE`, `RIDEO_GATEWAY_POLL_MS`, `RIDEO_GATEWAY_TIMEOUT_IMAGE_SEC` / `_VIDEO_SEC` / `_MUSIC_SEC` / `_AUDIO_SEC`, `RIDEO_MODEL_VIDEO_LINKS` (videos to models as [public links](public-links.md#videos-to-models)) |
 | Models | `RIDEO_IMAGE_MODEL`, `RIDEO_VIDEO_MODEL`, `RIDEO_MUSIC_MODEL`, `RIDEO_EDIT_MODEL`, `RIDEO_LIPSYNC_MODEL`, `RIDEO_ENHANCE_MODEL`, `RIDEO_PERFORMANCE_MODEL` |
-| Language, vision and speech | `RIDEO_LLM_PROVIDER` / `_PROXY_DOMAIN` / `_API_KEY` / `_MODEL`, `RIDEO_LLM_TIMEOUT_SEC`, `RIDEO_LLM_MAX_OUTPUT_TOKENS`, `RIDEO_CHECK_REASONING`, `RIDEO_LLM_PAUSE_SEC`, `RIDEO_VISION_PROVIDER` / `_PROXY_DOMAIN` / `_API_KEY` / `_MODEL`, `RIDEO_OMNI_PROVIDER` / `_PROXY_DOMAIN` / `_API_KEY` / `_MODEL`, `RIDEO_STT_PROXY_DOMAIN` / `_API_KEY` / `_MODEL`, `RIDEO_EMBEDDINGS_PROXY_DOMAIN` / `_API_KEY` / `_MODEL` |
-| Voices and sound | `RIDEO_TTS_PROVIDER` / `_PROXY_DOMAIN` / `_API_KEY` / `_MODEL`, `RIDEO_SFX_PROVIDER` / `_PROXY_DOMAIN` / `_API_KEY` / `_MODEL`, `RIDEO_VOICE_JUDGE_PROVIDER` / `_PROXY_DOMAIN` / `_API_KEY` / `_MODEL`, `RIDEO_SOUND_LIBRARY_PROVIDER` / `_PROXY_DOMAIN` / `_API_KEY` ([Freesound](freesound.md)) |
+| Language, vision and speech | `RIDEO_LLM_PROVIDER` / `_PROXY_DOMAIN` / `_API_KEY` / `_MODEL`, `RIDEO_LLM_TIMEOUT_SEC`, `RIDEO_LLM_MAX_OUTPUT_TOKENS`, `RIDEO_CHECK_REASONING`, `RIDEO_LLM_PAUSE_SEC`, `RIDEO_VISION_PROVIDER` / `_PROXY_DOMAIN` / `_API_KEY` / `_MODEL`, `RIDEO_OMNI_PROVIDER` / `_PROXY_DOMAIN` / `_API_KEY` / `_MODEL`, `RIDEO_DESK_LLM_PROVIDER` / `_PROXY_DOMAIN` / `_API_KEY` / `_MODEL` (the model that directs the 3D-Editor, [previz](previz.md#the-blocking)), `RIDEO_STT_PROXY_DOMAIN` / `_API_KEY` / `_MODEL`, `RIDEO_EMBEDDINGS_PROXY_DOMAIN` / `_API_KEY` / `_MODEL` |
+| Voices and sound | `RIDEO_TTS_MODEL`, `RIDEO_TTS_PREVIEWS` ([gateway models](#gateway-models)), `RIDEO_SFX_PROVIDER` / `_PROXY_DOMAIN` / `_API_KEY` / `_MODEL`, `RIDEO_SOUND_LIBRARY_PROVIDER` / `_PROXY_DOMAIN` / `_API_KEY` ([Freesound](freesound.md)) |
 | Consistency | `RIDEO_CONSISTENCY_JUDGE`, `RIDEO_CONSISTENCY_THRESHOLD`, `RIDEO_CONSISTENCY_MAX_ATTEMPTS` |
 | Accounts | `RIDEO_OIDC_ISSUER`, `RIDEO_OIDC_CLIENT_ID`, `RIDEO_OIDC_CLIENT_SECRET`, `RIDEO_OIDC_SCOPES`, `RIDEO_OIDC_NAME`, `RIDEO_ADMINS`, `RIDEO_OIDC_ALLOWED_DOMAINS`, `RIDEO_SESSION_DAYS`, `RIDEO_USER_NAME` |
 | Brand and provenance | `RIDEO_BRAND_NAME`, `RIDEO_BRAND_OWNER`, `RIDEO_BRAND_URL`, `RIDEO_WATERMARK_STRENGTH`, `RIDEO_C2PA`, `RIDEO_C2PA_CERT`, `RIDEO_C2PA_KEY`, `RIDEO_C2PA_TSA_URL`, `RIDEO_C2PA_TRUST_ANCHORS`, `RIDEO_VAPID_SUBJECT` |
@@ -57,6 +62,14 @@ page): `RIDEO_HOST`, `RIDEO_PORT`, `RIDEO_PUBLIC_URL`, `RIDEO_BASE_PATH`, `RIDEO
 `RIDEO_FFPROBE_PATH` (a binary the server runs), `RIDEO_WATERMARK_KEY` and `RIDEO_WATERMARK_KEYS_OLD` (key material;
 generated into the data directory when unset), `RIDEO_VAPID_PUBLIC_KEY` / `_PRIVATE_KEY` (likewise), and the test
 switches `RIDEO_PUSH_ALLOW_HTTP` and `RIDEO_JOB_RECOVERY`.
+
+**No longer read** (`RETIRED_SETTINGS`): a variable or a stored value from before one of the cards below changed. The
+server warns at start for each that is still set (`setting no longer read`, with what replaced it), and ignores it.
+
+| Setting | Now |
+|---|---|
+| `RIDEO_TTS_PROVIDER`, `RIDEO_TTS_PROXY_DOMAIN`, `RIDEO_TTS_API_KEY` | `RIDEO_TTS_MODEL`: dialogue voices are mm-gateway's speech models, and the provider and its key belong to the gateway |
+| `RIDEO_VOICE_JUDGE_PROVIDER`, `_PROXY_DOMAIN`, `_API_KEY`, `_MODEL` | `RIDEO_OMNI_*`: the speaker check runs on the audio-visual model |
 
 ## The Settings page
 
@@ -79,11 +92,12 @@ The page answers three questions in order: *is the studio working* (the status r
 ```
 
 - **Status row**: where projects are stored, whether mm-gateway is connected, and the AI endpoints in one line
-  (*3 endpoints ready*, *1 needs attention*, or *Off until mm-gateway is connected*). Each tile opens its section.
+  (*3 endpoints ready*, *1 needs attention*, or *Off until mm-gateway is connected*). Each tile opens its section; the
+  last one opens the section of the first card that needs attention.
 - **Sections**: one section at a time. On a desktop (`≥ 768px`) the sections are a sticky list beside the content;
   on a phone they are a row of tabs that scrolls sideways inside itself (the page never does). Each entry shows a
   count of its unsaved changes and a warning dot when something in it needs attention (an endpoint that cannot be
-  reached, a field the server refused). The section is in the URL hash (`/settings#ai`; the old
+  reached, a speech model the gateway does not have, a field the server refused). The section is in the URL hash (`/settings#ai`; the old
   `#settings-<group>` links still work), so a link such as *Connect mm-gateway in Settings* opens the right one.
 - **Search**: typing in *Find a setting* shows every matching setting across sections (label, variable name, help),
   grouped by section, and clears back to the section that was open.
@@ -100,6 +114,12 @@ The page answers three questions in order: *is the studio working* (the status r
   gateway proxy `ai.example.com`*), its status from the server and a **Test** button
   ([below](#provider-endpoints-and-api-keys)). Optional endpoints say what turns them on (*Empty: footage is
   analyzed without a transcript*).
+- **Gateway model cards** (*Dialogue voices*): the model, with `auto` and the ones mm-gateway serves as suggestions to
+  pick, whether the gateway has it (a name being typed is compared at once), and a **Test** button ([gateway
+  models](#gateway-models)).
+- **Shared model cards** (*Speaker check*): what the use does, the card whose model it runs on (*Uses the audio-visual
+  model: qwen3.8-omni-flash*), that model's status, and a button that opens that card. It has nothing to set; searching
+  for its name finds the other card's settings.
 - **Checks before saving**: numbers, URLs and API base URLs are checked as they are typed and explained under the
   field; the server's validation stays the authority. A refused save opens the first section with an error.
 - **Save bar**: the number of unsaved changes, **Discard** and **Save and apply**. When jobs are running, saving
@@ -108,9 +128,10 @@ The page answers three questions in order: *is the studio working* (the status r
 
 ## Provider endpoints and API keys
 
-Every language, vision and speech call goes through the gateway proxy, `{MM_GATEWAY_URL}/proxy/{domain}/{path}`
-([AI gateway](ai-gateway.md#proxy-usage-llm-vision-stt-embeddings)); Rideo never calls a provider. An endpoint is
-reached in one of two ways:
+Every language, vision, transcription and sound-effect call goes through the gateway proxy,
+`{MM_GATEWAY_URL}/proxy/{domain}/{path}` ([AI gateway](ai-gateway.md#proxy-usage-llm-vision-stt-embeddings)); Rideo
+never calls a provider. (Images, video, music and dialogue voices use the gateway's own API: [gateway
+models](#gateway-models).) An endpoint is reached in one of two ways:
 
 1. **The gateway's own account**: the gateway's operator configured a proxy for the domain with its credential, and
    the API key field stays empty (how every deployment worked before).
@@ -125,11 +146,10 @@ reached in one of two ways:
 | Vision (`vision`) | `RIDEO_VISION_*` | the text model (provider, base URL, model) | no gateway |
 | Speech-to-text (`stt`) | `RIDEO_STT_PROXY_DOMAIN`, `_API_KEY`, `_MODEL` (OpenAI-style) | – | no base URL |
 | Embeddings (`embeddings`) | `RIDEO_EMBEDDINGS_PROXY_DOMAIN`, `_API_KEY`, `_MODEL` (OpenAI-style) | – | no base URL |
-| Dialogue voices (`tts`) | `RIDEO_TTS_PROVIDER`, `_PROXY_DOMAIN`, `_API_KEY`, `_MODEL` | the provider's defaults | `off` |
 | Sound effects (`sfx`; also voice isolation, [audio editing](audio-editing.md#voice-isolation)) | `RIDEO_SFX_PROVIDER`, `_PROXY_DOMAIN`, `_API_KEY`, `_MODEL` | `api.elevenlabs.io` | `off` |
 | Sound library (`soundLibrary`, [Freesound](freesound.md)) | `RIDEO_SOUND_LIBRARY_PROVIDER`, `_PROXY_DOMAIN`, `_API_KEY` (no model) | `https://freesound.org/apiv2` | `off`; unset, off unless a key is set here (then Freesound) |
-| Speaker check (`voiceJudge`) | `RIDEO_VOICE_JUDGE_PROVIDER`, `_PROXY_DOMAIN`, `_API_KEY`, `_MODEL` | vision (not Anthropic) | `off` |
-| Audio-visual model (`omni`) | `RIDEO_OMNI_PROVIDER`, `_PROXY_DOMAIN`, `_API_KEY`, `_MODEL` | vision (provider and base URL; not Anthropic) | no model is set, or `off` |
+| Audio-visual model (`omni`; also the [speaker check](dialogue.md#rules)) | `RIDEO_OMNI_PROVIDER`, `_PROXY_DOMAIN`, `_API_KEY`, `_MODEL` | vision (provider and base URL; not Anthropic) | no model is set, or `off` |
+| 3D-Editor model (`desk`) | `RIDEO_DESK_LLM_PROVIDER`, `_PROXY_DOMAIN`, `_API_KEY`, `_MODEL` | the text model (provider, base URL, model) | no gateway |
 | Text model, fallback (`llmFallback`) | `RIDEO_LLM_FALLBACK_PROVIDER`, `_PROXY_DOMAIN`, `_API_KEY`, `_MODEL` | – | no base URL or no model ([fallbacks](ai-gateway.md#outages)) |
 | Vision, fallback (`visionFallback`) | `RIDEO_VISION_FALLBACK_PROVIDER`, `_PROXY_DOMAIN`, `_API_KEY`, `_MODEL` | the text fallback (provider and base URL) | no base URL or no model |
 | Audio-visual model, fallback (`omniFallback`) | `RIDEO_OMNI_FALLBACK_PROVIDER`, `_PROXY_DOMAIN`, `_API_KEY`, `_MODEL` | the vision fallback (provider and base URL; not Anthropic) | no base URL or no model |
@@ -141,6 +161,13 @@ reached in one of two ways:
 | `anthropic` | Anthropic | `api.anthropic.com` | `v1` | `x-api-key: <key>` |
 | `elevenlabs` | ElevenLabs | `api.elevenlabs.io` | `v1` | `xi-api-key: <key>` |
 | `freesound` | Freesound | `freesound.org` | `apiv2` | `authorization: Token <key>` |
+
+**The 3D-Editor model** directs the [Director's desk](previz.md): it blocks every scene the studio stages in the
+3D-Editor (who stands where, facing whom, in what pose, and how they move: the `previz.block` task). A blocking is a
+long piece of spatial reasoning, so a studio may want another model for it than the one that writes; with every field
+empty it is the text model. A project may name another model of the same endpoint (*Overview → Settings → Director's
+desk → Blocking model*; `auto` is this card's). The 3D-Editor itself is set under *Limits and embedding*
+(`RIDEO_DESK_API_URL`).
 
 ### API base URL
 
@@ -232,11 +259,37 @@ Changing the gateway URL leaves what was registered on the previous gateway as i
 
 **Test** (`POST /api/settings/test` with the endpoint's id as `target`) checks the **saved** settings (the card asks to
 save first while it has unsaved changes) with the smallest real call through the proxy: a one-word completion for the
-text, vision and speaker-check models (`rideo-task: settings.test`), half a second of silence for speech-to-text, one
-embedding, the provider's model list for voices and sound effects, and a one-result search for the sound library
-(*Connected in 0.4 s: 41,220 sounds match “rain”*). It answers `{ok, detail, latencyMs}`: *qwen-max
+chat models (text, vision, audio-visual, 3D-Editor and the fallbacks; `rideo-task: settings.test`), half a second of
+silence for speech-to-text, one embedding, the provider's model list for sound effects, and a one-result search for the
+sound library (*Connected in 0.4 s: 41,220 sounds match “rain”*). It answers `{ok, detail, latencyMs}`: *qwen-max
 answered in 0.8 s: “OK”*, or the gateway's or provider's refusal (*The provider refused the key (401)*, *mm-gateway
 has no proxy for ai.example.com*).
+
+## Gateway models
+
+Dialogue voices are mm-gateway's own speech API, `/v1/audio` and `/v1/voices` ([dialogue](dialogue.md#the-speech-model)),
+as images, video and music are `/v1/images`, `/v1/videos` and `/v1/music`. The provider, its endpoint and its key are
+the gateway's: the operator adds a speech backend there (MiniMax, ElevenLabs, Google, DashScope, Fish Audio, OpenAI or
+Azure), and every studio of that gateway may use it.
+
+| Setting | Value |
+|---|---|
+| `RIDEO_TTS_MODEL` | empty or `off`: no dialogue voices; `auto`: the gateway chooses among the speech models it serves; or a model it lists (`minimax-speech-2.8-hd`) |
+| `RIDEO_TTS_PREVIEWS` | how many voices a design offers to choose from, 1 to 4 (3). Each one is made in the provider's account, which may count or bill it |
+
+`GET /api/settings` reports it in `gatewayModels.tts`: `{on, model, state, models, detail}`, `models` being the speech
+models the gateway lists (null until it has answered: the view waits up to 3 s for the first list, and later answers with
+the last one while a new one is fetched).
+
+| `state` | Shown as | When |
+|---|---|---|
+| `off` | Off | no model is set, or no gateway; the detail says so when the gateway has no speech model to choose from |
+| `served` | Served by mm-gateway | the gateway lists the model (`auto`: at least one speech model) |
+| `missing` | Not in mm-gateway | it lists no such model; the detail names the ones it has, or says that it has no speech model at all |
+| `unknown` | Through mm-gateway | the gateway has not answered yet |
+
+**Test** (`{target: "tts"}`) speaks one word with the default voice of the saved model and says which model answered
+and what it can do (*minimax-speech-2.8-hd spoke in 1.4 s: designs voices, clones voices, times words*).
 
 ## Where values come from
 
@@ -273,9 +326,9 @@ resolved mode next to `auto`. Choosing a mode explicitly pins it.
 
 | Surface | What |
 |---|---|
-| `GET /api/settings` | the view: every field of the table with `{value, source: "env" \| "settings" \| "default", locked, set}` (`value: null` for secrets, `set` tells whether one is stored), the resolved storage mode, `gateway`, `endpoints` (per endpoint: `{on, provider, url, domain, model, key: "own" \| "shared" \| "none", keyFrom, proxy, detail}`), `proxySync` (`{status: "idle" \| "pending" \| "ok" \| "failed", at, code, detail}`), `updatedAt`, `updatedBy`, `error` (an invalid file), `runningJobs` |
+| `GET /api/settings` | the view: every field of the table with `{value, source: "env" \| "settings" \| "default", locked, set}` (`value: null` for secrets, `set` tells whether one is stored), the resolved storage mode, `gateway`, `endpoints` (per endpoint: `{on, provider, url, domain, model, key: "own" \| "shared" \| "none", keyFrom, proxy, detail}`), `gatewayModels` (per [gateway model](#gateway-models)), `proxySync` (`{status: "idle" \| "pending" \| "ok" \| "failed", at, code, detail}`), `updatedAt`, `updatedBy`, `error` (an invalid file), `runningJobs` |
 | `PUT /api/settings` | `{values: {<ENV_NAME>: string \| null}}`: a string sets, `null` clears back to the default, an omitted key (and an omitted secret) keeps its value. Unknown keys: 422 `validation_error`; locked keys: 409 `setting_locked`; values that fail `EnvSchema` or a cross-field rule (an issuer without a client id, `webdav` without a URL, an API base URL that does not parse, two keyed endpoints on one domain): 422 with `errors[{path: <ENV_NAME>, message}]`. Applies at once (below) and answers the new view with `{applied: true, changed}` |
-| `POST /api/settings/test` | `{target: "webdav" \| "gateway", values}`: tries the connection with the values as they would be saved (WebDAV: list the root, write and delete a probe; gateway: health and the model catalogue) and answers `{ok, detail, models?}`; nothing is saved. `{target: <endpoint id>}`: tests that endpoint with the saved settings ([above](#endpoint-status-and-tests)) |
+| `POST /api/settings/test` | `{target: "webdav" \| "gateway", values}`: tries the connection with the values as they would be saved (WebDAV: list the root, write and delete a probe; gateway: health and the model catalogue) and answers `{ok, detail, models?}`; nothing is saved. `{target: <endpoint id>}` or `{target: "tts"}`: tests that endpoint ([above](#endpoint-status-and-tests)) or the dialogue voices ([gateway models](#gateway-models)) with the saved settings |
 | MCP `settings_get`, `settings_update` | the same service, with the same masking and validation ([MCP](mcp.md)) |
 
 Only administrators may read or change settings: the studio principal (no accounts, or the studio token) and, with
@@ -292,7 +345,7 @@ by the new config) stay up.
 
 - Open tabs see their live socket close and reconnect; the new `instanceId` makes them reload their snapshot
   ([realtime sync](realtime-sync.md#ordering-and-consistency)), and the app reloads `/api/config` so features that
-  appeared or went away (a gateway was connected, a TTS provider chosen) show at once.
+  appeared or went away (a gateway was connected, dialogue voices turned on) show at once.
 - Jobs running on the old studio are interrupted; the new one recovers them from their records, like after a restart
   ([generation pipeline](generation-pipeline.md)). The Settings page says how many jobs are running before saving.
 - The new studio registers the API keys in mm-gateway ([above](#registration-in-mm-gateway)); the save answers once

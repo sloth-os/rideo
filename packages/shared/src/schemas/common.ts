@@ -124,6 +124,8 @@ export const ERROR_CODES = [
   'consent_required',
   'voice_not_locked',
   'voice_locked',
+  /** docs/design/dialogue.md#the-speech-model: mm-gateway does not have the character's voice */
+  'voice_missing',
   'tts_unavailable',
   'sfx_unavailable',
   /** docs/design/audio-editing.md#voice-isolation */

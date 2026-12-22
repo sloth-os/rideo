@@ -41,8 +41,9 @@ RIDEO_TEST_WEBDAV_URL=http://rideo:rideo@localhost:8080/ npx vitest run --projec
   provenance (consent validation, real-person characters, the disclosure rule for every `label` × real-person
   case, `withDisclosure` over and beyond an hour, the corner `label` drawtext); elements (library merging by
   name and alias, scene and shot linking, element prompt sentences, the element share of the image budget and
-  the element sheet, reference-sheet requests, E6 staleness, the `elements.*` requirements); dialogue (legacy
-  voices, voice readiness per mode, voiced lines and speakers, line seeds, the line layout, V1 readiness, the
+  the element sheet, reference-sheet requests, E6 staleness, the `elements.*` requirements); dialogue (characters
+  without a voice, voices made before they came from mm-gateway, voice readiness per mode, voiced lines and speakers, line
+  seeds, the line layout, V1 readiness, the
   video request's reference audio, sound and length, the `voices.speakingLocked` requirement, V6 staleness, the
   Dialogue track with muted takes and timed captions, cloned real voices and the disclosure rule); storyboard
   (frame states from missing to approved and back when the shot or a lock changes, the `storyboard.approved`
@@ -113,7 +114,11 @@ RIDEO_TEST_WEBDAV_URL=http://rideo:rideo@localhost:8080/ npx vitest run --projec
 - **shared, settings and project files** (`settings-theme.test.ts`, `settings-endpoints.test.ts`, `bundle.test.ts`):
   the settings table (each setting once, in a known group, environment-only configuration and key material kept out,
   secrets marked, `showIf` targets, option labels for every option); the endpoint table (every endpoint's settings
-  exist in its group, API keys are secrets, fallbacks point earlier), API base URLs (bare domains, URLs with and
+  exist in its group, API keys are secrets, fallbacks point earlier; the 3D-Editor's model follows the text model until it
+  has one of its own), the gateway models and the uses that share a model (their settings and groups exist, whether the
+  gateway serves a model: off, served, missing, not known), the retired settings kept out of the table, what is asked of a
+  speech model (`speech.test.ts`: the models a setting may use, their abilities, the controls each declares, the
+  description and preview text within every provider's limits), API base URLs (bare domains, URLs with and
   without a path, ports, refused credentials, queries and schemes; a path of 200,000 slashes read in time linear in its
   length, like the slash trimming it uses, `slashes.test.ts`), proxy paths with a prefix, credential headers per
   provider, keys shared by origin, desired proxies (one account per key, header names merged, a second origin on one
@@ -146,7 +151,9 @@ RIDEO_TEST_WEBDAV_URL=http://rideo:rideo@localhost:8080/ npx vitest run --projec
   `client` lane: claim order, leases, heartbeats, expiry and session release, cancel, staged files);
   consistency gate scoring, preconditions R1/R2, stale detection R6, override rules R8, fail-closed R9; LLM
   adapters' request shapes and JSON repair (and audio parts for the speaker check, video parts for the audio-visual
-  model); the writer's prompts of both versions reading `existing` and keeping its names (`writer-names.test.ts`);
+  model; a sound clip refused as bare base64 sent once more as a data URI and in that form from then on, never after a
+  refusal of its content); the 3D-Editor's model and the one a project names, the text model when they are busy; the
+  speaker check on the audio-visual model alone; the writer's prompts of both versions reading `existing` and keeping its names (`writer-names.test.ts`);
   streamed chat completions (deltas joined, the usage of the last event, a refused `stream` asked again
   without it but an "upstream" error not, a stream gone quiet ended by the timeout, a streamed error retryable); the
   proxy client waiting for slow headers only as long as the call's timeout and still sending multipart uploads; the
@@ -155,16 +162,20 @@ RIDEO_TEST_WEBDAV_URL=http://rideo:rideo@localhost:8080/ npx vitest run --projec
   calls made again while the provider turns them away for load (`503`, `429` with its `Retry-After`, a dropped
   connection, mm-gateway's `upstream_error` and `generation_service_error`), giving up after the retries, never for
   `400`, `504` or mm-gateway's `provider_not_configured`, a
-  timeout or failed connection made a retryable `llm_error` for the job, and a cancelled job not waiting; live hub sequencing, replay and resync, a subscribe answered (`subscribed`, with its `ref`) only once the hub follows the project, after the events it replays, and not when refused, and job heartbeats on the live channel (leased, lost, cancelled); presence claims decided in the order they come and refused on a project the tab may not follow, and UI commands only to the tabs on their project, a session id narrowing and, without accounts, reaching its tab anywhere as before (`hub.test.ts`); config parsing (TTS, speaker-check and audio-visual endpoints); the vision judge told who is absent and counting
+  timeout or failed connection made a retryable `llm_error` for the job, and a cancelled job not waiting; live hub sequencing, replay and resync, a subscribe answered (`subscribed`, with its `ref`) only once the hub follows the project, after the events it replays, and not when refused, and job heartbeats on the live channel (leased, lost, cancelled); presence claims decided in the order they come and refused on a project the tab may not follow, and UI commands only to the tabs on their project, a session id narrowing and, without accounts, reaching its tab anywhere as before (`hub.test.ts`); config parsing (the speech model, the 3D-Editor's and the audio-visual model's endpoints); the vision judge told who is absent and counting
 only those names as extras, and reading verdicts that name a character instead of its id with strays dropped
 (`judge.test.ts`); gateway output downloads made again after a dropped connection or a `5xx`, then a retryable
 `gateway_error`, and a `404` failing at once (`media-download.test.ts`); the scratch directory swept when the server
 starts, a file or a folder (by its newest file) more than a day old removed and the count logged, newer ones kept
-(`media-tmp.test.ts`); the ElevenLabs and OpenAI TTS clients
-  against a fake proxy (design, save, clone, speech with timings and seeds, retryable failures, metrics); the
-  speaker-check merge (V4: same, different, missing and silent voices, no judge, judge outage); sound effects
+(`media-tmp.test.ts`); the speech client against the mock gateway and gateways that differ (`speech.test.ts`: voices
+  designed, the presets when no model designs, the same voices when a job runs again, a clone and what a recording lacks,
+  a line's seed, language and word times, the model that made a voice speaking for one that cannot, a voice that is gone,
+  a design without a preview, a gateway that lists no models, metrics and logs); the gateway client's speech and voices
+  (failed tasks asked for again under new keys and not at all for a test, a remembered failure passed over without a
+  wait, refusals passed on, a clone waiting for the speaker's verification, the kept list of models, `gateway.test.ts`);
+  the speaker-check merge (V4: same, different, missing and silent voices, no judge, judge outage); sound effects
   through a fake proxy (request shape, length clamp, retryable failures, `rideo_post_audio_total`) and the
-  `RIDEO_SFX_*` config; ElevenLabs alignments grouped into words; finishing (enhancement planning by model
+  `RIDEO_SFX_*` config; finishing (enhancement planning by model
   capabilities, `max_fps`, `off` and pinned models; the finishing filter for models and ffmpeg; the delivery
   encoders; ustar archives with long names and checksums); accounts (the PKCE authorization request, RS256 and ES256
   ID tokens and every rejection: signature, issuer, audience, expiry, issue time, nonce, malformed, an unknown key
@@ -213,9 +224,10 @@ starts, a file or a folder (by its newest file) more than a day old removed and 
 - **server, settings, storage and subpaths** (`config.test.ts`, `settings.test.ts`, `proxy-sync.test.ts`,
   `browser-storage.test.ts`, `base-path.test.ts`): the settings file merged under the environment (empty variables
   unset), rules across settings reported on the setting to fix, `auto` storage resolution, base paths from the public
-  URL, endpoints from API base URLs with their keys (own, shared by origin, the vision and speaker-check fallbacks); the
-  settings file (settings only, mode 0600, a broken file ignored) and the service (administrators only, never agent
-  tokens, masked secrets, locks); the proxy-sync plan (create, a no-op when nothing changed, a new key replacing the
+  URL, endpoints from API base URLs with their keys (own, shared by origin, the fallbacks to the text and vision models);
+  the settings file (settings only, mode 0600, a broken file ignored, retired settings named until the next save) and the
+  service (administrators only, never agent tokens, masked secrets, locks; the gateway's speech models as last listed, and
+  a page that does not wait for a gateway that does not answer; the test of the dialogue voices); the proxy-sync plan (create, a no-op when nothing changed, a new key replacing the
   old account, other accounts and headers sent back as `[redacted]`, its own proxy moved to a new origin, conflicts at
   another URL or turned off, removal of what is no longer wanted, the studio's key created, rewritten and deleted, a
   proxy's base URL with 200,000 slashes before its last character read in time linear in its length) and the sync
@@ -402,7 +414,11 @@ starts, a file or a folder (by its newest file) more than a day old removed and 
   hash, search across sections, locks, advanced settings opening by themselves, secrets set, replaced and removed
   without being shown, only changes saved, checks while typing, server errors under the setting and their section
   opened, a confirmation before running jobs restart, endpoint cards with their status, what they call and a test
-  that asks to save first, people who are not administrators); the IndexedDB workspace on fake-indexeddb (folders, ranges, preconditions in
+  that asks to save first, the 3D-Editor's model among them; the dialogue voices' model picked from those the gateway
+  serves, one it does not have said while typing and after a save; the speaker check's card naming the audio-visual model
+  and leading to it, and found by its name; people who are not administrators); a character's voice panel
+  (`voice-panel.test.tsx`: offers and presets by name, what is missing said to administrators and to others, voices made
+  before they came from mm-gateway); the IndexedDB workspace on fake-indexeddb (folders, ranges, preconditions in
   the transaction, moves without copying bytes), the provider (inline and transferred payloads), project files out
   of and into the browser and the service worker's ranged answers from IndexedDB (never creating the database); URLs
   under a `<base>` and of a server on another origin, `ws=` on media in browser storage; `mountRideo` (the host's
@@ -439,10 +455,14 @@ starts, a file or a folder (by its newest file) more than a day old removed and 
   `gateway_not_configured` and edits footage end to end (rule-based suggestions, auto edit, an export with evenly
   spaced thumbnails); the settings view (sources, locks, no secrets), locked, unknown and invalid values, connection
   tests that save nothing, connecting the gateway (applied at once, audited without values, kept across a restart),
-  a change the studio cannot start with rolled back, and the same over MCP; API keys against the mock gateway's
+  a change the studio cannot start with rolled back, and the same over MCP; the 3D-Editor's model on the text model's
+  address and on one of its own with its key; the dialogue voices' model off, served and missing, tested by a spoken word,
+  with nothing registered for it, and new projects speaking from then on; the speaker check on and off with the
+  audio-visual model; API keys against the mock gateway's
   management API (the key registered as the proxy's account with the provider's header, the studio's own gateway key
   used for it and its text model answering through it, a second endpoint sharing the key, the endpoint statuses,
   a refused admin token reported without undoing the save, a cleared key removed from the gateway, endpoint tests).
+  `ready-log.test.ts` starts a studio with settings that are no longer read: each named once with what took its place.
 - **Browser storage** (`browser-storage.test.ts`) with a Node **reference workspace** (`test/helpers/workspace-client.ts`,
   the protocol over a real live socket and the HTTP transfers): nothing kept without a browser, projects created in
   the asking browser and listed to it, media in and out (ranges inline, whole files transferred), jobs and their
@@ -491,7 +511,9 @@ starts, a file or a folder (by its newest file) more than a day old removed and 
 - **SDK contract** (`mock-gateway/test/contract.test.ts`): the real `@sloth-os/mm-gateway-ts` SDK against the
   mock (create with an idempotency key, poll, model limits, a problem as an axios error with its status and code).
   Responses are validated against the vendored gateway `openapi.json` (`mock-gateway/openapi/`, the spec the SDK is
-  generated from). The proxy answers the post-audio
+  generated from). Speech and voices: designs, clones, lines with word times and the list of voices; requests taken and
+  refused as the contract's schemas do; the error codes; a repeated key answered as at creation. The proxy answers the
+  post-audio
   tasks (`score.plan`, `sfx.plan`), ElevenLabs sound generation, `dialogue.translate`, `reframe.focus`,
   `thumbnail.pick` and `frame.caption` (colour, light and the known names), OpenAI-style embeddings (in order,
   synonyms close), `mock-enhance-v1` upscales and interpolates, and `mock-performance-v1` acts a performance from the
@@ -508,12 +530,15 @@ starts, a file or a folder (by its newest file) more than a day old removed and 
   relock with changes, E4 judging with `judgeElements`, and the batch stopping for a new prop until it is locked;
   V1 (`voice_not_locked`) before the speaking characters' voices are locked, and the takes' TTS dialogue mixes
   as AI-generated ingredients of the export.
-- **Dialogue** (`dialogue.test.ts`): voices against the mock's ElevenLabs endpoints: design three previews, pick
-  (the saved voice keeps the preview), lock, V2 (`voice_locked` for design, pick and description), relock keeps
-  the version; cloning needs consent; TTS takes (line audio, mix, timings, voice locks, the model conditioned on
-  the mix); the lip-sync pass with `mock-video-lite-v1`; native audio with the speaker check passing and failing
-  (V4); V1 and V6 (relock with another voice marks takes stale, regeneration speaks with the new voice); the
-  Dialogue track and timed captions; dialogue off; a server without TTS (`tts_unavailable`).
+- **Dialogue** (`dialogue.test.ts`): voices against the mock gateway's speech API: design three, pick (nothing more is
+  asked of the gateway), lock, V2 (`voice_locked` for design, pick and description), relock keeps the version; cloning
+  needs consent; the gateway's presets when its model designs no voices, steered by the description; voices the gateway
+  lost (`voice_missing`, the job run once) and replaced; voices made before they came from mm-gateway (not picked, not
+  locked, cast again); TTS takes (line audio, mix, word times, voice locks, the seed, language and model each line was
+  sent with, the video model conditioned on the mix); the lip-sync pass with `mock-video-lite-v1`; native audio with the
+  speaker check passing and failing on the audio-visual model, unverified without one (V4); V1 and V6 (relock with
+  another voice marks takes stale, regeneration speaks with the new voice); the Dialogue track and timed captions;
+  dialogue off; a studio without a speech model (`tts_unavailable`).
 - **Directing** (`directing.test.ts`): moves, lens and aperture in the prompts and `camera_motion`, a fixed seed;
   a generated, verified end frame and an image end frame as `last_frame` (dropped for a model without last
   frames); an image start frame and a pose reference video; resource validation; variations with offset seeds
@@ -792,7 +817,7 @@ when a new stack starts. Specs:
 | `coverage.spec.ts` | (desktop and mobile) the project settings' Coverage controls (a scene's take, the largest punch-in, sharpening, the slow push; the window's controls off for shots one after another) and the review's yardstick (the rubric, each scene's video watched, the watches averaged), saved and read back; a scene made as one master take on the mock's HappyWan: every take's cover on its card, the close shot a window with its rows, *Frame again* to the whole frame cutting a selected take marked *cut again* with no generation; no sideways scroll |
 | `feedback.spec.ts` | (desktop and mobile) the project settings' continuity controls (dialogue level B1, continuity-aware prompts, quality checks, feedback after each export); a story export's feedback on its card (overall score, dimension bars, summary, watched as video on the anchored rubric three times a scene); *Show feedback*: scenes, an issue's *Play from here* seeking the export, a `regenerate_shot` recommendation applied (the shot regenerating, the recommendation marked applied) and another dismissed, the retrospective, the report download; no sideways scroll on phones |
 | `insights.spec.ts` | (desktop and mobile) the Insights view of a generated project: cost (with `RIDEO_PRICES` on the stack) by model and job kind, the story's model calls without a price counted in a warning whose noun and verb agree with the count, times per job kind, take quality, the feedback score and the retrospective; the studio's telemetry reaching `/metrics` (`rideo_web_vitals_seconds`), its request finished, not reported as failed (the `204` read to the end); no sideways scroll on phones |
-| `settings.spec.ts` | (desktop and mobile, each on a studio of its own) without a gateway the dashboard says AI is off; Settings: sections and search, a locked value, the gateway tested, an invalid value refused under its field and its section opened, the gateway saved and applied (the dashboard and the live channel follow without a reload, a film can be started); the text model's API base URL and API key set with the gateway's admin token, registered in the mock gateway (the card says so, the vision card shares the key, **Test** answers), the key replaced and removed; then the gateway cleared again; no horizontal scroll |
+| `settings.spec.ts` | (desktop and mobile, each on a studio of its own) without a gateway the dashboard says AI is off; Settings: sections and search, a locked value, the gateway tested, an invalid value refused under its field and its section opened, the gateway saved and applied (the dashboard and the live channel follow without a reload, a film can be started); the text model's API base URL and API key set with the gateway's admin token, registered in the mock gateway (the card says so, the vision card shares the key, **Test** answers), the key replaced and removed; then the gateway cleared again; the Cast leading an administrator to the dialogue voices' card, their model typed wrong, picked from the gateway's and tested, the Speaker check card leading to the audio-visual model it runs on, the 3D-Editor's model set and tested, a voice designed and locked with them; no horizontal scroll |
 | `browser-storage.spec.ts` | (desktop and mobile, on the studio without WebDAV and gateway) a project kept in IndexedDB with its upload and poster; its project file downloaded; deleted and imported back; imported again as a copy; still there after a reload. Desktop: analysis by rules (the footage's gap in its sound suggested as "Tighten the 2.5s pause"), auto edit and an export rendered in the tab, the export stored in the browser and served by the service worker from IndexedDB |
 | `subpath.spec.ts` | (desktop and mobile) the studio under `/studio` with the prefix kept, under `/rideo` through a prefix-stripping proxy that rewrites `Host` to the studio's address and passes the browser's host and port in `X-Forwarded-Host` only (as Apache httpd does without `ProxyPreserveHost`, in front of the studio or of the nginx location) and under `/mcp`, one of the studio's own paths, through another that passes the browser's `Host` on as it came (as the shipped nginx, Apache httpd and Caddy files do): the bare prefix, the injected `<base>`, the live channel, the `Host` the studio receives, which the embedded WebDAV server's `href` names (a `PROPFIND` of `<base>dav/` with `Depth: 0`: the studio's own address through `/rideo`, the browser's through `/mcp` and at `/studio`) and on the live channel's upgrade (a handshake from the studio's own address answered `hello` through `/rideo` and closed with `4003` through `/mcp`), a project's deep link reloaded, the MCP command, the manifest and the service worker's scope, no request outside the prefix, problems for unknown API routes; a client's `X-Forwarded-Prefix` never re-rooting the studio (`/x/api/health` and `/studio/x/api/health` with the header answer the app's page) and a path the stripping proxy stripped not stripped again (`/rideo/studio/api/health` and `/mcp/mcp/api/health` answer the app's page, `/rideo/api/health` and `/mcp/api/health` the API) |
 | `embed.spec.ts` | (desktop and mobile) a host app built with Vite against `@rideo/web` on another origin: its theme and name, light mode, the host's styles and the studio's kept apart, the browser-storage studio reached across origins (live channel too), hash routes heard by the host, `navigate` and `setTheme` from the host, an upload probed by ffmpeg.wasm loaded from the host's build, the project in the host origin's IndexedDB; browser routing under the host's `/video` without the studio's header (on a phone, nor the Library its More takes from the header) |
@@ -863,7 +888,7 @@ npm run test:e2e:real     # builds the web app, starts mm-gateway in Docker and 
   read-only, so the gateway did not start.
 - **the studio's environment**: the gateway and its key; the vision model as both the language model
   (`RIDEO_LLM_*`: the screenplay, the shot plans) and the vision model (`RIDEO_VISION_*`: attachments, the consistency
-  judge, footage); the image and video models pinned; no speech, effects, embeddings or voice-judge provider.
+  judge, footage); the image and video models pinned; no speech model, audio-visual model, effects or embeddings.
 
 `e2e/real/stack.ts` (Playwright's web server) pulls and starts the gateway image with that configuration, waits for
 `/health`, then starts one studio on the built-in WebDAV server, which logs to `test-results/real/studio.log` (every AI

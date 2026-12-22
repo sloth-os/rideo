@@ -54,6 +54,21 @@
             "minLength": 1,
             "title": "Uri",
             "type": "string"
+          },
+          "words": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SpokenWord"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With `timestamps: word`: each word, timed from the start of the audio. Absent when the provider returned no usable timings.",
+            "title": "Words"
           }
         },
         "required": [
@@ -175,6 +190,19 @@
               }
             ],
             "title": "Speed"
+          },
+          "timestamps": {
+            "anyOf": [
+              {
+                "const": "word",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`word`: the output says when each word is spoken (`outputs[].words`). Only models with `supports_word_timestamps` take it.",
+            "title": "Timestamps"
           },
           "voice": {
             "default": "default",
@@ -396,6 +424,52 @@
         "title": "BackendCredential",
         "type": "object"
       },
+      "BackendModelCatalog": {
+        "additionalProperties": false,
+        "properties": {
+          "models": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "propertyNames": {
+              "enum": [
+                "image",
+                "video",
+                "music",
+                "audio",
+                "transcription"
+              ]
+            },
+            "title": "Models",
+            "type": "object"
+          }
+        },
+        "required": [
+          "models"
+        ],
+        "title": "BackendModelCatalog",
+        "type": "object"
+      },
+      "BackendModelDiscovery": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/DiscoveredModel"
+            },
+            "title": "Data",
+            "type": "array"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "BackendModelDiscovery",
+        "type": "object"
+      },
       "BackendRuntime": {
         "additionalProperties": false,
         "properties": {
@@ -601,6 +675,34 @@
         "title": "Dimensions",
         "type": "object"
       },
+      "DiscoveredModel": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "modalities": {
+            "items": {
+              "enum": [
+                "image",
+                "video",
+                "music",
+                "audio",
+                "transcription"
+              ],
+              "type": "string"
+            },
+            "title": "Modalities",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "DiscoveredModel",
+        "type": "object"
+      },
       "EstimateCandidate": {
         "additionalProperties": true,
         "properties": {
@@ -643,7 +745,7 @@
                 "type": "null"
               }
             ],
-            "description": "Why the candidate is not admissible: limits, retired, max_cost, unpriced or budget.",
+            "description": "Why the candidate is not admissible: limits, retired, max_cost, unpriced, budget or plugin_policy.",
             "title": "Reason"
           }
         },
@@ -696,7 +798,8 @@
               "image",
               "video",
               "music",
-              "audio"
+              "audio",
+              "transcription"
             ],
             "title": "Modality",
             "type": "string"
@@ -723,6 +826,37 @@
           "modality"
         ],
         "title": "EstimateResponse",
+        "type": "object"
+      },
+      "GitHubPluginInstall": {
+        "additionalProperties": false,
+        "properties": {
+          "options": {
+            "$ref": "#/components/schemas/PluginOptions"
+          },
+          "ref": {
+            "default": "HEAD",
+            "description": "Branch, tag or commit to fetch.",
+            "maxLength": 200,
+            "title": "Ref",
+            "type": "string"
+          },
+          "repository": {
+            "description": "HTTPS GitHub repository URL.",
+            "title": "Repository",
+            "type": "string"
+          },
+          "subdirectory": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Subdirectory",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repository"
+        ],
+        "title": "GitHubPluginInstall",
         "type": "object"
       },
       "HealthResponse": {
@@ -1270,6 +1404,53 @@
             "title": "Extra",
             "type": "object"
           },
+          "model_aliases": {
+            "description": "Public alias to active upstream model id, scoped to this backend.",
+            "patternProperties": {
+              "^\\S+$": {
+                "maxLength": 256,
+                "minLength": 1,
+                "pattern": "^\\S+$",
+                "type": "string"
+              }
+            },
+            "propertyNames": {
+              "maxLength": 256,
+              "minLength": 1
+            },
+            "title": "Model Aliases",
+            "type": "object"
+          },
+          "models": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "items": {
+                    "maxLength": 256,
+                    "minLength": 1,
+                    "pattern": "^\\S+$",
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "propertyNames": {
+                  "enum": [
+                    "image",
+                    "video",
+                    "music",
+                    "audio",
+                    "transcription"
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Active model allowlist by modality. Null uses provider defaults; {} disables all models.",
+            "title": "Models"
+          },
           "name": {
             "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
             "title": "Name",
@@ -1430,6 +1611,28 @@
             ],
             "title": "Default Music Tag"
           },
+          "default_transcription_backend": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Transcription Backend"
+          },
+          "default_transcription_tag": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Transcription Tag"
+          },
           "default_video_backend": {
             "anyOf": [
               {
@@ -1495,6 +1698,18 @@
             },
             "title": "Accounts",
             "type": "array"
+          },
+          "auth_plugin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Plugin providing on_backend_request for HTTP proxy authentication.",
+            "title": "Auth Plugin"
           },
           "base_url": {
             "title": "Base Url",
@@ -1645,7 +1860,8 @@
               "video",
               "music",
               "audio",
-              "voice"
+              "voice",
+              "transcription"
             ],
             "title": "Modality",
             "type": "string"
@@ -1706,74 +1922,7 @@
         "title": "ManagedUsage",
         "type": "object"
       },
-      "ManagementConfig-Input": {
-        "additionalProperties": false,
-        "properties": {
-          "backends": {
-            "items": {
-              "$ref": "#/components/schemas/ManagedBackend"
-            },
-            "title": "Backends",
-            "type": "array"
-          },
-          "budget_allow_unpriced": {
-            "default": false,
-            "title": "Budget Allow Unpriced",
-            "type": "boolean"
-          },
-          "catalog_models": {
-            "additionalProperties": true,
-            "title": "Catalog Models",
-            "type": "object"
-          },
-          "keys": {
-            "items": {
-              "$ref": "#/components/schemas/ManagedKey"
-            },
-            "title": "Keys",
-            "type": "array"
-          },
-          "outbound_proxy": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Outbound Proxy"
-          },
-          "proxies": {
-            "items": {
-              "$ref": "#/components/schemas/ManagedProxy"
-            },
-            "title": "Proxies",
-            "type": "array"
-          },
-          "routing_default_optimize": {
-            "default": "balanced",
-            "enum": [
-              "balanced",
-              "cost",
-              "latency"
-            ],
-            "title": "Routing Default Optimize",
-            "type": "string"
-          },
-          "routing_profiles": {
-            "additionalProperties": {
-              "$ref": "#/components/schemas/ManagedRoutingProfile"
-            },
-            "title": "Routing Profiles",
-            "type": "object"
-          }
-        },
-        "required": [],
-        "title": "ManagementConfig",
-        "type": "object"
-      },
-      "ManagementConfig-Output": {
+      "ManagementConfig": {
         "additionalProperties": false,
         "properties": {
           "backends": {
@@ -1844,7 +1993,7 @@
         "additionalProperties": false,
         "properties": {
           "config": {
-            "$ref": "#/components/schemas/ManagementConfig-Output"
+            "$ref": "#/components/schemas/ManagementConfig"
           },
           "persistent": {
             "title": "Persistent",
@@ -2061,7 +2210,8 @@
               "image",
               "video",
               "music",
-              "audio"
+              "audio",
+              "transcription"
             ],
             "title": "Modality",
             "type": "string"
@@ -2099,7 +2249,8 @@
               "image",
               "video",
               "music",
-              "audio"
+              "audio",
+              "transcription"
             ],
             "title": "Modality",
             "type": "string"
@@ -2172,7 +2323,8 @@
               "image",
               "video",
               "music",
-              "audio"
+              "audio",
+              "transcription"
             ],
             "title": "Modality",
             "type": "string"
@@ -2784,6 +2936,382 @@
         "title": "MusicTaskResponse",
         "type": "object"
       },
+      "PluginDiscoveryError": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "title": "Error",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "error"
+        ],
+        "title": "PluginDiscoveryError",
+        "type": "object"
+      },
+      "PluginEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "default": false,
+            "title": "Active",
+            "type": "boolean"
+          },
+          "calls": {
+            "default": 0,
+            "title": "Calls",
+            "type": "integer"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "failures": {
+            "default": 0,
+            "title": "Failures",
+            "type": "integer"
+          },
+          "generation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generation"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "installed": {
+            "default": false,
+            "title": "Installed",
+            "type": "boolean"
+          },
+          "loaded_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loaded At"
+          },
+          "manifest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PluginManifest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "options": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PluginOptions"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "$ref": "#/components/schemas/PluginSource"
+          }
+        },
+        "required": [
+          "id",
+          "source"
+        ],
+        "title": "PluginEntry",
+        "type": "object"
+      },
+      "PluginManifest": {
+        "additionalProperties": false,
+        "properties": {
+          "api_version": {
+            "const": "1",
+            "default": "1",
+            "title": "Api Version",
+            "type": "string"
+          },
+          "author": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Author",
+            "type": "string"
+          },
+          "backend_types": {
+            "description": "Backend types for automatic authentication hooks; * matches all.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Backend Types",
+            "type": "array"
+          },
+          "default_config": {
+            "additionalProperties": true,
+            "title": "Default Config",
+            "type": "object"
+          },
+          "description": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Description",
+            "type": "string"
+          },
+          "homepage": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Homepage"
+          },
+          "hooks": {
+            "items": {
+              "enum": [
+                "on_request",
+                "on_response",
+                "on_response_chunk",
+                "prepare_backend",
+                "on_backend_request",
+                "route"
+              ],
+              "type": "string"
+            },
+            "title": "Hooks",
+            "type": "array"
+          },
+          "id": {
+            "pattern": "^[a-z][a-z0-9_-]{0,63}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "methods": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Methods",
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "paths": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Paths",
+            "type": "array"
+          },
+          "providers": {
+            "description": "New provider types exported by this plugin.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Providers",
+            "type": "array"
+          },
+          "response_body": {
+            "default": "none",
+            "enum": [
+              "none",
+              "json"
+            ],
+            "title": "Response Body",
+            "type": "string"
+          },
+          "version": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "version"
+        ],
+        "title": "PluginManifest",
+        "type": "object"
+      },
+      "PluginOptions": {
+        "additionalProperties": false,
+        "properties": {
+          "config": {
+            "additionalProperties": true,
+            "title": "Config",
+            "type": "object"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "failure_mode": {
+            "default": "closed",
+            "enum": [
+              "closed",
+              "open"
+            ],
+            "title": "Failure Mode",
+            "type": "string"
+          },
+          "order": {
+            "default": 0,
+            "maximum": 10000.0,
+            "minimum": -10000.0,
+            "title": "Order",
+            "type": "integer"
+          },
+          "timeout_ms": {
+            "default": 1000,
+            "maximum": 30000.0,
+            "minimum": 10.0,
+            "title": "Timeout Ms",
+            "type": "integer"
+          }
+        },
+        "required": [],
+        "title": "PluginOptions",
+        "type": "object"
+      },
+      "PluginSource": {
+        "additionalProperties": false,
+        "properties": {
+          "commit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commit"
+          },
+          "kind": {
+            "enum": [
+              "builtin",
+              "local",
+              "github"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "path": {
+            "default": "",
+            "title": "Path",
+            "type": "string"
+          },
+          "ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref"
+          },
+          "repository": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repository"
+          },
+          "subdirectory": {
+            "default": "",
+            "title": "Subdirectory",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "PluginSource",
+        "type": "object"
+      },
+      "PluginStore": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/PluginEntry"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "directory": {
+            "title": "Directory",
+            "type": "string"
+          },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/PluginDiscoveryError"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "persistent": {
+            "title": "Persistent",
+            "type": "boolean"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          },
+          "watching": {
+            "title": "Watching",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "revision",
+          "persistent",
+          "watching",
+          "directory",
+          "data",
+          "errors"
+        ],
+        "title": "PluginStore",
+        "type": "object"
+      },
       "ProblemDetail": {
         "additionalProperties": true,
         "description": "RFC 9457 problem details with stable gateway extensions.",
@@ -2938,6 +3466,42 @@
         "title": "ResourceLinks",
         "type": "object"
       },
+      "RoutingAdjustment": {
+        "additionalProperties": true,
+        "description": "What the backend that served a task could not carry as asked (docs/design/unification.md#best-effort).",
+        "properties": {
+          "action": {
+            "enum": [
+              "merged",
+              "translated",
+              "dropped"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "parameter": {
+            "title": "Parameter",
+            "type": "string"
+          }
+        },
+        "required": [
+          "parameter",
+          "action"
+        ],
+        "title": "RoutingAdjustment",
+        "type": "object"
+      },
       "RoutingDirective": {
         "additionalProperties": false,
         "description": "Steer auto mode: policy, ordering, cost ceiling, fallbacks and budget scope.\n\nSee docs/design/auto-mode.md. Every member is optional.",
@@ -3021,6 +3585,13 @@
         "additionalProperties": true,
         "description": "How auto mode served a task (docs/design/auto-mode.md#fallbacks).",
         "properties": {
+          "adjustments": {
+            "items": {
+              "$ref": "#/components/schemas/RoutingAdjustment"
+            },
+            "title": "Adjustments",
+            "type": "array"
+          },
           "attempts": {
             "default": 1,
             "title": "Attempts",
@@ -3154,6 +3725,31 @@
         "title": "SelectionHealth",
         "type": "object"
       },
+      "SpokenWord": {
+        "additionalProperties": true,
+        "properties": {
+          "end_seconds": {
+            "title": "End Seconds",
+            "type": "number"
+          },
+          "start_seconds": {
+            "title": "Start Seconds",
+            "type": "number"
+          },
+          "text": {
+            "description": "The word as the text writes it, with the punctuation that touches it.",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "start_seconds",
+          "end_seconds"
+        ],
+        "title": "SpokenWord",
+        "type": "object"
+      },
       "TaskError": {
         "additionalProperties": true,
         "properties": {
@@ -3194,6 +3790,484 @@
         "title": "TextInput",
         "type": "object"
       },
+      "TranscriptSegment": {
+        "additionalProperties": true,
+        "properties": {
+          "end_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Seconds"
+          },
+          "speaker": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speaker"
+          },
+          "start_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Seconds"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "TranscriptSegment",
+        "type": "object"
+      },
+      "TranscriptWord": {
+        "additionalProperties": true,
+        "properties": {
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "0-1, where the provider reports it.",
+            "title": "Confidence"
+          },
+          "end_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Seconds"
+          },
+          "speaker": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speaker"
+          },
+          "start_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Seconds"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "TranscriptWord",
+        "type": "object"
+      },
+      "TranscriptionAudioInput": {
+        "additionalProperties": false,
+        "properties": {
+          "duration_seconds": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 86400.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The recording's length in seconds, when known. The gateway measures inline WAV, MP3, FLAC, Ogg and MP4/M4A recordings itself. The length rules out models whose limit it exceeds and prices the estimate; the provider's reported length settles the cost.",
+            "title": "Duration Seconds"
+          },
+          "type": {
+            "const": "audio",
+            "title": "Type",
+            "type": "string"
+          },
+          "uri": {
+            "description": "The recording: an HTTP(S) URL, or a base64 audio (or video) data URI of up to 100 MiB.",
+            "format": "uri",
+            "minLength": 1,
+            "title": "Uri",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "uri"
+        ],
+        "title": "TranscriptionAudioInput",
+        "type": "object"
+      },
+      "TranscriptionOutput": {
+        "additionalProperties": true,
+        "properties": {
+          "duration_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The recording's length.",
+            "title": "Duration Seconds"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The language spoken, as the provider detected or was told.",
+            "title": "Language"
+          },
+          "segments": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TranscriptSegment"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With `timestamps` or `diarization`: the transcript in timed segments.",
+            "title": "Segments"
+          },
+          "text": {
+            "description": "The whole transcript.",
+            "title": "Text",
+            "type": "string"
+          },
+          "words": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TranscriptWord"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With `timestamps: word`: each word, timed.",
+            "title": "Words"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "TranscriptionOutput",
+        "type": "object"
+      },
+      "TranscriptionParameters": {
+        "additionalProperties": false,
+        "properties": {
+          "diarization": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Label each segment (and word) with its speaker (`speaker_0`, `speaker_1`, ...).",
+            "title": "Diarization"
+          },
+          "keyterms": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "pattern": ".*\\S.*",
+                  "type": "string"
+                },
+                "maxItems": 100,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Words and phrases to recognize: names, products, jargon.",
+            "title": "Keyterms"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "description": "ISO 639 language code, optionally with a region (`en`, `en-GB`).",
+                "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The spoken language (`en`, `zh`, `pt-BR`). Omitted, the model detects it.",
+            "title": "Language"
+          },
+          "max_speakers": {
+            "anyOf": [
+              {
+                "maximum": 32.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The most speakers to tell apart; needs `diarization`.",
+            "title": "Max Speakers"
+          },
+          "prompt": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "minLength": 1,
+                "pattern": ".*\\S.*",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Context for the transcript: the topic, names and their spelling, or the style to follow.",
+            "title": "Prompt"
+          },
+          "timestamps": {
+            "anyOf": [
+              {
+                "enum": [
+                  "segment",
+                  "word"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`segment`: the transcript in timed segments; `word`: timed segments and words.",
+            "title": "Timestamps"
+          }
+        },
+        "required": [],
+        "title": "TranscriptionParameters",
+        "type": "object"
+      },
+      "TranscriptionRequest": {
+        "additionalProperties": false,
+        "example": {
+          "input": [
+            {
+              "type": "audio",
+              "uri": "https://cdn.example.test/calls/support-0142.mp3"
+            }
+          ],
+          "model": "gateway-transcription-pro",
+          "parameters": {
+            "diarization": true,
+            "language": "en",
+            "timestamps": "segment"
+          }
+        },
+        "properties": {
+          "input": {
+            "description": "The one recording to transcribe.",
+            "items": {
+              "$ref": "#/components/schemas/TranscriptionAudioInput"
+            },
+            "maxItems": 1,
+            "minItems": 1,
+            "title": "Input",
+            "type": "array"
+          },
+          "metadata": {
+            "additionalProperties": true,
+            "description": "Client-owned metadata returned unchanged with the task.",
+            "title": "Metadata",
+            "type": "object"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Model id returned by GET /v1/models, or omit / set to `auto` to let the gateway auto-route to a backend whose limits fit the request's input (modalities, dimensions, duration, ...).",
+            "title": "Model"
+          },
+          "parameters": {
+            "$ref": "#/components/schemas/TranscriptionParameters"
+          },
+          "routing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoutingDirective"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "input"
+        ],
+        "title": "TranscriptionRequest",
+        "type": "object"
+      },
+      "TranscriptionTaskResponse": {
+        "additionalProperties": true,
+        "properties": {
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskError"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "links": {
+            "$ref": "#/components/schemas/ResourceLinks"
+          },
+          "metadata": {
+            "additionalProperties": true,
+            "title": "Metadata",
+            "type": "object"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "object": {
+            "const": "transcription",
+            "default": "transcription",
+            "title": "Object",
+            "type": "string"
+          },
+          "outputs": {
+            "items": {
+              "$ref": "#/components/schemas/TranscriptionOutput"
+            },
+            "title": "Outputs",
+            "type": "array"
+          },
+          "routing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoutingInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "running",
+              "succeeded",
+              "failed",
+              "cancelled",
+              "expired"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "usage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Usage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "model",
+          "status",
+          "created_at",
+          "links"
+        ],
+        "title": "TranscriptionTaskResponse",
+        "type": "object"
+      },
       "Usage": {
         "additionalProperties": true,
         "description": "Provider-neutral usage fields shared by all three modalities.",
@@ -3214,6 +4288,7 @@
               {
                 "enum": [
                   "provider",
+                  "usage",
                   "estimate"
                 ],
                 "type": "string"
@@ -3222,6 +4297,7 @@
                 "type": "null"
               }
             ],
+            "description": "`provider`: the provider reported the cost; `usage`: what the task reports it made (a video's seconds, and the seconds of input video it read) at the model's list price for its size; `estimate`: the routing estimate.",
             "title": "Cost Source"
           },
           "currency": {
@@ -3257,6 +4333,17 @@
               }
             ],
             "title": "Input Characters"
+          },
+          "input_duration_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input Duration Seconds"
           },
           "input_tokens": {
             "anyOf": [
@@ -3671,6 +4758,22 @@
             ],
             "title": "Negative Prompt"
           },
+          "operation": {
+            "anyOf": [
+              {
+                "enum": [
+                  "generate",
+                  "edit",
+                  "extend"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operation"
+          },
           "seed": {
             "anyOf": [
               {
@@ -3999,6 +5102,116 @@
         "title": "VoiceConsent",
         "type": "object"
       },
+      "VoiceDesignParameters": {
+        "additionalProperties": false,
+        "properties": {
+          "language": {
+            "anyOf": [
+              {
+                "description": "ISO 639 language code, optionally with a region (`en`, `en-GB`).",
+                "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The voice's primary language, where the provider takes one (Gemini, Fish Audio; DashScope: zh or en).",
+            "title": "Language"
+          },
+          "name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": ".*\\S.*",
+            "title": "Name",
+            "type": "string"
+          },
+          "preview_text": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "minLength": 1,
+                "pattern": ".*\\S.*",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the designed voice reads in its preview. MiniMax (up to 500 characters) and DashScope (15-200) require it, ElevenLabs takes 100-1,000 and Fish Audio up to 150 or writes its own, and Gemini writes its own and accepts none.",
+            "title": "Preview Text"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "VoiceDesignParameters",
+        "type": "object"
+      },
+      "VoiceDesignRequest": {
+        "additionalProperties": false,
+        "description": "Create a voice from a description: no recording of a real person, so no consent.",
+        "example": {
+          "input": [
+            {
+              "text": "A calm, warm narrator in her forties with a light British accent, unhurried and reassuring.",
+              "type": "text"
+            }
+          ],
+          "parameters": {
+            "name": "Narrator",
+            "preview_text": "Welcome back. Tonight we follow the river north, to where the old mill still turns."
+          }
+        },
+        "properties": {
+          "input": {
+            "description": "The voice description, in text parts.",
+            "items": {
+              "$ref": "#/components/schemas/TextInput"
+            },
+            "minItems": 1,
+            "title": "Input",
+            "type": "array"
+          },
+          "metadata": {
+            "additionalProperties": true,
+            "description": "Client-owned metadata returned unchanged with the task.",
+            "title": "Metadata",
+            "type": "object"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Model id returned by GET /v1/models, or omit / set to `auto` to let the gateway auto-route to a backend whose limits fit the request's input (modalities, dimensions, duration, ...).",
+            "title": "Model"
+          },
+          "parameters": {
+            "$ref": "#/components/schemas/VoiceDesignParameters"
+          },
+          "routing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoutingDirective"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "input",
+          "parameters"
+        ],
+        "title": "VoiceDesignRequest",
+        "type": "object"
+      },
       "VoiceListResponse": {
         "additionalProperties": true,
         "properties": {
@@ -4037,12 +5250,53 @@
             ],
             "title": "Description"
           },
+          "language": {
+            "anyOf": [
+              {
+                "description": "ISO 639 language code, optionally with a region (`en`, `en-GB`).",
+                "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The language the clone will mostly speak.",
+            "title": "Language"
+          },
           "name": {
             "maxLength": 128,
             "minLength": 1,
             "pattern": ".*\\S.*",
             "title": "Name",
             "type": "string"
+          },
+          "normalize_volume": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Level the sample's loudness before cloning.",
+            "title": "Normalize Volume"
+          },
+          "preview_text": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "minLength": 1,
+                "pattern": ".*\\S.*",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Text the new voice reads once, returned as the voice's `preview` (billed as speech).",
+            "title": "Preview Text"
           },
           "remove_background_noise": {
             "anyOf": [
@@ -4107,7 +5361,8 @@
             "default": "cloned",
             "enum": [
               "preset",
-              "cloned"
+              "cloned",
+              "designed"
             ],
             "title": "Kind",
             "type": "string"
@@ -4140,6 +5395,17 @@
             "default": "voice",
             "title": "Object",
             "type": "string"
+          },
+          "preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AudioOutput"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A short sample of the new voice, when its provider returns one (omitted from lists)."
           },
           "routing": {
             "anyOf": [
@@ -4191,6 +5457,31 @@
       "VoiceSampleInput": {
         "additionalProperties": false,
         "properties": {
+          "role": {
+            "default": "sample",
+            "description": "`sample`: a recording of the speaker to clone. `prompt`: one short extra clip of the same speaker, with its `transcript`, that steers similarity and stability (MiniMax: under 8 s).",
+            "enum": [
+              "sample",
+              "prompt"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "transcript": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "minLength": 1,
+                "pattern": ".*\\S.*",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the clip says. On a `sample`, providers that check it (MiniMax: up to 200 characters) reject a recording whose speech does not match; a `prompt` clip requires it.",
+            "title": "Transcript"
+          },
           "type": {
             "const": "audio",
             "title": "Type",
@@ -4228,7 +5519,7 @@
     }
   },
   "info": {
-    "description": "Provider-neutral image, video, music, speech and voice cloning gateway.",
+    "description": "Provider-neutral image, video, music, speech, voice cloning and transcription gateway.",
     "title": "mm-gateway",
     "version": "0.1.0"
   },
@@ -7706,6 +8997,292 @@
         ]
       }
     },
+    "/v1/management/backend-types/{provider_type}/models": {
+      "get": {
+        "operationId": "getManagementBuiltinModels",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider_type",
+            "required": true,
+            "schema": {
+              "title": "Provider Type",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackendModelCatalog"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Missing API key",
+                    "value": {
+                      "code": "unauthorized",
+                      "detail": "Missing API key. Send an 'Authorization: Bearer <token>' header.",
+                      "instance": "/v1/management/backend-types/{provider_type}/models",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 401,
+                      "title": "Unauthorized",
+                      "type": "urn:mm-gateway:problem:unauthorized"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Missing or unknown API key (unauthorized)."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Unknown task",
+                    "value": {
+                      "code": "task_not_found",
+                      "detail": "image task img_unknown not found",
+                      "instance": "/v1/management/backend-types/{provider_type}/models",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 404,
+                      "title": "Task Not Found",
+                      "type": "urn:mm-gateway:problem:task_not_found"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Model or task not found."
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Validation failed",
+                    "value": {
+                      "code": "validation_error",
+                      "detail": "Request validation failed.",
+                      "errors": [
+                        {
+                          "loc": [
+                            "body",
+                            "model"
+                          ],
+                          "msg": "Field required",
+                          "type": "missing"
+                        }
+                      ],
+                      "instance": "/v1/management/backend-types/{provider_type}/models",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 422,
+                      "title": "Validation Error",
+                      "type": "urn:mm-gateway:problem:validation_error"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Generation service unavailable",
+                    "value": {
+                      "code": "generation_service_unavailable",
+                      "detail": "No generation service is available for this request.",
+                      "instance": "/v1/management/backend-types/{provider_type}/models",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 503,
+                      "title": "Generation Service Unavailable",
+                      "type": "urn:mm-gateway:problem:generation_service_unavailable"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No usable generation service is configured."
+          }
+        },
+        "security": [
+          {
+            "ManagementAuth": []
+          }
+        ],
+        "summary": "Get Builtin Models",
+        "tags": [
+          "management"
+        ]
+      }
+    },
+    "/v1/management/backends/discover-models": {
+      "post": {
+        "description": "Read the draft backend's upstream models API without saving any configuration.",
+        "operationId": "discoverManagementBackendModels",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManagedBackend"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackendModelDiscovery"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Missing API key",
+                    "value": {
+                      "code": "unauthorized",
+                      "detail": "Missing API key. Send an 'Authorization: Bearer <token>' header.",
+                      "instance": "/v1/management/backends/discover-models",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 401,
+                      "title": "Unauthorized",
+                      "type": "urn:mm-gateway:problem:unauthorized"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Missing or unknown API key (unauthorized)."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Unknown task",
+                    "value": {
+                      "code": "task_not_found",
+                      "detail": "image task img_unknown not found",
+                      "instance": "/v1/management/backends/discover-models",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 404,
+                      "title": "Task Not Found",
+                      "type": "urn:mm-gateway:problem:task_not_found"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Model or task not found."
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Validation failed",
+                    "value": {
+                      "code": "validation_error",
+                      "detail": "Request validation failed.",
+                      "errors": [
+                        {
+                          "loc": [
+                            "body",
+                            "model"
+                          ],
+                          "msg": "Field required",
+                          "type": "missing"
+                        }
+                      ],
+                      "instance": "/v1/management/backends/discover-models",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 422,
+                      "title": "Validation Error",
+                      "type": "urn:mm-gateway:problem:validation_error"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Generation service unavailable",
+                    "value": {
+                      "code": "generation_service_unavailable",
+                      "detail": "No generation service is available for this request.",
+                      "instance": "/v1/management/backends/discover-models",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 503,
+                      "title": "Generation Service Unavailable",
+                      "type": "urn:mm-gateway:problem:generation_service_unavailable"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No usable generation service is configured."
+          }
+        },
+        "security": [
+          {
+            "ManagementAuth": []
+          }
+        ],
+        "summary": "Discover Backend Models",
+        "tags": [
+          "management"
+        ]
+      }
+    },
     "/v1/management/backends/{name}": {
       "delete": {
         "operationId": "deleteManagementBackend",
@@ -8233,7 +9810,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ManagementConfig-Input"
+                "$ref": "#/components/schemas/ManagementConfig"
               }
             }
           },
@@ -8890,6 +10467,1058 @@
         ]
       }
     },
+    "/v1/management/plugins": {
+      "get": {
+        "description": "Discover bundled, local and installed GitHub plugins without executing them.",
+        "operationId": "getManagementPluginStore",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginStore"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Missing API key",
+                    "value": {
+                      "code": "unauthorized",
+                      "detail": "Missing API key. Send an 'Authorization: Bearer <token>' header.",
+                      "instance": "/v1/management/plugins",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 401,
+                      "title": "Unauthorized",
+                      "type": "urn:mm-gateway:problem:unauthorized"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Missing or unknown API key (unauthorized)."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Unknown task",
+                    "value": {
+                      "code": "task_not_found",
+                      "detail": "image task img_unknown not found",
+                      "instance": "/v1/management/plugins",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 404,
+                      "title": "Task Not Found",
+                      "type": "urn:mm-gateway:problem:task_not_found"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Model or task not found."
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Validation failed",
+                    "value": {
+                      "code": "validation_error",
+                      "detail": "Request validation failed.",
+                      "errors": [
+                        {
+                          "loc": [
+                            "body",
+                            "model"
+                          ],
+                          "msg": "Field required",
+                          "type": "missing"
+                        }
+                      ],
+                      "instance": "/v1/management/plugins",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 422,
+                      "title": "Validation Error",
+                      "type": "urn:mm-gateway:problem:validation_error"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Request validation failed or a task failed."
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Generation service unavailable",
+                    "value": {
+                      "code": "generation_service_unavailable",
+                      "detail": "No generation service is available for this request.",
+                      "instance": "/v1/management/plugins",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 503,
+                      "title": "Generation Service Unavailable",
+                      "type": "urn:mm-gateway:problem:generation_service_unavailable"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No usable generation service is configured."
+          }
+        },
+        "security": [
+          {
+            "ManagementAuth": []
+          }
+        ],
+        "summary": "Get Store",
+        "tags": [
+          "management"
+        ]
+      }
+    },
+    "/v1/management/plugins/install": {
+      "post": {
+        "description": "Fetch a public GitHub package, validate it, persist and atomically activate it.",
+        "operationId": "installManagementGitHubPlugin",
+        "parameters": [
+          {
+            "description": "Current configuration revision (ETag).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Current configuration revision (ETag).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GitHubPluginInstall"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginStore"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Missing API key",
+                    "value": {
+                      "code": "unauthorized",
+                      "detail": "Missing API key. Send an 'Authorization: Bearer <token>' header.",
+                      "instance": "/v1/management/plugins/install",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 401,
+                      "title": "Unauthorized",
+                      "type": "urn:mm-gateway:problem:unauthorized"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Missing or unknown API key (unauthorized)."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Unknown task",
+                    "value": {
+                      "code": "task_not_found",
+                      "detail": "image task img_unknown not found",
+                      "instance": "/v1/management/plugins/install",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 404,
+                      "title": "Task Not Found",
+                      "type": "urn:mm-gateway:problem:task_not_found"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Model or task not found."
+          },
+          "412": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Configuration changed; reload before saving."
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Validation failed",
+                    "value": {
+                      "code": "validation_error",
+                      "detail": "Request validation failed.",
+                      "errors": [
+                        {
+                          "loc": [
+                            "body",
+                            "model"
+                          ],
+                          "msg": "Field required",
+                          "type": "missing"
+                        }
+                      ],
+                      "instance": "/v1/management/plugins/install",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 422,
+                      "title": "Validation Error",
+                      "type": "urn:mm-gateway:problem:validation_error"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "428": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "A current If-Match revision is required."
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Generation service unavailable",
+                    "value": {
+                      "code": "generation_service_unavailable",
+                      "detail": "No generation service is available for this request.",
+                      "instance": "/v1/management/plugins/install",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 503,
+                      "title": "Generation Service Unavailable",
+                      "type": "urn:mm-gateway:problem:generation_service_unavailable"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No usable generation service is configured."
+          }
+        },
+        "security": [
+          {
+            "ManagementAuth": []
+          }
+        ],
+        "summary": "Install Github",
+        "tags": [
+          "management"
+        ]
+      }
+    },
+    "/v1/management/plugins/{plugin_id}": {
+      "delete": {
+        "description": "Uninstall, releasing old generations after their in-flight requests complete.",
+        "operationId": "deleteManagementPlugin",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plugin_id",
+            "required": true,
+            "schema": {
+              "title": "Plugin Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Current configuration revision (ETag).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Current configuration revision (ETag).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginStore"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Missing API key",
+                    "value": {
+                      "code": "unauthorized",
+                      "detail": "Missing API key. Send an 'Authorization: Bearer <token>' header.",
+                      "instance": "/v1/management/plugins/{plugin_id}",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 401,
+                      "title": "Unauthorized",
+                      "type": "urn:mm-gateway:problem:unauthorized"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Missing or unknown API key (unauthorized)."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Unknown task",
+                    "value": {
+                      "code": "task_not_found",
+                      "detail": "image task img_unknown not found",
+                      "instance": "/v1/management/plugins/{plugin_id}",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 404,
+                      "title": "Task Not Found",
+                      "type": "urn:mm-gateway:problem:task_not_found"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Model or task not found."
+          },
+          "412": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Configuration changed; reload before saving."
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Validation failed",
+                    "value": {
+                      "code": "validation_error",
+                      "detail": "Request validation failed.",
+                      "errors": [
+                        {
+                          "loc": [
+                            "body",
+                            "model"
+                          ],
+                          "msg": "Field required",
+                          "type": "missing"
+                        }
+                      ],
+                      "instance": "/v1/management/plugins/{plugin_id}",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 422,
+                      "title": "Validation Error",
+                      "type": "urn:mm-gateway:problem:validation_error"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "428": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "A current If-Match revision is required."
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Generation service unavailable",
+                    "value": {
+                      "code": "generation_service_unavailable",
+                      "detail": "No generation service is available for this request.",
+                      "instance": "/v1/management/plugins/{plugin_id}",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 503,
+                      "title": "Generation Service Unavailable",
+                      "type": "urn:mm-gateway:problem:generation_service_unavailable"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No usable generation service is configured."
+          }
+        },
+        "security": [
+          {
+            "ManagementAuth": []
+          }
+        ],
+        "summary": "Delete Plugin",
+        "tags": [
+          "management"
+        ]
+      },
+      "put": {
+        "description": "Install a catalog plugin or change its enabled state, config, order or hook policy.",
+        "operationId": "putManagementPlugin",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plugin_id",
+            "required": true,
+            "schema": {
+              "title": "Plugin Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Current configuration revision (ETag).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Current configuration revision (ETag).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PluginOptions"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginStore"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Missing API key",
+                    "value": {
+                      "code": "unauthorized",
+                      "detail": "Missing API key. Send an 'Authorization: Bearer <token>' header.",
+                      "instance": "/v1/management/plugins/{plugin_id}",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 401,
+                      "title": "Unauthorized",
+                      "type": "urn:mm-gateway:problem:unauthorized"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Missing or unknown API key (unauthorized)."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Unknown task",
+                    "value": {
+                      "code": "task_not_found",
+                      "detail": "image task img_unknown not found",
+                      "instance": "/v1/management/plugins/{plugin_id}",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 404,
+                      "title": "Task Not Found",
+                      "type": "urn:mm-gateway:problem:task_not_found"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Model or task not found."
+          },
+          "412": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Configuration changed; reload before saving."
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Validation failed",
+                    "value": {
+                      "code": "validation_error",
+                      "detail": "Request validation failed.",
+                      "errors": [
+                        {
+                          "loc": [
+                            "body",
+                            "model"
+                          ],
+                          "msg": "Field required",
+                          "type": "missing"
+                        }
+                      ],
+                      "instance": "/v1/management/plugins/{plugin_id}",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 422,
+                      "title": "Validation Error",
+                      "type": "urn:mm-gateway:problem:validation_error"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "428": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "A current If-Match revision is required."
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Generation service unavailable",
+                    "value": {
+                      "code": "generation_service_unavailable",
+                      "detail": "No generation service is available for this request.",
+                      "instance": "/v1/management/plugins/{plugin_id}",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 503,
+                      "title": "Generation Service Unavailable",
+                      "type": "urn:mm-gateway:problem:generation_service_unavailable"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No usable generation service is configured."
+          }
+        },
+        "security": [
+          {
+            "ManagementAuth": []
+          }
+        ],
+        "summary": "Put Plugin",
+        "tags": [
+          "management"
+        ]
+      }
+    },
+    "/v1/management/plugins/{plugin_id}/reload": {
+      "post": {
+        "description": "Reload from disk. A failed reload leaves the last working generation active.",
+        "operationId": "reloadManagementPlugin",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plugin_id",
+            "required": true,
+            "schema": {
+              "title": "Plugin Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Current configuration revision (ETag).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Current configuration revision (ETag).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginStore"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Missing API key",
+                    "value": {
+                      "code": "unauthorized",
+                      "detail": "Missing API key. Send an 'Authorization: Bearer <token>' header.",
+                      "instance": "/v1/management/plugins/{plugin_id}/reload",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 401,
+                      "title": "Unauthorized",
+                      "type": "urn:mm-gateway:problem:unauthorized"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Missing or unknown API key (unauthorized)."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Unknown task",
+                    "value": {
+                      "code": "task_not_found",
+                      "detail": "image task img_unknown not found",
+                      "instance": "/v1/management/plugins/{plugin_id}/reload",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 404,
+                      "title": "Task Not Found",
+                      "type": "urn:mm-gateway:problem:task_not_found"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Model or task not found."
+          },
+          "412": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Configuration changed; reload before saving."
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Validation failed",
+                    "value": {
+                      "code": "validation_error",
+                      "detail": "Request validation failed.",
+                      "errors": [
+                        {
+                          "loc": [
+                            "body",
+                            "model"
+                          ],
+                          "msg": "Field required",
+                          "type": "missing"
+                        }
+                      ],
+                      "instance": "/v1/management/plugins/{plugin_id}/reload",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 422,
+                      "title": "Validation Error",
+                      "type": "urn:mm-gateway:problem:validation_error"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "428": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "A current If-Match revision is required."
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Generation service unavailable",
+                    "value": {
+                      "code": "generation_service_unavailable",
+                      "detail": "No generation service is available for this request.",
+                      "instance": "/v1/management/plugins/{plugin_id}/reload",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 503,
+                      "title": "Generation Service Unavailable",
+                      "type": "urn:mm-gateway:problem:generation_service_unavailable"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No usable generation service is configured."
+          }
+        },
+        "security": [
+          {
+            "ManagementAuth": []
+          }
+        ],
+        "summary": "Reload Plugin",
+        "tags": [
+          "management"
+        ]
+      }
+    },
+    "/v1/management/plugins/{plugin_id}/update": {
+      "post": {
+        "description": "Re-fetch the installed GitHub ref and activate it only after validation.",
+        "operationId": "updateManagementGitHubPlugin",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plugin_id",
+            "required": true,
+            "schema": {
+              "title": "Plugin Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Current configuration revision (ETag).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Current configuration revision (ETag).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginStore"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Missing API key",
+                    "value": {
+                      "code": "unauthorized",
+                      "detail": "Missing API key. Send an 'Authorization: Bearer <token>' header.",
+                      "instance": "/v1/management/plugins/{plugin_id}/update",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 401,
+                      "title": "Unauthorized",
+                      "type": "urn:mm-gateway:problem:unauthorized"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Missing or unknown API key (unauthorized)."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Unknown task",
+                    "value": {
+                      "code": "task_not_found",
+                      "detail": "image task img_unknown not found",
+                      "instance": "/v1/management/plugins/{plugin_id}/update",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 404,
+                      "title": "Task Not Found",
+                      "type": "urn:mm-gateway:problem:task_not_found"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Model or task not found."
+          },
+          "412": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Configuration changed; reload before saving."
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Validation failed",
+                    "value": {
+                      "code": "validation_error",
+                      "detail": "Request validation failed.",
+                      "errors": [
+                        {
+                          "loc": [
+                            "body",
+                            "model"
+                          ],
+                          "msg": "Field required",
+                          "type": "missing"
+                        }
+                      ],
+                      "instance": "/v1/management/plugins/{plugin_id}/update",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 422,
+                      "title": "Validation Error",
+                      "type": "urn:mm-gateway:problem:validation_error"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "428": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "A current If-Match revision is required."
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Generation service unavailable",
+                    "value": {
+                      "code": "generation_service_unavailable",
+                      "detail": "No generation service is available for this request.",
+                      "instance": "/v1/management/plugins/{plugin_id}/update",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 503,
+                      "title": "Generation Service Unavailable",
+                      "type": "urn:mm-gateway:problem:generation_service_unavailable"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No usable generation service is configured."
+          }
+        },
+        "security": [
+          {
+            "ManagementAuth": []
+          }
+        ],
+        "summary": "Update Plugin",
+        "tags": [
+          "management"
+        ]
+      }
+    },
     "/v1/management/proxies/{domain}": {
       "delete": {
         "operationId": "deleteManagementProxy",
@@ -9408,7 +12037,8 @@
                     "video",
                     "music",
                     "audio",
-                    "voice"
+                    "voice",
+                    "transcription"
                   ],
                   "type": "string"
                 },
@@ -9783,7 +12413,7 @@
         "operationId": "listModels",
         "parameters": [
           {
-            "description": "Filter models by output modality.",
+            "description": "Filter models by modality (what the model makes; `transcription`: transcripts).",
             "in": "query",
             "name": "modality",
             "required": false,
@@ -9794,7 +12424,8 @@
                     "image",
                     "video",
                     "music",
-                    "audio"
+                    "audio",
+                    "transcription"
                   ],
                   "type": "string"
                 },
@@ -9802,7 +12433,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Filter models by output modality.",
+              "description": "Filter models by modality (what the model makes; `transcription`: transcripts).",
               "title": "Modality"
             }
           },
@@ -10129,7 +12760,7 @@
         "operationId": "listModelLimits",
         "parameters": [
           {
-            "description": "Filter models by output modality.",
+            "description": "Filter models by modality (what the model makes; `transcription`: transcripts).",
             "in": "query",
             "name": "modality",
             "required": false,
@@ -10140,7 +12771,8 @@
                     "image",
                     "video",
                     "music",
-                    "audio"
+                    "audio",
+                    "transcription"
                   ],
                   "type": "string"
                 },
@@ -10148,7 +12780,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Filter models by output modality.",
+              "description": "Filter models by modality (what the model makes; `transcription`: transcripts).",
               "title": "Modality"
             }
           },
@@ -11371,6 +14003,896 @@
         "summary": "Retrieve a music task",
         "tags": [
           "music"
+        ]
+      }
+    },
+    "/v1/transcriptions": {
+      "post": {
+        "operationId": "createTranscription",
+        "parameters": [
+          {
+            "description": "Client-generated key used to safely retry this create request. Reuse with a different body returns 409.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Client-generated key used to safely retry this create request. Reuse with a different body returns 409.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TranscriptionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "created_at": "2026-12-17T12:00:00Z",
+                  "id": "trn_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                  "links": {
+                    "self": "https://gateway.example.test/v1/transcriptions/trn_01HZX4J3K7NQ8X2V9Y6R5W4T3P"
+                  },
+                  "metadata": {},
+                  "model": "gateway-transcription-pro",
+                  "object": "transcription",
+                  "outputs": [],
+                  "status": "pending"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/TranscriptionTaskResponse"
+                }
+              }
+            },
+            "description": "Transcription accepted.",
+            "headers": {
+              "ETag": {
+                "description": "Version identifier for conditional polling.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Idempotency-Replayed": {
+                "description": "true when the response replays an earlier create request.",
+                "schema": {
+                  "type": "boolean"
+                }
+              },
+              "Link": {
+                "description": "Canonical task URL with rel=\"self\".",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Location": {
+                "description": "Canonical URL of the created task resource.",
+                "schema": {
+                  "format": "uri",
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Suggested number of seconds before polling again.",
+                "schema": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Invalid request",
+                    "value": {
+                      "code": "invalid_request_error",
+                      "detail": "The routing profile is unavailable.",
+                      "instance": "/v1/transcriptions",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 400,
+                      "title": "Invalid Request Error",
+                      "type": "urn:mm-gateway:problem:invalid_request_error"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Invalid request (invalid_request_error / unsupported_feature)."
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Missing API key",
+                    "value": {
+                      "code": "unauthorized",
+                      "detail": "Missing API key. Send an 'Authorization: Bearer <token>' header.",
+                      "instance": "/v1/transcriptions",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 401,
+                      "title": "Unauthorized",
+                      "type": "urn:mm-gateway:problem:unauthorized"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Missing or unknown API key (unauthorized)."
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Forbidden",
+                    "value": {
+                      "code": "forbidden",
+                      "detail": "The API key is not allowed to perform this request.",
+                      "instance": "/v1/transcriptions",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 403,
+                      "title": "Forbidden",
+                      "type": "urn:mm-gateway:problem:forbidden"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Key not allowed to perform the request (forbidden)."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Unknown task",
+                    "value": {
+                      "code": "task_not_found",
+                      "detail": "image task img_unknown not found",
+                      "instance": "/v1/transcriptions",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 404,
+                      "title": "Task Not Found",
+                      "type": "urn:mm-gateway:problem:task_not_found"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Model or task not found."
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Idempotency conflict",
+                    "value": {
+                      "code": "idempotency_conflict",
+                      "detail": "The Idempotency-Key was already used with a different request.",
+                      "instance": "/v1/transcriptions",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 409,
+                      "title": "Idempotency Conflict",
+                      "type": "urn:mm-gateway:problem:idempotency_conflict"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Idempotency key conflicts with an earlier request."
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Validation failed",
+                    "value": {
+                      "code": "validation_error",
+                      "detail": "Request validation failed.",
+                      "errors": [
+                        {
+                          "loc": [
+                            "body",
+                            "model"
+                          ],
+                          "msg": "Field required",
+                          "type": "missing"
+                        }
+                      ],
+                      "instance": "/v1/transcriptions",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 422,
+                      "title": "Validation Error",
+                      "type": "urn:mm-gateway:problem:validation_error"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Generation service error",
+                    "value": {
+                      "code": "generation_service_error",
+                      "detail": "The generation service returned an error.",
+                      "instance": "/v1/transcriptions",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 502,
+                      "title": "Generation Service Error",
+                      "type": "urn:mm-gateway:problem:generation_service_error"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Generation service returned an error."
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Generation service unavailable",
+                    "value": {
+                      "code": "generation_service_unavailable",
+                      "detail": "No generation service is available for this request.",
+                      "instance": "/v1/transcriptions",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 503,
+                      "title": "Generation Service Unavailable",
+                      "type": "urn:mm-gateway:problem:generation_service_unavailable"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No usable generation service is configured."
+          },
+          "504": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Generation service timeout",
+                    "value": {
+                      "code": "generation_service_timeout",
+                      "detail": "The generation service timed out.",
+                      "instance": "/v1/transcriptions",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 504,
+                      "title": "Generation Service Timeout",
+                      "type": "urn:mm-gateway:problem:generation_service_timeout"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Generation service timed out."
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Create a transcription task",
+        "tags": [
+          "transcription"
+        ]
+      }
+    },
+    "/v1/transcriptions/estimate": {
+      "post": {
+        "operationId": "estimateTranscription",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TranscriptionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EstimateResponse"
+                }
+              }
+            },
+            "description": "How auto mode would route the request, and its estimated cost."
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Invalid request",
+                    "value": {
+                      "code": "invalid_request_error",
+                      "detail": "The routing profile is unavailable.",
+                      "instance": "/v1/transcriptions/estimate",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 400,
+                      "title": "Invalid Request Error",
+                      "type": "urn:mm-gateway:problem:invalid_request_error"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Invalid request (invalid_request_error / unsupported_feature)."
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Missing API key",
+                    "value": {
+                      "code": "unauthorized",
+                      "detail": "Missing API key. Send an 'Authorization: Bearer <token>' header.",
+                      "instance": "/v1/transcriptions/estimate",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 401,
+                      "title": "Unauthorized",
+                      "type": "urn:mm-gateway:problem:unauthorized"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Missing or unknown API key (unauthorized)."
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Forbidden",
+                    "value": {
+                      "code": "forbidden",
+                      "detail": "The API key is not allowed to perform this request.",
+                      "instance": "/v1/transcriptions/estimate",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 403,
+                      "title": "Forbidden",
+                      "type": "urn:mm-gateway:problem:forbidden"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Key not allowed to perform the request (forbidden)."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Unknown task",
+                    "value": {
+                      "code": "task_not_found",
+                      "detail": "image task img_unknown not found",
+                      "instance": "/v1/transcriptions/estimate",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 404,
+                      "title": "Task Not Found",
+                      "type": "urn:mm-gateway:problem:task_not_found"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Model or task not found."
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Validation failed",
+                    "value": {
+                      "code": "validation_error",
+                      "detail": "Request validation failed.",
+                      "errors": [
+                        {
+                          "loc": [
+                            "body",
+                            "model"
+                          ],
+                          "msg": "Field required",
+                          "type": "missing"
+                        }
+                      ],
+                      "instance": "/v1/transcriptions/estimate",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 422,
+                      "title": "Validation Error",
+                      "type": "urn:mm-gateway:problem:validation_error"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Generation service error",
+                    "value": {
+                      "code": "generation_service_error",
+                      "detail": "The generation service returned an error.",
+                      "instance": "/v1/transcriptions/estimate",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 502,
+                      "title": "Generation Service Error",
+                      "type": "urn:mm-gateway:problem:generation_service_error"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Generation service returned an error."
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Generation service unavailable",
+                    "value": {
+                      "code": "generation_service_unavailable",
+                      "detail": "No generation service is available for this request.",
+                      "instance": "/v1/transcriptions/estimate",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 503,
+                      "title": "Generation Service Unavailable",
+                      "type": "urn:mm-gateway:problem:generation_service_unavailable"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No usable generation service is configured."
+          },
+          "504": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Generation service timeout",
+                    "value": {
+                      "code": "generation_service_timeout",
+                      "detail": "The generation service timed out.",
+                      "instance": "/v1/transcriptions/estimate",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 504,
+                      "title": "Generation Service Timeout",
+                      "type": "urn:mm-gateway:problem:generation_service_timeout"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Generation service timed out."
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Estimate a transcription request",
+        "tags": [
+          "transcription"
+        ]
+      }
+    },
+    "/v1/transcriptions/{transcription_id}": {
+      "get": {
+        "operationId": "getTranscription",
+        "parameters": [
+          {
+            "description": "Opaque transcription id.",
+            "in": "path",
+            "name": "transcription_id",
+            "required": true,
+            "schema": {
+              "description": "Opaque transcription id.",
+              "title": "Transcription Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Previously returned ETag; unchanged resources return 304.",
+            "in": "header",
+            "name": "If-None-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Previously returned ETag; unchanged resources return 304.",
+              "title": "If-None-Match"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "completed_at": "2026-12-17T12:00:03Z",
+                  "created_at": "2026-12-17T12:00:00Z",
+                  "id": "trn_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                  "links": {
+                    "self": "https://gateway.example.test/v1/transcriptions/trn_01HZX4J3K7NQ8X2V9Y6R5W4T3P"
+                  },
+                  "metadata": {},
+                  "model": "gateway-transcription-pro",
+                  "object": "transcription",
+                  "outputs": [
+                    {
+                      "duration_seconds": 4.2,
+                      "language": "en",
+                      "segments": [
+                        {
+                          "end_seconds": 2.1,
+                          "speaker": "speaker_0",
+                          "start_seconds": 0.0,
+                          "text": "Thanks for calling. How can I help?"
+                        },
+                        {
+                          "end_seconds": 4.2,
+                          "speaker": "speaker_1",
+                          "start_seconds": 2.4,
+                          "text": "My order hasn't arrived."
+                        }
+                      ],
+                      "text": "Thanks for calling. How can I help?\nMy order hasn't arrived."
+                    }
+                  ],
+                  "status": "succeeded",
+                  "usage": {
+                    "cost": 0.000315,
+                    "cost_source": "usage",
+                    "currency": "USD",
+                    "input_duration_seconds": 4.2
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/TranscriptionTaskResponse"
+                }
+              }
+            },
+            "description": "Current transcription state.",
+            "headers": {
+              "ETag": {
+                "description": "Version identifier for conditional polling.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Link": {
+                "description": "Canonical task URL with rel=\"self\".",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Suggested number of seconds before polling again.",
+                "schema": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Unchanged transcription."
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Invalid request",
+                    "value": {
+                      "code": "invalid_request_error",
+                      "detail": "The routing profile is unavailable.",
+                      "instance": "/v1/transcriptions/{transcription_id}",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 400,
+                      "title": "Invalid Request Error",
+                      "type": "urn:mm-gateway:problem:invalid_request_error"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Invalid request (invalid_request_error / unsupported_feature)."
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Missing API key",
+                    "value": {
+                      "code": "unauthorized",
+                      "detail": "Missing API key. Send an 'Authorization: Bearer <token>' header.",
+                      "instance": "/v1/transcriptions/{transcription_id}",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 401,
+                      "title": "Unauthorized",
+                      "type": "urn:mm-gateway:problem:unauthorized"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Missing or unknown API key (unauthorized)."
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Forbidden",
+                    "value": {
+                      "code": "forbidden",
+                      "detail": "The API key is not allowed to perform this request.",
+                      "instance": "/v1/transcriptions/{transcription_id}",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 403,
+                      "title": "Forbidden",
+                      "type": "urn:mm-gateway:problem:forbidden"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Key not allowed to perform the request (forbidden)."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Unknown task",
+                    "value": {
+                      "code": "task_not_found",
+                      "detail": "image task img_unknown not found",
+                      "instance": "/v1/transcriptions/{transcription_id}",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 404,
+                      "title": "Task Not Found",
+                      "type": "urn:mm-gateway:problem:task_not_found"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Model or task not found."
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Validation failed",
+                    "value": {
+                      "code": "validation_error",
+                      "detail": "Request validation failed.",
+                      "errors": [
+                        {
+                          "loc": [
+                            "body",
+                            "model"
+                          ],
+                          "msg": "Field required",
+                          "type": "missing"
+                        }
+                      ],
+                      "instance": "/v1/transcriptions/{transcription_id}",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 422,
+                      "title": "Validation Error",
+                      "type": "urn:mm-gateway:problem:validation_error"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Generation service error",
+                    "value": {
+                      "code": "generation_service_error",
+                      "detail": "The generation service returned an error.",
+                      "instance": "/v1/transcriptions/{transcription_id}",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 502,
+                      "title": "Generation Service Error",
+                      "type": "urn:mm-gateway:problem:generation_service_error"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Generation service returned an error."
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Generation service unavailable",
+                    "value": {
+                      "code": "generation_service_unavailable",
+                      "detail": "No generation service is available for this request.",
+                      "instance": "/v1/transcriptions/{transcription_id}",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 503,
+                      "title": "Generation Service Unavailable",
+                      "type": "urn:mm-gateway:problem:generation_service_unavailable"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No usable generation service is configured."
+          },
+          "504": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Generation service timeout",
+                    "value": {
+                      "code": "generation_service_timeout",
+                      "detail": "The generation service timed out.",
+                      "instance": "/v1/transcriptions/{transcription_id}",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 504,
+                      "title": "Generation Service Timeout",
+                      "type": "urn:mm-gateway:problem:generation_service_timeout"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Generation service timed out."
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Retrieve a transcription task",
+        "tags": [
+          "transcription"
         ]
       }
     },
@@ -13075,6 +16597,562 @@
         ]
       }
     },
+    "/v1/voices/designs": {
+      "post": {
+        "operationId": "createVoiceDesign",
+        "parameters": [
+          {
+            "description": "Client-generated key used to safely retry this create request. Reuse with a different body returns 409.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Client-generated key used to safely retry this create request. Reuse with a different body returns 409.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoiceDesignRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceResponse"
+                }
+              }
+            },
+            "description": "Voice design accepted.",
+            "headers": {
+              "ETag": {
+                "description": "Version identifier for conditional polling.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Idempotency-Replayed": {
+                "description": "true when the response replays an earlier create request.",
+                "schema": {
+                  "type": "boolean"
+                }
+              },
+              "Link": {
+                "description": "Canonical task URL with rel=\"self\".",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Location": {
+                "description": "Canonical URL of the created task resource.",
+                "schema": {
+                  "format": "uri",
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Suggested number of seconds before polling again.",
+                "schema": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Invalid request",
+                    "value": {
+                      "code": "invalid_request_error",
+                      "detail": "The routing profile is unavailable.",
+                      "instance": "/v1/voices/designs",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 400,
+                      "title": "Invalid Request Error",
+                      "type": "urn:mm-gateway:problem:invalid_request_error"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Invalid request (invalid_request_error / unsupported_feature)."
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Missing API key",
+                    "value": {
+                      "code": "unauthorized",
+                      "detail": "Missing API key. Send an 'Authorization: Bearer <token>' header.",
+                      "instance": "/v1/voices/designs",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 401,
+                      "title": "Unauthorized",
+                      "type": "urn:mm-gateway:problem:unauthorized"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Missing or unknown API key (unauthorized)."
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Forbidden",
+                    "value": {
+                      "code": "forbidden",
+                      "detail": "The API key is not allowed to perform this request.",
+                      "instance": "/v1/voices/designs",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 403,
+                      "title": "Forbidden",
+                      "type": "urn:mm-gateway:problem:forbidden"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Key not allowed to perform the request (forbidden)."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Unknown task",
+                    "value": {
+                      "code": "task_not_found",
+                      "detail": "image task img_unknown not found",
+                      "instance": "/v1/voices/designs",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 404,
+                      "title": "Task Not Found",
+                      "type": "urn:mm-gateway:problem:task_not_found"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Model or task not found."
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Idempotency conflict",
+                    "value": {
+                      "code": "idempotency_conflict",
+                      "detail": "The Idempotency-Key was already used with a different request.",
+                      "instance": "/v1/voices/designs",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 409,
+                      "title": "Idempotency Conflict",
+                      "type": "urn:mm-gateway:problem:idempotency_conflict"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Idempotency key conflicts with an earlier request."
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Validation failed",
+                    "value": {
+                      "code": "validation_error",
+                      "detail": "Request validation failed.",
+                      "errors": [
+                        {
+                          "loc": [
+                            "body",
+                            "model"
+                          ],
+                          "msg": "Field required",
+                          "type": "missing"
+                        }
+                      ],
+                      "instance": "/v1/voices/designs",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 422,
+                      "title": "Validation Error",
+                      "type": "urn:mm-gateway:problem:validation_error"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Generation service error",
+                    "value": {
+                      "code": "generation_service_error",
+                      "detail": "The generation service returned an error.",
+                      "instance": "/v1/voices/designs",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 502,
+                      "title": "Generation Service Error",
+                      "type": "urn:mm-gateway:problem:generation_service_error"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Generation service returned an error."
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Generation service unavailable",
+                    "value": {
+                      "code": "generation_service_unavailable",
+                      "detail": "No generation service is available for this request.",
+                      "instance": "/v1/voices/designs",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 503,
+                      "title": "Generation Service Unavailable",
+                      "type": "urn:mm-gateway:problem:generation_service_unavailable"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No usable generation service is configured."
+          },
+          "504": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Generation service timeout",
+                    "value": {
+                      "code": "generation_service_timeout",
+                      "detail": "The generation service timed out.",
+                      "instance": "/v1/voices/designs",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 504,
+                      "title": "Generation Service Timeout",
+                      "type": "urn:mm-gateway:problem:generation_service_timeout"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Generation service timed out."
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Design a reusable voice from a description",
+        "tags": [
+          "audio"
+        ]
+      }
+    },
+    "/v1/voices/designs/estimate": {
+      "post": {
+        "operationId": "estimateVoiceDesign",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoiceDesignRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EstimateResponse"
+                }
+              }
+            },
+            "description": "How auto mode would route the request, and its estimated cost."
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Invalid request",
+                    "value": {
+                      "code": "invalid_request_error",
+                      "detail": "The routing profile is unavailable.",
+                      "instance": "/v1/voices/designs/estimate",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 400,
+                      "title": "Invalid Request Error",
+                      "type": "urn:mm-gateway:problem:invalid_request_error"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Invalid request (invalid_request_error / unsupported_feature)."
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Missing API key",
+                    "value": {
+                      "code": "unauthorized",
+                      "detail": "Missing API key. Send an 'Authorization: Bearer <token>' header.",
+                      "instance": "/v1/voices/designs/estimate",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 401,
+                      "title": "Unauthorized",
+                      "type": "urn:mm-gateway:problem:unauthorized"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Missing or unknown API key (unauthorized)."
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Forbidden",
+                    "value": {
+                      "code": "forbidden",
+                      "detail": "The API key is not allowed to perform this request.",
+                      "instance": "/v1/voices/designs/estimate",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 403,
+                      "title": "Forbidden",
+                      "type": "urn:mm-gateway:problem:forbidden"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Key not allowed to perform the request (forbidden)."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Unknown task",
+                    "value": {
+                      "code": "task_not_found",
+                      "detail": "image task img_unknown not found",
+                      "instance": "/v1/voices/designs/estimate",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 404,
+                      "title": "Task Not Found",
+                      "type": "urn:mm-gateway:problem:task_not_found"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Model or task not found."
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Validation failed",
+                    "value": {
+                      "code": "validation_error",
+                      "detail": "Request validation failed.",
+                      "errors": [
+                        {
+                          "loc": [
+                            "body",
+                            "model"
+                          ],
+                          "msg": "Field required",
+                          "type": "missing"
+                        }
+                      ],
+                      "instance": "/v1/voices/designs/estimate",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 422,
+                      "title": "Validation Error",
+                      "type": "urn:mm-gateway:problem:validation_error"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Generation service error",
+                    "value": {
+                      "code": "generation_service_error",
+                      "detail": "The generation service returned an error.",
+                      "instance": "/v1/voices/designs/estimate",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 502,
+                      "title": "Generation Service Error",
+                      "type": "urn:mm-gateway:problem:generation_service_error"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Generation service returned an error."
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Generation service unavailable",
+                    "value": {
+                      "code": "generation_service_unavailable",
+                      "detail": "No generation service is available for this request.",
+                      "instance": "/v1/voices/designs/estimate",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 503,
+                      "title": "Generation Service Unavailable",
+                      "type": "urn:mm-gateway:problem:generation_service_unavailable"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No usable generation service is configured."
+          },
+          "504": {
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "error": {
+                    "summary": "Generation service timeout",
+                    "value": {
+                      "code": "generation_service_timeout",
+                      "detail": "The generation service timed out.",
+                      "instance": "/v1/voices/designs/estimate",
+                      "request_id": "req_01HZX4J3K7NQ8X2V9Y6R5W4T3P",
+                      "status": 504,
+                      "title": "Generation Service Timeout",
+                      "type": "urn:mm-gateway:problem:generation_service_timeout"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Generation service timed out."
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Estimate voice design",
+        "tags": [
+          "audio"
+        ]
+      }
+    },
     "/v1/voices/estimate": {
       "post": {
         "operationId": "estimateVoice",
@@ -13590,7 +17668,7 @@
             "BearerAuth": []
           }
         ],
-        "summary": "Retrieve a voice or clone task",
+        "summary": "Retrieve a voice, or its clone or design task",
         "tags": [
           "audio"
         ]

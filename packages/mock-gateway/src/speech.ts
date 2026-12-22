@@ -6,23 +6,19 @@ import { multipartFile, type ProxyResponse } from './llm';
 import { runFfmpeg } from './media';
 
 /**
- * Mock speech (docs/design/dialogue.md#mock-gateway): every voice has a signature pitch that is written into its id
- * (`gv217x…` previews, `mv217x…` saved and cloned voices); speech is a syllable-modulated tone at that pitch
- * whose length follows the text. The mock speaker check compares pitches.
+ * How the mock sounds (docs/design/dialogue.md#mock-gateway): every voice has a signature pitch, written into the id of
+ * a designed or cloned voice (`voice_217x…`) and fixed for a preset; speech is a syllable-modulated tone at that pitch
+ * whose length follows the text. The mock speaker check compares pitches. The speech API itself is in `voices.ts`.
  */
 
-const OPENAI_PITCH: Record<string, number> = {
-  alloy: 190,
-  ash: 128,
-  ballad: 150,
-  coral: 232,
-  echo: 140,
-  fable: 205,
-  nova: 255,
-  onyx: 112,
-  sage: 215,
-  shimmer: 270,
-  verse: 165,
+/** The preset voices and their pitches. */
+export const PRESET_PITCH: Record<string, number> = {
+  default: 180,
+  alto: 232,
+  baritone: 128,
+  bass: 112,
+  soprano: 270,
+  tenor: 150,
 };
 
 function hash(text: string): string {
@@ -35,16 +31,21 @@ export function pitchFor(seed: string): number {
 }
 
 export function pitchOfVoice(voiceId: string): number {
-  const m = /^[gm]v(\d{2,3})x/.exec(voiceId);
+  const m = /^voice_(\d{2,3})x/.exec(voiceId);
   if (m) return Number(m[1]);
-  return OPENAI_PITCH[voiceId] ?? pitchFor(voiceId);
+  return PRESET_PITCH[voiceId] ?? pitchFor(voiceId);
 }
 
 export function speechDuration(text: string): number {
   return Math.min(12, Math.max(0.8, 0.25 + text.length * 0.05));
 }
 
-async function tone(dir: string, pitch: number, durationSec: number, format: 'mp3' | 'wav'): Promise<Buffer> {
+export async function tone(
+  dir: string,
+  pitch: number,
+  durationSec: number,
+  format: 'mp3' | 'wav',
+): Promise<Buffer> {
   const out = join(dir, `speech-${randomBytes(6).toString('hex')}.${format}`);
   const d = Math.round(durationSec * 1000) / 1000;
   const expr = `0.4*sin(2*PI*${pitch}*t)*(0.55+0.45*sin(2*PI*3.5*t))`;
@@ -90,7 +91,6 @@ async function noise(dir: string, durationSec: number): Promise<Buffer> {
   }
 }
 
-/** Decodes any audio (or video with sound) to 16 kHz mono WAV. */
 /** The mock voice isolator: the voice band of the upload, 25 ms late, as MP3. */
 async function isolate(dir: string, data: Buffer): Promise<Buffer> {
   const id = randomBytes(6).toString('hex');
@@ -109,6 +109,7 @@ async function isolate(dir: string, data: Buffer): Promise<Buffer> {
   }
 }
 
+/** Decodes any audio (or video with sound) to 16 kHz mono WAV. */
 export async function toWav(dir: string, data: Buffer): Promise<Buffer> {
   const id = randomBytes(6).toString('hex');
   const src = join(dir, `in-${id}`);
@@ -177,76 +178,14 @@ const json = (payload: unknown, status = 200): ProxyResponse => ({
   body: JSON.stringify(payload),
 });
 
-/** ElevenLabs and OpenAI speech endpoints under the mock proxy; null for other paths. */
-export async function handleSpeech(
+/** ElevenLabs' sound effects and voice isolation under the mock proxy; null for other paths. */
+export async function handleSound(
   path: string,
   body: unknown,
   contentType: string,
   dir: string,
 ): Promise<ProxyResponse | null> {
   const b = (body && typeof body === 'object' && !Buffer.isBuffer(body) ? body : {}) as Record<string, any>;
-  if (/^v1\/text-to-voice\/design/.test(path)) {
-    const description = String(b.voice_description ?? '');
-    if (description.length < 20)
-      return json({ detail: { status: 'invalid', message: 'voice_description is too short' } }, 422);
-    const text = String(b.text ?? 'Hello, this is my voice. I will tell you a story tonight.');
-    const previews = [];
-    for (let i = 0; i < 3; i++) {
-      const pitch = pitchFor(`${description}:${b.seed ?? 0}:${i}`);
-      const id = `gv${pitch}x${hash(`${description}:${b.seed}:${i}`).slice(0, 10)}`;
-      const duration = Math.min(4, speechDuration(text));
-      previews.push({
-        audio_base_64: (await tone(dir, pitch, duration, 'mp3')).toString('base64'),
-        generated_voice_id: id,
-        media_type: 'audio/mpeg',
-        duration_secs: duration,
-        language: 'en',
-      });
-    }
-    return json({ previews, text });
-  }
-  if (/^v1\/text-to-voice\/?$/.test(path)) {
-    const generated = String(b.generated_voice_id ?? '');
-    if (!b.voice_name || !generated)
-      return json({ detail: { message: 'voice_name and generated_voice_id' } }, 422);
-    return json({
-      voice_id: `mv${pitchOfVoice(generated)}x${hash(generated).slice(0, 10)}`,
-      name: b.voice_name,
-    });
-  }
-  if (/^v1\/voices\/add$/.test(path)) {
-    const file = Buffer.isBuffer(body) ? multipartFile(body, contentType, 'files') : null;
-    if (!file) return json({ detail: { message: 'files is required' } }, 422);
-    let pitch = 200;
-    try {
-      pitch = Math.round(dominantPitch(await toWav(dir, file)) ?? 200);
-    } catch {
-      // not decodable: keep the default pitch
-    }
-    pitch = Math.max(60, Math.min(999, pitch));
-    return json({
-      voice_id: `mv${pitch}x${hash(file.toString('base64')).slice(0, 10)}`,
-      requires_verification: false,
-    });
-  }
-  const tts = /^v1\/text-to-speech\/([^/]+)\/with-timestamps$/.exec(path);
-  if (tts) {
-    const text = String(b.text ?? '');
-    if (!text) return json({ detail: { message: 'text is required' } }, 422);
-    const voiceId = decodeURIComponent(tts[1]!);
-    const duration = speechDuration(text);
-    const audio = await tone(dir, pitchOfVoice(voiceId), duration, 'mp3');
-    const chars = [...text];
-    const step = (duration - 0.2) / chars.length;
-    const starts = chars.map((_, i) => Math.round((0.1 + i * step) * 1000) / 1000);
-    const ends = chars.map((_, i) => Math.round((0.1 + (i + 1) * step) * 1000) / 1000);
-    const alignment = {
-      characters: chars,
-      character_start_times_seconds: starts,
-      character_end_times_seconds: ends,
-    };
-    return json({ audio_base64: audio.toString('base64'), alignment, normalized_alignment: alignment });
-  }
   if (/^v1\/audio-isolation$/.test(path)) {
     // Voice isolation (docs/design/audio-editing.md#mock-gateway): the upload band-limited to 200–4,000 Hz and 25 ms
     // late, as an MP3 without its delay header would be, so tests hear what was removed and prove the alignment.
@@ -264,16 +203,6 @@ export async function handleSpeech(
     if (!text) return json({ detail: { message: 'text is required' } }, 422);
     const duration = Math.min(30, Math.max(0.5, Number(b.duration_seconds ?? 2) || 2));
     return { status: 200, headers: { 'content-type': 'audio/mpeg' }, body: await noise(dir, duration) };
-  }
-  if (/^v1\/audio\/speech$/.test(path)) {
-    const text = String(b.input ?? '');
-    if (!text || !b.voice) return json({ error: { message: 'input and voice are required' } }, 400);
-    const format = b.response_format === 'wav' ? 'wav' : 'mp3';
-    return {
-      status: 200,
-      headers: { 'content-type': format === 'wav' ? 'audio/wav' : 'audio/mpeg' },
-      body: await tone(dir, pitchOfVoice(String(b.voice)), speechDuration(text), format),
-    };
   }
   return null;
 }

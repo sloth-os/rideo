@@ -31,8 +31,9 @@ Errors are RFC 9457 problem details (`application/problem+json`) with a stable `
 | `element_locked` | 409 | E2: edit a locked element |
 | `voice_not_locked` | 409 | V1 precondition: a speaker of the shot has no locked voice ([dialogue](../design/dialogue.md)) |
 | `voice_locked` | 409 | V2: change a locked voice |
+| `voice_missing` | 409 | mm-gateway does not have a character's voice any more, or another API key made it: design or clone it again ([dialogue](../design/dialogue.md#the-speech-model)) |
 | `board_unapprovable` | 409 | approving a storyboard frame that is missing, failed, stale or outdated ([storyboard](../design/storyboard.md)) |
-| `tts_unavailable` | 422 | voices or TTS dialogue without a TTS provider on the server (or cloning with one that cannot clone) |
+| `tts_unavailable` | 422 | voices or TTS dialogue on a server without a speech model (`RIDEO_TTS_MODEL`), or cloning with models that cannot clone |
 | `localization_incomplete` | 409 | a language variant or translated subtitles while a line of the cut has no current translation, or (dubbed) a speaking take has no current dub |
 | `sfx_unavailable` | 422 | sound effects without a sound-effects provider on the server (`RIDEO_SFX_PROVIDER`) |
 | `segmentation_unavailable` | 422 | Remove the background without a segmentation model on the gateway (`supports_segmentation`), or with `settings.models.segment: "off"` ([editor](../design/editor.md#segmentation-masks-remove-the-background)) |
@@ -75,10 +76,11 @@ Administrators only: the studio principal (no accounts, or the studio token) and
 
 | Method | Path | Body | Result |
 |---|---|---|---|
-| GET | `/api/settings` | – | `SettingsView`: `{fields: {<ENV_NAME>: {value, source, locked, set}}, storage, gateway, endpoints: {<endpoint>: {on, provider, url, domain, model, key, keyFrom, proxy, detail}}, proxySync: {status, at, code, detail}, updatedAt, updatedBy, error, runningJobs}`; secrets (gateway keys and every API key among them) have `value: null` |
+| GET | `/api/settings` | – | `SettingsView`: `{fields: {<ENV_NAME>: {value, source, locked, set}}, storage, gateway, endpoints: {<endpoint>: {on, provider, url, domain, model, key, keyFrom, proxy, detail}}, gatewayModels: {tts: {on, model, state, models, detail}}, proxySync: {status, at, code, detail}, updatedAt, updatedBy, error, runningJobs}`; secrets (gateway keys and every API key among them) have `value: null` |
 | PUT | `/api/settings` | `{values: {<ENV_NAME>: string \| null}}` | the new view with `{applied, changed}`; applied at once (the studio's services reload, then the API keys are registered in mm-gateway, waited for up to 20 s); `409 setting_locked`, `422 validation_error` with `errors[{path: <ENV_NAME>, message}]`, or 422 when the studio could not start with them (rolled back) |
 | POST | `/api/settings/test` | `{target: "webdav" \| "gateway", values}` | `{ok, detail, models?}`; nothing is saved |
-| POST | `/api/settings/test` | `{target: "llm" \| "vision" \| "omni" \| "stt" \| "embeddings" \| "tts" \| "sfx" \| "voiceJudge"}` | `{ok, detail, latencyMs}`: the smallest real call to that endpoint through the gateway proxy, with the saved settings ([endpoint tests](../design/settings.md#endpoint-status-and-tests)) |
+| POST | `/api/settings/test` | `{target: "llm" \| "vision" \| "omni" \| "desk" \| "stt" \| "embeddings" \| "sfx" \| "soundLibrary" \| "llmFallback" \| "visionFallback" \| "omniFallback"}` | `{ok, detail, latencyMs}`: the smallest real call to that endpoint through the gateway proxy, with the saved settings ([endpoint tests](../design/settings.md#endpoint-status-and-tests)) |
+| POST | `/api/settings/test` | `{target: "tts"}` | `{ok, detail, latencyMs}`: one word spoken by the dialogue voices' model through the gateway's speech API, and what that model can do ([gateway models](../design/settings.md#gateway-models)) |
 
 ## Browser storage
 

@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   type Actor,
@@ -6,11 +7,15 @@ import {
   canonicalJson,
   dialogueMode,
   docPath,
+  GATEWAY_VOICES,
   type Job,
+  newId,
   type Voice,
   voiceOf,
+  voiceProblem,
+  voiceSpeakable,
 } from '@rideo/shared';
-import type { TtsClient } from '../ai/tts';
+import type { SpeechClient } from '../ai/speech';
 import { AppError, invalid, notFound } from '../errors';
 import { sha256 } from '../util/crypto';
 import { Service } from './base';
@@ -28,16 +33,21 @@ export function voiceIdentityHash(v: Voice): string {
   );
 }
 
+/** What a clone is made from: the start of the recording, as every provider takes it (MiniMax up to 5 minutes). */
+const RECORDING_SEC = 290;
+/** The voice's sample: the reference audio of native takes and the speaker check's reference. */
+const SAMPLE_SEC = 20;
+
 const voiceLocked = (c: Character) =>
   new AppError('voice_locked', `${c.name}'s voice is locked; unlock the voice before changing it (rule V2)`);
 
 /** Character voices (docs/design/dialogue.md#voice-of-a-character): design, pick, clone, lock. */
 export class VoiceService extends Service {
-  tts(): TtsClient {
+  tts(): SpeechClient {
     if (!this.deps.tts)
       throw new AppError(
         'tts_unavailable',
-        'Voices need a TTS provider: set RIDEO_TTS_PROVIDER on the server (docs/deployment.md)',
+        'Voices need a speech model: set one in Settings → Voices and sound (RIDEO_TTS_MODEL)',
       );
     return this.deps.tts;
   }
@@ -69,7 +79,6 @@ export class VoiceService extends Service {
     return result;
   }
 
-  /** Starts `voice.design`: three previews from the description, speaking the character's own lines. */
   /**
    * Casting (docs/design/agents.md#many-things-at-once): voices for every speaking character without one, then the
    * first candidate picked and the voice locked when asked (a `voices.cast` job).
@@ -92,6 +101,7 @@ export class VoiceService extends Service {
     });
   }
 
+  /** Starts `voice.design`: voices to choose from, made from the description and reading the character's own lines. */
   async design(actor: Actor, projectId: string, id: string): Promise<Job> {
     const c = await this.character(projectId, id);
     if (voiceOf(c).lock.locked) throw voiceLocked(c);
@@ -107,19 +117,10 @@ export class VoiceService extends Service {
     });
   }
 
-  /** The picked preview becomes the voice (ElevenLabs saves it to the voice library). */
+  /** The picked candidate becomes the voice: it is a finished voice already, so nothing is asked of the gateway. */
   async select(actor: Actor, projectId: string, id: string, candidateId: string): Promise<Character> {
-    const c = await this.character(projectId, id);
-    const v = voiceOf(c);
-    if (v.lock.locked) throw voiceLocked(c);
-    const candidate = v.candidates.find((x) => x.id === candidateId);
-    if (!candidate) throw notFound(`voice candidate ${candidateId}`);
-    const tts = this.tts();
-    const voiceId = await tts.save({
-      previewVoiceId: candidate.voiceId,
-      name: c.name,
-      description: v.description,
-    });
+    const docs = await this.deps.projects.docs(projectId);
+    const tts = dialogueMode(docs.project.settings) === 'tts';
     return this.updateVoice(
       actor,
       projectId,
@@ -127,11 +128,18 @@ export class VoiceService extends Service {
       (x) => `Choose a voice for ${x.name}`,
       (cur, x) => {
         if (cur.lock.locked) throw voiceLocked(x);
+        const candidate = cur.candidates.find((y) => y.id === candidateId);
+        if (!candidate) throw notFound(`voice candidate ${candidateId}`);
+        if (tts && !voiceSpeakable(candidate))
+          throw invalid(
+            `This voice was offered before voices came from mm-gateway’s speech API, which cannot speak it: design voices for ${x.name} again`,
+          );
         return {
           ...cur,
-          provider: tts.provider,
-          voiceId,
-          source: tts.provider === 'openai' ? 'preset' : 'designed',
+          provider: candidate.provider,
+          voiceId: candidate.voiceId,
+          model: candidate.model,
+          source: candidate.source,
           sample: candidate.sample,
           consent: undefined,
         };
@@ -139,7 +147,7 @@ export class VoiceService extends Service {
     );
   }
 
-  /** Instant clone of a recording; a real person's voice needs a consent record (docs/design/provenance.md). */
+  /** A clone of a recording; a real person's voice needs a consent record (docs/design/provenance.md). */
   async clone(
     actor: Actor,
     projectId: string,
@@ -151,7 +159,7 @@ export class VoiceService extends Service {
     if (voiceOf(c).lock.locked) throw voiceLocked(c);
     const consent = consentRecord(actor, consentInput, 'voice sample');
     const tts = this.tts();
-    if (!tts.canClone) await tts.clone({ name: c.name, audio: Buffer.alloc(0), filename: '', mime: '' });
+    await tts.requireCloning();
     const upload =
       'uri' in source
         ? await this.deps.media.importUri(projectId, source.uri, {
@@ -167,34 +175,40 @@ export class VoiceService extends Service {
     if (!/^(audio|video)\//.test(upload.mime) || upload.hasAudio === false)
       throw invalid('a voice sample must be an audio recording');
     const local = await this.deps.media.localPath(projectId, upload);
-    const voiceId = await tts.clone({
-      name: c.name,
-      audio: await this.deps.media.readBuffer(projectId, upload),
-      filename: local.split('/').pop() ?? 'sample',
-      mime: upload.mime,
-    });
-    // The sample (the reference audio and the judge's reference) is the first 20 s, as mono WAV.
-    const sample = await this.deps.media.withTmpDir(async (dir) => {
-      const out = join(dir, 'sample.wav');
-      await this.deps.ff.run([
-        '-i',
-        local,
-        '-t',
-        '20',
-        '-vn',
-        '-ac',
-        '1',
+    const { voice, sample } = await this.deps.media.withTmpDir(async (dir) => {
+      const cut = async (file: string, sec: number, codec: string[]) => {
+        const out = join(dir, file);
+        await this.deps.ff.run(['-i', local, '-t', String(sec), '-vn', '-ac', '1', ...codec, out]);
+        return out;
+      };
+      const mp3 = await cut('recording.mp3', RECORDING_SEC, [
         '-ar',
-        '24000',
+        '44100',
         '-c:a',
-        'pcm_s16le',
-        out,
+        'libmp3lame',
+        '-b:a',
+        '128k',
       ]);
-      return this.deps.media.putFile(projectId, out, {
-        kind: 'voices',
-        name: `${c.name}-sample`,
-        mime: 'audio/wav',
-      });
+      const wav = await cut('sample.wav', SAMPLE_SEC, ['-ar', '24000', '-c:a', 'pcm_s16le']);
+      const cloned = await tts.clone(
+        {
+          name: c.name,
+          recording: `data:audio/mpeg;base64,${(await readFile(mp3)).toString('base64')}`,
+          durationSec: (await this.deps.ff.probe(mp3)).durationSec,
+        },
+        {
+          idempotencyKey: `voice-clone:${id}:${newId('voice')}`,
+          metadata: { rideo_project: projectId, rideo_character: id, rideo_step: 'voice.clone' },
+        },
+      );
+      return {
+        voice: cloned,
+        sample: await this.deps.media.putFile(projectId, wav, {
+          kind: 'voices',
+          name: `${c.name}-sample`,
+          mime: 'audio/wav',
+        }),
+      };
     });
     return this.updateVoice(
       actor,
@@ -203,12 +217,12 @@ export class VoiceService extends Service {
       (x) => `Clone a voice for ${x.name}`,
       (cur, x) => {
         if (cur.lock.locked) throw voiceLocked(x);
-        return { ...cur, provider: tts.provider, voiceId, source: 'cloned', sample, consent };
+        return { ...cur, provider: GATEWAY_VOICES, ...voice, source: 'cloned', sample, consent };
       },
     );
   }
 
-  /** Lock (V1/V2): needs a sample, and the provider's voice for TTS dialogue. */
+  /** Lock (V1/V2): needs a sample, and for TTS dialogue a voice the gateway can speak. */
   async lock(actor: Actor, projectId: string, id: string): Promise<Character> {
     const docs = await this.deps.projects.docs(projectId);
     const tts = dialogueMode(docs.project.settings) === 'tts';
@@ -219,6 +233,7 @@ export class VoiceService extends Service {
       (x) => `Lock the voice of ${x.name}`,
       (v, x) => {
         if (v.lock.locked) return v;
+        if (tts && v.voiceId && !voiceSpeakable(v)) throw invalid(voiceProblem(x, 'tts')!);
         if (!v.sample || (tts && !v.voiceId))
           throw invalid(`Choose or clone a voice for ${x.name} before locking it`);
         const hash = voiceIdentityHash(v);

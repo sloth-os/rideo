@@ -4,12 +4,20 @@ import {
   credentialHeaders,
   desiredProxies,
   endpointOfSetting,
+  gatewayModelOf,
+  gatewayModelOfSetting,
+  gatewayModelStatus,
   PROVIDER_APIS,
   parseApiBase,
+  RETIRED_SETTINGS,
   resolveEndpoints,
   SETTING_ENDPOINT_IDS,
   SETTING_ENDPOINTS,
   SETTING_FIELDS,
+  SETTING_GATEWAY_MODEL_IDS,
+  SETTING_GATEWAY_MODELS,
+  SETTING_SHARED_MODELS,
+  settingEndpoint,
   settingField,
   withPrefix,
 } from '../src';
@@ -42,6 +50,79 @@ describe('the endpoint table (docs/design/settings.md#endpoints)', () => {
     expect(credentialHeaders('gemini', 'g')).toEqual({ 'x-goog-api-key': 'g' });
     expect(credentialHeaders('anthropic', 'a')).toEqual({ 'x-api-key': 'a' });
     expect(credentialHeaders('elevenlabs', 'e')).toEqual({ 'xi-api-key': 'e' });
+  });
+});
+
+describe('the other model cards (docs/design/settings.md#gateway-models)', () => {
+  it('declares the dialogue voices as a model of the gateway’s own API, without a provider, URL or key', () => {
+    expect(SETTING_GATEWAY_MODELS.map((m) => m.id)).toEqual([...SETTING_GATEWAY_MODEL_IDS]);
+    for (const m of SETTING_GATEWAY_MODELS)
+      for (const env of [m.model, ...m.fields]) {
+        expect(settingField(env)?.group, env).toBe(m.group);
+        expect(settingField(env)?.kind, env).not.toBe('secret');
+        expect(gatewayModelOfSetting(env)?.id, env).toBe(m.id);
+        expect(endpointOfSetting(env), env).toBeUndefined();
+      }
+    expect(gatewayModelOfSetting('RIDEO_SFX_MODEL')).toBeUndefined();
+  });
+
+  it('runs the speaker check on the audio-visual model', () => {
+    expect(SETTING_SHARED_MODELS.map((s) => [s.id, s.group, s.uses])).toEqual([
+      ['voiceJudge', 'audio', 'omni'],
+    ]);
+    // which takes sound: no provider without audio input
+    expect(Object.keys(settingEndpoint('omni').paths)).toEqual(['openai', 'gemini']);
+  });
+
+  it('retires the settings the cards replaced, and says what replaced each', () => {
+    const known = new Set(SETTING_FIELDS.map((f) => f.env));
+    expect(RETIRED_SETTINGS.map((s) => s.env)).toEqual([
+      'RIDEO_TTS_PROVIDER',
+      'RIDEO_TTS_PROXY_DOMAIN',
+      'RIDEO_TTS_API_KEY',
+      'RIDEO_VOICE_JUDGE_PROVIDER',
+      'RIDEO_VOICE_JUDGE_PROXY_DOMAIN',
+      'RIDEO_VOICE_JUDGE_API_KEY',
+      'RIDEO_VOICE_JUDGE_MODEL',
+    ]);
+    for (const { env, now } of RETIRED_SETTINGS) {
+      expect(known.has(env), env).toBe(false);
+      expect(known.has(/^RIDEO_[A-Z_]+/.exec(now)![0]), now).toBe(true);
+    }
+  });
+
+  it('reads a model setting: off, auto or a model', () => {
+    for (const off of [undefined, null, '', '  ', 'off', 'OFF']) expect(gatewayModelOf(off)).toBeNull();
+    expect(gatewayModelOf(' Auto ')).toBe('auto');
+    expect(gatewayModelOf('minimax-speech-2.8-hd ')).toBe('minimax-speech-2.8-hd');
+  });
+
+  it('says whether the gateway has the model', () => {
+    const listed = ['minimax-speech-2.8-hd', 'eleven-v3'];
+    const at = (model: string | null, models: string[] | null) => gatewayModelStatus(model, models);
+    expect(at('eleven-v3', listed)).toEqual({
+      on: true,
+      model: 'eleven-v3',
+      state: 'served',
+      models: listed,
+      detail: null,
+    });
+    expect(at('auto', listed)).toMatchObject({ on: true, state: 'served', detail: null });
+    expect(at('gpt-4o-mini-tts', listed)).toMatchObject({
+      on: true,
+      state: 'missing',
+      detail: 'mm-gateway has no speech model “gpt-4o-mini-tts”; it has minimax-speech-2.8-hd, eleven-v3',
+    });
+    // not answered yet: nothing is said against the model
+    expect(at('eleven-v3', null)).toMatchObject({ on: true, state: 'unknown', models: null, detail: null });
+    // a gateway without speech, whatever the setting asks for; turned off it is said too, without a warning
+    const none = expect.stringContaining('no speech model yet');
+    expect(at('auto', [])).toMatchObject({ on: true, state: 'missing', detail: none });
+    expect(at(null, [])).toMatchObject({ on: false, state: 'off', models: [], detail: none });
+    expect(at(null, listed)).toMatchObject({ on: false, state: 'off', models: listed, detail: null });
+    // a long list is cut
+    const many = Array.from({ length: 12 }, (_, i) => `m${i}`);
+    expect(at('x', many).detail).toMatch(/it has m0, .*m7, …$/);
   });
 });
 
@@ -111,26 +192,69 @@ describe('endpoints from settings (docs/design/settings.md#keys)', () => {
       model: 'gpt-4.1-mini',
     });
     expect(e.vision).toMatchObject({ provider: 'openai', model: 'gpt-4.1-mini' });
-    expect(e.voiceJudge).toMatchObject({ provider: 'openai', model: 'gpt-4o-audio-preview' });
+    // the audio-visual model needs a name: the vision model may not take sound
+    expect(e.omni).toBeNull();
     expect(e.stt).toBeNull();
     expect(e.embeddings).toBeNull();
-    expect(e.tts).toBeNull();
     expect(e.sfx).toBeNull();
-    // Gemini keeps its own API version; Anthropic vision has no speaker check
-    const g = resolveEndpoints({ RIDEO_LLM_PROVIDER: 'gemini', RIDEO_VISION_PROVIDER: 'anthropic' }, gw);
+    // Gemini keeps its own API version; Anthropic models take no sound
+    const g = resolveEndpoints(
+      { RIDEO_LLM_PROVIDER: 'gemini', RIDEO_VISION_PROVIDER: 'anthropic', RIDEO_OMNI_MODEL: 'some-model' },
+      gw,
+    );
     expect(g.llm?.url).toBe('https://generativelanguage.googleapis.com/v1beta');
     expect(g.vision).toMatchObject({ provider: 'anthropic', url: 'https://api.anthropic.com/v1' });
-    expect(g.voiceJudge).toBeNull();
+    expect(g.omni).toBeNull();
     // without a gateway only the text and vision models resolve
     const off = resolveEndpoints(
-      { RIDEO_STT_PROXY_DOMAIN: 'api.openai.com', RIDEO_TTS_PROVIDER: 'openai' },
       {
-        gateway: false,
+        RIDEO_STT_PROXY_DOMAIN: 'api.openai.com',
+        RIDEO_SFX_PROVIDER: 'elevenlabs',
+        RIDEO_DESK_LLM_MODEL: 'kimi-k3',
       },
+      { gateway: false },
     );
     expect(off.stt).toBeNull();
-    expect(off.tts).toBeNull();
+    expect(off.sfx).toBeNull();
+    expect(off.desk).toBeNull();
     expect(off.llm).not.toBeNull();
+  });
+
+  it('directs the 3D-Editor with the text model until another is set (docs/design/previz.md#the-blocking)', () => {
+    const text = {
+      RIDEO_LLM_PROXY_DOMAIN: 'https://ai.example.com/v1',
+      RIDEO_LLM_API_KEY: 'k',
+      RIDEO_LLM_MODEL: 'qwen4-max',
+    };
+    const base = resolveEndpoints(text, gw);
+    expect(base.desk).toMatchObject({
+      provider: 'openai',
+      model: 'qwen4-max',
+      url: 'https://ai.example.com/v1',
+      apiKey: 'k',
+      keyFrom: 'llm',
+    });
+    // another model of the same API: only its name is set
+    const named = resolveEndpoints({ ...text, RIDEO_DESK_LLM_MODEL: 'kimi-k3' }, gw);
+    expect(named.desk).toMatchObject({ model: 'kimi-k3', url: 'https://ai.example.com/v1', keyFrom: 'llm' });
+    expect(named.llm?.model).toBe('qwen4-max');
+    // another provider: its own API, model and key
+    const own = resolveEndpoints(
+      {
+        ...text,
+        RIDEO_DESK_LLM_PROVIDER: 'anthropic',
+        RIDEO_DESK_LLM_MODEL: 'claude-opus-5-6',
+        RIDEO_DESK_LLM_API_KEY: 'sk-ant',
+      },
+      gw,
+    );
+    expect(own.desk).toMatchObject({
+      provider: 'anthropic',
+      model: 'claude-opus-5-6',
+      url: 'https://api.anthropic.com/v1',
+      apiKey: 'sk-ant',
+    });
+    expect(own.desk?.keyFrom).toBeUndefined();
   });
 
   it('resolves a fallback per family only when it is given a base URL and a model (docs/design/ai-gateway.md#outages)', () => {
@@ -213,8 +337,8 @@ describe('endpoints from settings (docs/design/settings.md#keys)', () => {
         RIDEO_STT_PROXY_DOMAIN: 'https://ai.example.com/v1',
         RIDEO_STT_API_KEY: 'sk-stt',
         RIDEO_EMBEDDINGS_PROXY_DOMAIN: 'https://other.example.com/v1',
-        RIDEO_TTS_PROVIDER: 'elevenlabs',
-        RIDEO_TTS_API_KEY: 'xi',
+        RIDEO_SFX_PROVIDER: 'elevenlabs',
+        RIDEO_SFX_API_KEY: 'xi',
       },
       gw,
     );
@@ -224,7 +348,7 @@ describe('endpoints from settings (docs/design/settings.md#keys)', () => {
     expect(e.stt).toMatchObject({ apiKey: 'sk-stt' });
     expect(e.stt?.keyFrom).toBeUndefined();
     expect(e.embeddings?.apiKey).toBeUndefined();
-    expect(e.tts).toMatchObject({
+    expect(e.sfx).toMatchObject({
       provider: 'elevenlabs',
       apiKey: 'xi',
       url: 'https://api.elevenlabs.io/v1',
@@ -255,9 +379,9 @@ describe('endpoints from settings (docs/design/settings.md#keys)', () => {
         RIDEO_VISION_API_KEY: 'k1',
         RIDEO_EMBEDDINGS_PROXY_DOMAIN: 'https://ai.example.com/v1',
         RIDEO_EMBEDDINGS_API_KEY: 'k2',
-        RIDEO_TTS_PROVIDER: 'openai',
-        RIDEO_TTS_PROXY_DOMAIN: 'http://ai.example.com:8080/v1',
-        RIDEO_TTS_API_KEY: 'k3',
+        RIDEO_SFX_PROVIDER: 'elevenlabs',
+        RIDEO_SFX_PROXY_DOMAIN: 'http://ai.example.com:8080/v1',
+        RIDEO_SFX_API_KEY: 'k3',
       },
       gw,
     );
@@ -267,18 +391,19 @@ describe('endpoints from settings (docs/design/settings.md#keys)', () => {
       domain: 'ai.example.com',
       origin: 'https://ai.example.com',
       accounts: [
-        // the text and vision models share k1: one account carrying both providers' headers
+        // the text and vision models share k1: one account carrying both providers' headers (the 3D-Editor's model
+        // is the text model's here)
         {
           id: 'acct-k1',
           headers: { authorization: 'Bearer k1', 'x-api-key': 'k1' },
-          endpoints: ['llm', 'vision'],
+          endpoints: ['llm', 'vision', 'desk'],
         },
         { id: 'acct-k2', headers: { authorization: 'Bearer k2' }, endpoints: ['embeddings'] },
       ],
     });
     expect(conflicts).toEqual([
       {
-        id: 'tts',
+        id: 'sfx',
         message: expect.stringMatching(/one API per domain: ai.example.com is https:\/\/ai.example.com/),
       },
     ]);

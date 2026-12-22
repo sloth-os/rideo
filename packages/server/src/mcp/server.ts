@@ -76,6 +76,7 @@ import {
   timelineDuration,
   ViewSchema,
   voiceOf,
+  voiceProblem,
   voiceStatus,
   WardrobeInputSchema,
 } from '@rideo/shared';
@@ -117,6 +118,7 @@ function checkProjectId(projectId: unknown): void {
 export function summarizeState(state: ProjectState) {
   const d = state.docs;
   const characters = Object.values(d.characters);
+  const mode = d.project.settings.dialogue.mode;
   return {
     project: {
       id: d.project.id,
@@ -177,9 +179,18 @@ export function summarizeState(state: ProjectState) {
           status: voiceStatus(c),
           description: v.description,
           source: v.source,
+          /** The speech model that made it (docs/design/dialogue.md#the-speech-model). */
+          model: v.model,
           locked: v.lock.locked,
           lockVersion: v.lock.version,
-          candidates: v.candidates.map((x) => ({ id: x.id, durationSec: x.sample.durationSec })),
+          /** Why it cannot speak dialogue yet, when it cannot (rule V1). */
+          problem: mode === 'off' ? null : voiceProblem(c, mode),
+          candidates: v.candidates.map((x) => ({
+            id: x.id,
+            source: x.source,
+            model: x.model,
+            durationSec: x.sample.durationSec,
+          })),
         };
       })(),
     })),
@@ -674,13 +685,13 @@ function buildServer(studio: Studio): McpServer {
   // Voices (docs/design/dialogue.md)
   tool(
     'character_voice_design',
-    'Design voices for a character from its voice description (job): three previews speaking its lines, to pick with character_voice_select.',
+    'Design voices for a character from its voice description (job): candidates speaking its lines (three unless the studio settings say otherwise), to pick with character_voice_select.',
     { projectId: PROJECT, characterId: z.string() },
     (a, actor) => studio.voices.design(actor, a.projectId, a.characterId),
   );
   tool(
     'character_voice_select',
-    'Use a designed voice preview as the character voice.',
+    'Use one of the offered voices (a candidate of the last design) as the character voice.',
     { projectId: PROJECT, characterId: z.string(), candidateId: z.string() },
     (a, actor) => studio.voices.select(actor, a.projectId, a.characterId, a.candidateId),
   );
@@ -1915,7 +1926,7 @@ function buildServer(studio: Studio): McpServer {
   );
   tool(
     'voices_cast',
-    'Cast every speaking character without a voice: voice candidates are designed; with pick the first is chosen, with lock the voice is locked (job; tts_unavailable without a TTS provider).',
+    'Cast every speaking character without a voice: voice candidates are designed; with pick the first is chosen, with lock the voice is locked (job; tts_unavailable without a speech model).',
     {
       projectId: PROJECT,
       characterIds: z.array(z.string()).max(100).optional(),

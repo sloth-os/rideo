@@ -11,17 +11,18 @@ import {
   sortedClips,
   speakingCharacters,
   voiceOf,
+  voiceWanted,
 } from '@rideo/shared';
 import { EmbeddingsClient } from '../ai/embeddings';
-import { createAdapter, PROJECT_MODEL_MAX_OUTPUT_TOKENS, SttClient } from '../ai/llm';
+import { createAdapter, DESK_MODEL_MAX_OUTPUT_TOKENS, SttClient } from '../ai/llm';
 import { DEFAULT_PAUSES, EndpointPauses } from '../ai/pauses';
 import { SfxClient } from '../ai/sfx';
+import { SpeechClient } from '../ai/speech';
 import { LlmTasks } from '../ai/tasks';
-import { createTts } from '../ai/tts';
 import { AccountsService } from '../auth/accounts';
 import { currentPrincipal } from '../auth/context';
 import { NotificationService } from '../auth/notifications';
-import type { Config } from '../config';
+import { type Config, sameModel } from '../config';
 import { OffJudge, VisionLlmJudge } from '../consistency/judge';
 import { LlmVoiceJudge } from '../consistency/voice';
 import { DeskApi } from '../desk/api';
@@ -224,6 +225,16 @@ export function createStudio(
       return jobs.list(projectId);
     },
   });
+  // The 3D-Editor's model (docs/design/previz.md#the-blocking), with room for one that reasons long; left as the text
+  // model, it is the text model, with the studio's ceiling and the text fallback
+  const deskApi = config.deskLlm ?? config.llm;
+  const deskModel = (model: string) =>
+    createAdapter(
+      proxy,
+      { ...deskApi, model },
+      config.llmTimeoutMs,
+      Math.max(config.llmMaxOutputTokens, DESK_MODEL_MAX_OUTPUT_TOKENS),
+    );
   const llm = new LlmTasks(
     createAdapter(proxy, config.llm, config.llmTimeoutMs, config.llmMaxOutputTokens),
     createAdapter(proxy, config.vision, config.llmTimeoutMs, config.llmMaxOutputTokens),
@@ -238,17 +249,9 @@ export function createStudio(
         { ...DEFAULT_PAUSES, baseMs: config.llmPauseMs },
         { metrics, log: log.child({ component: 'llm' }) },
       ),
-      ...(config.voiceJudge ? { audio: createAdapter(proxy, config.voiceJudge) } : {}),
-      // A project's own model on the text endpoint (the previz's blocking: docs/design/previz.md#the-setting), with
-      // room for a model that reasons long
-      textModel: (model: string) =>
-        createAdapter(
-          proxy,
-          { ...config.llm, model },
-          config.llmTimeoutMs,
-          Math.max(config.llmMaxOutputTokens, PROJECT_MODEL_MAX_OUTPUT_TOKENS),
-        ),
-      // The audio-visual model (docs/design/continuity.md#quality-checks-in-the-gate)
+      ...(sameModel(deskApi, config.llm) ? {} : { desk: deskModel(deskApi.model) }),
+      deskModel,
+      // The audio-visual model (docs/design/continuity.md#quality-checks-in-the-gate), which also compares voices
       ...(config.omni
         ? { omni: createAdapter(proxy, config.omni, config.llmTimeoutMs, config.llmMaxOutputTokens) }
         : {}),
@@ -392,9 +395,19 @@ export function createStudio(
     ...(config.embeddings
       ? { embeddings: new EmbeddingsClient(proxy, config.embeddings, config.embeddings.model) }
       : {}),
-    ...(config.tts ? { tts: createTts(proxy, config.tts, metrics) } : {}),
+    ...(config.tts
+      ? {
+          tts: new SpeechClient({
+            gateway,
+            config: config.tts,
+            metrics,
+            log: log.child({ component: 'speech' }),
+          }),
+        }
+      : {}),
     ...(config.sfx ? { sfx: new SfxClient(proxy, config.sfx, metrics) } : {}),
-    voiceJudge: config.voiceJudge ? new LlmVoiceJudge(llm) : null,
+    // The speaker check runs on the audio-visual model (docs/design/dialogue.md#rules, V4)
+    voiceJudge: config.omni ? new LlmVoiceJudge(llm) : null,
     usage: { meter, ledger },
     deskApi: new DeskApi(config.deskApi, { log: log.child({ component: 'desk-api' }), metrics }),
   };
@@ -558,7 +571,7 @@ export function createStudio(
           if (!config.tts || dialogueMode(docs.project.settings) === 'off') return;
           for (const c of speakingCharacters(docs)) {
             const v = voiceOf(c);
-            if (!v.lock.locked && !v.voiceId && !v.sample && v.candidates.length === 0)
+            if (!v.lock.locked && voiceWanted(v, dialogueMode(docs.project.settings) === 'tts'))
               await services.voices.design(actor, projectId, c.id);
           }
           return;

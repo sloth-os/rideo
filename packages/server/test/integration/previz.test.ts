@@ -478,6 +478,29 @@ describe('the previz of the Director’s desk', () => {
       arguments: { projectId: pid, settings: { previz: { model: 'auto', look: 'colour' } } },
     });
     expect((await state(pid)).docs.project.settings.previz).toMatchObject({ model: 'auto', look: 'colour' });
+    // the studio's own model for the 3D-Editor, set on the Settings page: it blocks what names no other
+    // (docs/design/previz.md#the-blocking), and only that
+    const blockWith = async (model: string | null) => {
+      // on an endpoint of its own, so the calls can be told from the text model's
+      const url = model && 'https://desk.example.com/v1';
+      await stack.api('PUT', '/settings', {
+        values: { RIDEO_DESK_LLM_MODEL: model, RIDEO_DESK_LLM_PROXY_DOMAIN: url },
+      });
+      const again = await stack.api<Job>('POST', `/projects/${pid}/clips/${first!.id}/previz`, {});
+      expectSucceeded(await stack.waitJob(pid, again.id, 180_000));
+      const [clip] = await clipsOf(pid);
+      expect(stack.gw.counters.lastModels['previz.block']).toBe(clip!.previz!.blocking!.model);
+      return clip!.previz!.blocking!.model;
+    };
+    const text = first!.previz!.blocking!.model;
+    const deskCalls = () => stack.gw.counters.proxyCalls['desk.example.com'] ?? 0;
+    expect(deskCalls()).toBe(0);
+    expect(await blockWith('glm-desk')).toBe('glm-desk');
+    const made = deskCalls();
+    expect(made).toBeGreaterThan(0);
+    expect(stack.gw.counters.lastModels['screenplay.generate']).toBe(text);
+    expect(await blockWith(null)).toBe(text);
+    expect(deskCalls()).toBe(made);
   }, 300_000);
 
   it('blocks again only the shots its notes name, the others kept as they were (docs/design/previz.md#shot-scoped-re-blocking)', async () => {

@@ -1,7 +1,10 @@
 import {
   SETTING_ENDPOINTS,
   SETTING_FIELDS,
+  SETTING_GATEWAY_MODELS,
   SETTING_GROUPS,
+  SETTING_SHARED_MODELS,
+  type SettingEndpoint,
   type SettingGroupId,
   type SettingsTestResult,
   type SettingsView,
@@ -36,6 +39,7 @@ import { reportError, useUi } from '../../store/ui';
 import { AppHeader } from '../workspace/AppHeader';
 import { EndpointCard } from './EndpointCard';
 import { FieldRow, HelpText } from './fields';
+import { GatewayModelCard } from './GatewayModelCard';
 import {
   aiSummary,
   applyChange,
@@ -49,6 +53,7 @@ import {
   sectionStates,
   visibleFields,
 } from './model';
+import { SharedModelCard } from './SharedModelCard';
 
 const STORAGE_LABEL: Record<SettingsView['storage'], string> = {
   browser: 'This browser',
@@ -69,10 +74,14 @@ const GROUP_ICONS: Record<SettingGroupId, ReactNode> = {
   appearance: <Palette className="size-4" />,
 };
 
-/** Settings an endpoint card shows (not repeated in its section's list). */
 const ENDPOINT_SETTINGS = new Set(
   SETTING_ENDPOINTS.flatMap((e) => [e.provider, e.url, e.key, e.model]).filter((env): env is string => !!env),
 );
+/** Settings a card shows (not repeated in its section's list). */
+const CARD_SETTINGS = new Set([
+  ...ENDPOINT_SETTINGS,
+  ...SETTING_GATEWAY_MODELS.flatMap((m) => [m.model, ...m.fields]),
+]);
 
 function TestButton({ target, values }: { target: 'webdav' | 'gateway'; values: Draft }) {
   const [result, setResult] = useState<SettingsTestResult | null>(null);
@@ -196,6 +205,8 @@ export function SettingsPage() {
   const [query, setQuery] = useState('');
   const [active, setActive] = useState<SettingGroupId>(() => groupFromHash(location.hash) ?? 'storage');
   const [advanced, setAdvanced] = useState<Partial<Record<SettingGroupId, boolean>>>({});
+  /** The card to go to once its section shows. */
+  const [spot, setSpot] = useState<string | null>(null);
   const load = useCallback(() => {
     api
       .settings()
@@ -225,6 +236,17 @@ export function SettingsPage() {
     navigate({ hash: g }, { replace: true });
     document.getElementById('settings-content')?.scrollIntoView?.({ block: 'nearest' });
   };
+  const openEndpoint = (e: SettingEndpoint) => {
+    open(e.group);
+    setSpot(`settings-endpoint-${e.id}`);
+  };
+  useEffect(() => {
+    if (!spot) return;
+    const card = document.getElementById(spot);
+    card?.focus({ preventScroll: true });
+    card?.scrollIntoView?.({ block: 'start' });
+    setSpot(null);
+  }, [spot]);
   // On a phone the open section's tab stays in view in its row (once the row is there)
   const loaded = !!view;
   useEffect(() => {
@@ -300,12 +322,14 @@ export function SettingsPage() {
   );
   const section = () => {
     if (!view) return null;
-    const fields = visibleFields(group.id, values).filter((f) => !ENDPOINT_SETTINGS.has(f.env));
+    const fields = visibleFields(group.id, values).filter((f) => !CARD_SETTINGS.has(f.env));
     const essential = fields.filter((f) => !f.advanced);
     const rare = fields.filter((f) => f.advanced);
     const forced = rare.some((f) => f.env in draft || errors[f.env] || view.fields[f.env]?.locked);
     const openRare = forced || !!advanced[group.id];
     const endpoints = SETTING_ENDPOINTS.filter((e) => e.group === group.id);
+    const gatewayModels = SETTING_GATEWAY_MODELS.filter((m) => m.group === group.id);
+    const sharedModels = SETTING_SHARED_MODELS.filter((m) => m.group === group.id);
     return (
       <section
         id={`settings-${group.id}`}
@@ -328,6 +352,26 @@ export function SettingsPage() {
           ) : null}
         </div>
         {group.id === 'gateway' ? <ProxySyncLine view={view} /> : null}
+        {gatewayModels.map((m) => (
+          <GatewayModelCard
+            key={m.id}
+            model={m}
+            view={view}
+            draft={draft}
+            errors={errors}
+            onChange={change}
+          />
+        ))}
+        {sharedModels.map((m) => (
+          <SharedModelCard
+            key={m.id}
+            shared={m}
+            view={view}
+            draft={draft}
+            resolved={resolved}
+            onOpen={openEndpoint}
+          />
+        ))}
         {endpoints.map((e) => (
           <EndpointCard
             key={e.id}
@@ -466,7 +510,7 @@ export function SettingsPage() {
                 value={ai.value}
                 tone={ai.tone}
                 testid="settings-status-ai"
-                onClick={() => open('ai')}
+                onClick={() => open(ai.group)}
               />
             </div>
             {view.error ? (

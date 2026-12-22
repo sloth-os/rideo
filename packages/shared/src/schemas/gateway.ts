@@ -83,6 +83,41 @@ export interface GatewayMusicRequest {
   metadata?: Record<string, unknown>;
 }
 
+/** Speech (`POST /v1/audio`, docs/design/dialogue.md#the-speech-model): one text spoken by one voice. */
+export interface GatewaySpeechRequest {
+  model?: string;
+  input: GatewayTextPart[];
+  parameters: {
+    /** A gateway voice (`voice_…`), or the name of a preset. */
+    voice: string;
+    instructions?: string;
+    language?: string;
+    seed?: number;
+    timestamps?: 'word';
+  };
+  routing?: { profile: string };
+  metadata?: Record<string, unknown>;
+}
+
+/** A voice from its description (`POST /v1/voices/designs`). */
+export interface GatewayVoiceDesignRequest {
+  model?: string;
+  input: GatewayTextPart[];
+  parameters: { name: string; preview_text?: string };
+  routing?: { profile: string };
+  metadata?: Record<string, unknown>;
+}
+
+/** A voice from recordings of it (`POST /v1/voices`), made only with the speaker's consent. */
+export interface GatewayVoiceCloneRequest {
+  model?: string;
+  input: { type: 'audio'; uri: string }[];
+  parameters: { name: string };
+  consent: { granted: true };
+  routing?: { profile: string };
+  metadata?: Record<string, unknown>;
+}
+
 export const GatewayTaskStatusSchema = z.enum([
   'pending',
   'running',
@@ -93,22 +128,29 @@ export const GatewayTaskStatusSchema = z.enum([
 ]);
 export type GatewayTaskStatus = z.infer<typeof GatewayTaskStatusSchema>;
 
+/** One output of a task; speech may say when each word is spoken (`timestamps: "word"`). */
+export const GatewayOutputSchema = z.looseObject({
+  uri: z.string(),
+  mime_type: z.string().optional().nullable(),
+  cover_uri: z.string().optional().nullable(),
+  revised_prompt: z.string().optional().nullable(),
+  duration_seconds: z.number().optional().nullable(),
+  words: z
+    .array(z.looseObject({ text: z.string(), start_seconds: z.number(), end_seconds: z.number() }))
+    .optional()
+    .nullable(),
+});
+export type GatewayOutput = z.infer<typeof GatewayOutputSchema>;
+
 export const GatewayTaskSchema = z.looseObject({
   id: z.string(),
   object: z.string().optional(),
-  model: z.string().optional().default(''),
+  model: z
+    .string()
+    .nullish()
+    .transform((v) => v ?? ''),
   status: GatewayTaskStatusSchema,
-  outputs: z
-    .array(
-      z.looseObject({
-        uri: z.string(),
-        mime_type: z.string().optional().nullable(),
-        cover_uri: z.string().optional().nullable(),
-        revised_prompt: z.string().optional().nullable(),
-      }),
-    )
-    .optional()
-    .nullable(),
+  outputs: z.array(GatewayOutputSchema).optional().nullable(),
   usage: z.record(z.string(), z.unknown()).optional().nullable(),
   metadata: z.record(z.string(), z.unknown()).optional().nullable(),
   error: z.looseObject({ code: z.string(), message: z.string() }).optional().nullable(),
@@ -117,6 +159,19 @@ export const GatewayTaskSchema = z.looseObject({
   completed_at: z.string().optional().nullable(),
 });
 export type GatewayTask = z.infer<typeof GatewayTaskSchema>;
+
+/**
+ * A voice of the gateway: a preset (its id is its name, and it has no model), or one designed or cloned with this API
+ * key, made when its status is `succeeded`. It is a task without outputs; a new one may carry a `preview`.
+ */
+export const GatewayVoiceSchema = GatewayTaskSchema.extend({
+  kind: z.enum(['preset', 'cloned', 'designed']).catch('preset'),
+  name: z.string(),
+  preview: GatewayOutputSchema.optional().nullable(),
+  /** The provider wants the speaker verified before the voice can be used. */
+  verification_required: z.boolean().optional().default(false),
+});
+export type GatewayVoice = z.infer<typeof GatewayVoiceSchema>;
 
 export const TERMINAL_TASK_STATUSES: GatewayTaskStatus[] = ['succeeded', 'failed', 'cancelled', 'expired'];
 
@@ -150,6 +205,17 @@ export const ModelLimitsSchema = z.looseObject({
   exclusive_frames_and_references: z.boolean().optional(),
   /** `false`: no negative prompt field; exclusions go in the prompt text. */
   supports_negative_prompt: z.boolean().optional(),
+  /** `retired`: still listed, so that settings naming it can be moved, but it serves nothing any more. */
+  lifecycle: z.string().optional(),
+  /** Speech models (docs/design/dialogue.md#the-speech-model): what they make and which controls they take. */
+  supports_voice_design: z.boolean().optional(),
+  supports_voice_cloning: z.boolean().optional(),
+  supports_preview_text: z.boolean().optional(),
+  supports_instructions: z.boolean().optional(),
+  supports_seed: z.boolean().optional(),
+  supports_language: z.boolean().optional(),
+  supported_languages: z.array(z.string()).optional(),
+  supports_word_timestamps: z.boolean().optional(),
   notes: z.string().optional(),
 });
 export type ModelLimits = z.infer<typeof ModelLimitsSchema>;

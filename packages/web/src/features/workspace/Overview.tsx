@@ -565,7 +565,7 @@ function SettingsDialog({
               (v) => setS({ ...s, previz: { ...s.previz, blocking: v } }),
               'previzBlocking',
             )}
-            <Field label="Blocking model (auto: the text model)">
+            <Field label="Blocking model (auto: the studio’s 3D-Editor model)">
               <Input
                 value={s.previz.model}
                 placeholder="auto"

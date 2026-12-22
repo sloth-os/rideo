@@ -227,6 +227,40 @@ function SecretControl({
   );
 }
 
+/** Values to pick for a text field: `auto` and the models the gateway serves. */
+function Suggestions({
+  env,
+  values,
+  value,
+  onPick,
+}: {
+  env: string;
+  values: readonly string[];
+  value: string;
+  onPick: (value: string) => void;
+}) {
+  return (
+    <div className="flex flex-wrap gap-1.5" data-testid={`setting-${env}-suggestions`}>
+      {values.map((v) => (
+        <button
+          key={v}
+          type="button"
+          aria-pressed={v === value.trim()}
+          className={cx(
+            'max-w-full truncate rounded-full border px-2.5 py-1 font-mono text-[11px] transition-colors duration-100',
+            v === value.trim()
+              ? 'border-accent/50 bg-accent/10 text-text'
+              : 'border-border text-muted hover:border-muted hover:text-text',
+          )}
+          onClick={() => onPick(v)}
+        >
+          {v}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function Control({
   field,
   view,
@@ -303,6 +337,7 @@ export function FieldRow({
   layout = 'row',
   label,
   extra,
+  suggestions,
 }: {
   field: SettingField;
   view: SettingsView;
@@ -313,6 +348,8 @@ export function FieldRow({
   layout?: 'row' | 'stacked';
   label?: string;
   extra?: ReactNode;
+  /** Values to pick, under the field (not while the environment sets it). */
+  suggestions?: readonly string[];
 }) {
   const state = view.fields[field.env];
   if (!state) return null;
@@ -339,6 +376,14 @@ export function FieldRow({
       </div>
       <div className="min-w-0 space-y-1">
         <Control field={field} view={view} draft={draft} onChange={onChange} />
+        {suggestions?.length && !state.locked ? (
+          <Suggestions
+            env={field.env}
+            values={suggestions}
+            value={shown(view, draft, field.env)}
+            onPick={(v) => onChange(field.env, v)}
+          />
+        ) : null}
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-muted">
           {state.locked ? (
             <Badge tone="info" testid="setting-locked">

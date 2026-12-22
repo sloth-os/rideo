@@ -6,6 +6,7 @@ import {
   compileVideoRequest,
   DIALOGUE_LAYOUT,
   DIALOGUE_TRACK_ID,
+  GATEWAY_VOICES,
   isRealPersonCharacter,
   layoutDialogue,
   lineSeed,
@@ -17,18 +18,23 @@ import {
   staleVoices,
   takeState,
   type Voice,
+  VoiceCandidateSchema,
+  voiceChosen,
   voicedLines,
+  voiceGap,
+  voiceProblem,
   voiceReady,
-  voiceSampleText,
   voiceStatus,
   voicesNotReady,
+  voiceWanted,
 } from '../src';
 import * as f from '../src/testing/fixtures';
 
 const lockedVoice = (overrides: Partial<Voice> = {}): Voice => ({
   ...newVoice('warm alto'),
-  provider: 'elevenlabs',
-  voiceId: 'mv200xabc',
+  provider: GATEWAY_VOICES,
+  voiceId: 'voice_200xabc',
+  model: 'mock-speech-v1',
   source: 'designed',
   sample: f.media({ mime: 'audio/mpeg', path: 'media/voices/mira.mp3' }),
   lock: { locked: true, version: 1 },
@@ -61,7 +67,7 @@ describe('voices (docs/design/dialogue.md#voice-of-a-character)', () => {
     expect(voiceStatus(f.character())).toBe('none');
   });
 
-  it('is ready for TTS with a provider voice and for native audio with a sample', () => {
+  it('is ready for TTS with a voice of the gateway’s and for native audio with a sample', () => {
     const c = f.character({ voice: lockedVoice() });
     expect(voiceReady(c, 'tts')).toBe(true);
     expect(voiceStatus(c)).toBe('locked');
@@ -93,17 +99,47 @@ describe('voices (docs/design/dialogue.md#voice-of-a-character)', () => {
     ).toBe(false);
   });
 
-  it('pads the preview text to the provider minimum with the character’s own lines first', () => {
-    const text = voiceSampleText({ name: 'Mira' }, ['Who keeps sending these?']);
-    expect(text.startsWith('Who keeps sending these? My name is Mira.')).toBe(true);
-    expect(text.length).toBeGreaterThanOrEqual(100);
-    expect(voiceSampleText({ name: 'Mira' }, ['x'.repeat(2000)])).toHaveLength(1000);
+  it('keeps a voice from before mm-gateway’s speech API for native audio, but cannot speak it (V1)', () => {
+    // ElevenLabs' own voice id, as saved before December 2026: the gateway does not know it
+    const old = lockedVoice({ provider: 'elevenlabs', voiceId: '21m00Tcm4TlvDq8ikWAM', model: null });
+    const mira = f.character({ name: 'Mira', voice: old });
+    expect([voiceGap(mira, 'tts'), voiceGap(mira, 'native')]).toEqual(['outdated', null]);
+    expect(voiceProblem(mira, 'tts')).toMatch(
+      /^Mira’s voice was made before .* unlock it, then design or clone/,
+    );
+    expect(voiceProblem(mira, 'native')).toBeNull();
+    // unlocked it still says why it cannot be locked
+    expect(voiceGap({ voice: { ...old, lock: { locked: false, version: 1 } } }, 'tts')).toBe('outdated');
+    // no voice at all is another matter
+    expect(voiceProblem(f.character({ name: 'Tom' }), 'tts')).toBe('Tom has no locked voice');
+  });
+
+  it('wants voices designed where none can be used, and none is offered that can', () => {
+    const offer = (provider?: string) =>
+      VoiceCandidateSchema.parse({
+        id: 'vcd_0000000000aaaaaa',
+        voiceId: 'gv200xabc',
+        ...(provider ? { provider } : {}),
+        sample: f.media({ mime: 'audio/wav' }),
+        createdAt: '2026-10-01T00:00:00.000Z',
+      });
+    // a preview from before the change names no provider
+    expect(offer()).toMatchObject({ provider: null, model: null, source: 'designed' });
+    const old = lockedVoice({ provider: 'openai', voiceId: 'sage', model: null });
+    expect([voiceChosen(old, true), voiceChosen(old, false)]).toEqual([false, true]);
+    expect([voiceWanted(old, true), voiceWanted(old, false)]).toEqual([true, false]);
+    const none = newVoice('warm alto');
+    expect(voiceWanted(none, true)).toBe(true);
+    // offers that can be used wait for a choice; old ones do not count for TTS
+    expect(voiceWanted({ ...none, candidates: [offer(GATEWAY_VOICES)] }, true)).toBe(false);
+    expect(voiceWanted({ ...none, candidates: [offer()] }, true)).toBe(true);
+    expect(voiceWanted({ ...none, candidates: [offer()] }, false)).toBe(false);
   });
 });
 
 describe('lines of a shot', () => {
   const mira = f.character({ name: 'Mira', voice: lockedVoice() });
-  const tom = f.character({ name: 'Tom', voice: lockedVoice({ voiceId: 'mv150xdef' }) });
+  const tom = f.character({ name: 'Tom', voice: lockedVoice({ voiceId: 'voice_150xdef' }) });
   const characters = f.byId([mira, tom]);
   const shot = f.shot({
     dialogue: [
@@ -189,9 +225,31 @@ describe('workflow and drift (V6)', () => {
     expect(speakingCharacters(docs('tts')).map((c) => c.name)).toEqual(['Mira', 'Tom']);
     expect(checkRequirement('voices.speakingLocked', docs('tts'))).toMatchObject({
       ok: false,
+      message: '2 speaking characters without a locked voice',
       details: ['Mira', 'Tom'],
     });
     expect(checkRequirement('voices.speakingLocked', docs('off')).ok).toBe(true);
+  });
+
+  it('counts voices from before mm-gateway’s speech API apart, since locking them again does not help', () => {
+    const old = lockedVoice({ provider: 'elevenlabs', voiceId: 'mv200xabc', model: null });
+    const mira = f.character({ name: 'Mira', voice: old });
+    const tom = f.character({ name: 'Tom' });
+    const line = (c: { id: string }) => ({ characterId: c.id, character: '', line: 'Hello' });
+    const docs = (cast: (typeof mira)[], mode: 'tts' | 'native' = 'tts') =>
+      f.docs({
+        project: f.project({ settings: ProjectSettingsSchema.parse({ dialogue: { mode } }) }),
+        screenplay: f.screenplay({ scenes: [scene({ dialogue: cast.map(line) })] }),
+        characters: f.byId(cast),
+      });
+    const check = (...args: Parameters<typeof docs>) =>
+      checkRequirement('voices.speakingLocked', docs(...args));
+    expect(check([mira, tom])).toMatchObject({
+      ok: false,
+      message: '1 speaking character without a locked voice, 1 voice to design or clone again',
+    });
+    expect(check([mira])).toMatchObject({ ok: false, message: '1 voice to design or clone again' });
+    expect(check([mira], 'native').ok).toBe(true);
   });
 
   it('marks takes stale when a speaker’s voice is relocked', () => {

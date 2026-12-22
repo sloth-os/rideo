@@ -36,8 +36,9 @@ import * as f from '../src/testing/fixtures';
 
 const lockedVoice = (version = 1): Voice => ({
   ...newVoice('warm alto'),
-  provider: 'elevenlabs',
-  voiceId: 'mv200xabc',
+  provider: 'mm-gateway',
+  voiceId: 'voice_200xabc',
+  model: 'mock-speech-v1',
   source: 'designed',
   sample: f.media({ mime: 'audio/mpeg', path: 'media/voices/mira.mp3' }),
   lock: { locked: true, version },

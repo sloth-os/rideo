@@ -367,7 +367,7 @@ export function CastView() {
                 Add character
               </Button>
               <UseFromLibraryButton kind="character" />
-              {cfg?.features.tts ? (
+              {cfg?.features.tts?.design ? (
                 <Button
                   icon={<AudioLines className="size-4" />}
                   onClick={() =>

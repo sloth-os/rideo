@@ -1,9 +1,13 @@
-export type Modality = 'image' | 'video' | 'music';
+export type Modality = 'image' | 'video' | 'music' | 'audio';
+/** The modalities whose requests `generate.ts` validates and runs; speech has its own (`voices.ts`). */
+export type MediaModality = Exclude<Modality, 'audio'>;
 
 export interface MockModel {
   id: string;
   modality: Modality;
   limits: Record<string, unknown>;
+  /** Speech: the preset voices besides `default` are this model's. */
+  presets?: boolean;
 }
 
 export const MOCK_MODELS: MockModel[] = [
@@ -181,6 +185,41 @@ export const MOCK_MODELS: MockModel[] = [
       min_duration_seconds: 1,
       max_duration_seconds: 60,
       notes: 'Rideo mock lip-sync model: keeps the reference video and plays the reference audio.',
+    },
+  },
+  {
+    id: 'mock-speech-v1',
+    modality: 'audio',
+    limits: {
+      modality: 'audio',
+      input_modalities: ['text'],
+      max_prompt_chars: 5000,
+      supports_voice_design: true,
+      supports_voice_cloning: true,
+      supports_instructions: false,
+      supports_seed: true,
+      supports_language: true,
+      supports_preview_text: true,
+      supports_word_timestamps: true,
+      notes:
+        'Rideo mock speech model: designs and clones voices and times words; tones at the voice’s pitch.',
+    },
+  },
+  {
+    id: 'mock-speech-lite-v1',
+    modality: 'audio',
+    presets: true,
+    limits: {
+      modality: 'audio',
+      input_modalities: ['text'],
+      max_prompt_chars: 4096,
+      supports_voice_design: false,
+      supports_voice_cloning: false,
+      supports_instructions: true,
+      supports_seed: false,
+      supports_language: false,
+      supports_word_timestamps: false,
+      notes: 'Rideo mock speech model with preset voices only, steered by instructions.',
     },
   },
   {

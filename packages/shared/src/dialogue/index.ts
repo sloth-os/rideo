@@ -1,8 +1,10 @@
-import { type Character, voiceOf, voiceReady } from '../schemas/character';
+import { type Character, voiceGap, voiceOf, voiceReady } from '../schemas/character';
 import type { Shot } from '../schemas/clip';
 import type { DialogueMode, ProjectSettings } from '../schemas/project';
 import type { Screenplay } from '../schemas/screenplay';
 import { fnv1a32 } from '../util/hash';
+
+export * from './speech';
 
 /**
  * Dialogue rules shared by the server, the studio and agents (docs/design/dialogue.md): which lines are voiced,
@@ -85,19 +87,12 @@ export function voicesNotReady(
   return [...ids].map((id) => characters[id]!).filter((c) => !voiceReady(c, mode));
 }
 
-/** The text a designed voice speaks in its previews: the character's own lines, padded to the provider minimum. */
-export function voiceSampleText(c: Pick<Character, 'name'>, lines: string[]): string {
-  let text = lines
-    .map((l) => l.trim())
-    .filter(Boolean)
-    .join(' ');
-  const filler = [
-    `My name is ${c.name}.`,
-    'I have waited a long time to tell this story, and tonight I will tell it the way it happened.',
-    'Listen closely; every word matters.',
-  ];
-  for (const f of filler) if (text.length < 100) text = text ? `${text} ${f}` : f;
-  return text.slice(0, 1000);
+/** What keeps a speaker's voice from being used, in words (rule V1); null when nothing does. */
+export function voiceProblem(c: Pick<Character, 'name' | 'voice'>, mode: 'tts' | 'native'): string | null {
+  const gap = voiceGap(c, mode);
+  if (gap === 'outdated')
+    return `${c.name}’s voice was made before voices came from mm-gateway’s speech API: unlock it, then design or clone a new one`;
+  return gap ? `${c.name} has no locked voice` : null;
 }
 
 /** A short status of a character's voice for lists and agents. */

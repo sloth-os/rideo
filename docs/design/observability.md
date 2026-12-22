@@ -34,7 +34,8 @@ a settings test) are counted under the studio only.
 ```ts
 type Usage = {
   llmCalls: number; llmRetries: number; tokensIn: number; tokensOut: number;
-  images: number; videoSeconds: number; videoCount: number; musicSeconds: number; ttsCharacters: number;
+  images: number; videoSeconds: number; videoCount: number; musicSeconds: number;
+  ttsCharacters: number;    // characters of dialogue spoken, and read by the previews of designed voices
   costUsd: number;          // what is priced
   unpriced: number;         // usage items without a price
   discardedVideoSeconds: number; discardedCostUsd: number;   // attempts the gate threw away
@@ -63,8 +64,9 @@ counted at that cost. Otherwise the price table `RIDEO_PRICES` (Settings → Lim
   "qwen3.8-max": { "inputMTokens": 0.8, "outputMTokens": 3.2 } }
 ```
 
-Keys: `image`, `videoSecond`, `musicSecond`, `request`, `inputMTokens`, `outputMTokens`, `character`. Usage of a model
-without a price is counted (seconds, images, tokens) and marked unpriced, never guessed.
+Keys: `image`, `videoSecond`, `musicSecond`, `request`, `inputMTokens`, `outputMTokens`, `character` (speech; a designed
+or cloned voice counts the characters its preview reads). Usage of a model without a price is counted (seconds, images,
+tokens, characters) and marked unpriced, never guessed.
 
 **Waste.** A video attempt that fails the gate and is not the take that is kept counts as discarded (its seconds and
 cost), as does a take replaced by a regeneration: the cost of quality, which the retrospective reports.
@@ -79,9 +81,9 @@ cost), as does a take replaced by a regeneration: the cost of quality, which the
 | `rideo_job_duration_seconds` | histogram | `kind` | run time |
 | `rideo_job_wait_seconds` | histogram | `kind` | from queued to the first start (lane wait) |
 | `rideo_lane_jobs` | gauge | `lane`, `state` (`running`, `waiting`) | jobs per lane now |
-| `rideo_gateway_tasks_total` | counter | `modality`, `status` | gateway tasks |
+| `rideo_gateway_tasks_total` | counter | `modality` (`image`, `video`, `music`, `audio`, `voice`), `status` | gateway tasks |
 | `rideo_gateway_task_seconds` | histogram | `modality`, `model` | create to terminal |
-| `rideo_gateway_usage_total` | counter | `modality`, `model`, `unit` (`images`, `video_seconds`, `music_seconds`) | generated output |
+| `rideo_gateway_usage_total` | counter | `modality`, `model`, `unit` (`images`, `video_seconds`, `music_seconds`, `audio_characters`, `voices`) | generated output |
 | `rideo_llm_calls_total` | counter | `task`, `status` | structured tasks |
 | `rideo_llm_call_seconds` | histogram | `task`, `model` | one task, repairs and retries included |
 | `rideo_llm_tokens_total` | counter | `task`, `model`, `direction` (`in`, `out`) | tokens reported by the provider |

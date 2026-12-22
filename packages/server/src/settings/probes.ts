@@ -1,18 +1,26 @@
+import { randomUUID } from 'node:crypto';
 import {
   type EndpointStatus,
+  gatewayModelStatus,
+  type ModelLimitsEntry,
   type SettingEndpointId,
   type SettingsTestResult,
   settingEndpoint,
+  settingGatewayModel,
+  speechAbilities,
+  speechModels,
 } from '@rideo/shared';
 import { EmbeddingsClient } from '../ai/embeddings';
 import { createAdapter, LlmError, SttClient } from '../ai/llm';
 import type { Config } from '../config';
+import type { GatewayClient } from '../gateway/gateway-client';
 import type { ProxyClient } from '../gateway/proxy-client';
 import type { GatewayProxies } from '../gateway/proxy-sync';
 
 /**
- * Endpoint statuses and tests of the Settings page (docs/design/settings.md#endpoint-status-and-tests): how each AI
- * endpoint is reached, and the smallest real call to it through the gateway proxy.
+ * Statuses and tests of the Settings page's models: how each AI endpoint is reached, with the smallest real call to it
+ * through the gateway proxy (docs/design/settings.md#endpoint-status-and-tests), and the dialogue voices' model, a
+ * model of mm-gateway's own API (docs/design/settings.md#gateway-models).
  */
 
 const OFF = (
@@ -139,7 +147,7 @@ export async function probeEndpoint(
       case 'llm':
       case 'vision':
       case 'omni':
-      case 'voiceJudge':
+      case 'desk':
       case 'llmFallback':
       case 'visionFallback':
       case 'omniFallback': {
@@ -178,7 +186,6 @@ export async function probeEndpoint(
           `${ep.model} answered with ${vector?.length ?? 0} dimensions in ${seconds(Date.now() - started)}`,
         );
       }
-      case 'tts':
       case 'sfx': {
         const res = await proxy.fetch(api, 'v1/models', { timeoutMs: 30_000 });
         const body = await res.text();
@@ -237,6 +244,54 @@ export async function probeEndpoint(
   } catch (err) {
     if (err instanceof LlmError)
       return { ok: false, detail: describeProxyFailure(err.status, err.body ?? '', ep.base.domain) };
+    return { ok: false, detail: `${label}: ${(err as Error).message}` };
+  }
+}
+
+/** The ids of the speech models the gateway serves. */
+export const speechModelIds = (entries: readonly ModelLimitsEntry[]) =>
+  speechModels(entries, 'auto').map((e) => e.id);
+
+/** What the models a setting may use can do, in words. */
+function abilitiesOf(entries: readonly ModelLimitsEntry[], model: string): string {
+  const able = speechAbilities(speechModels(entries, model));
+  const said = [
+    ...(able.design ? ['designs voices'] : []),
+    ...(able.clone ? ['clones voices'] : []),
+    ...(able.words ? ['times words'] : []),
+  ];
+  return said.join(', ') || 'speaks with the gateway’s preset voices';
+}
+
+/** One word spoken by the dialogue voices' model with the gateway's default voice, and what that model can do. */
+export async function probeSpeech(config: Config, gateway: GatewayClient): Promise<SettingsTestResult> {
+  const { label } = settingGatewayModel('tts');
+  if (!config.gateway.configured) return { ok: false, detail: 'Connect mm-gateway first' };
+  if (!config.tts) return { ok: false, detail: `${label} are off` };
+  const { model } = config.tts;
+  const signal = AbortSignal.timeout(60_000);
+  try {
+    // Asked now, since the operator may just have added the model
+    const entries = await gateway.modelLimits('audio', { fresh: true });
+    const status = gatewayModelStatus(model, speechModelIds(entries));
+    if (status.state === 'missing') return { ok: false, detail: status.detail! };
+    const started = Date.now();
+    const task = await gateway.speak(
+      {
+        ...(model === 'auto' ? {} : { model }),
+        input: [{ type: 'text', text: 'Hello.' }],
+        parameters: { voice: 'default' },
+      },
+      { idempotencyKey: `settings-test:${randomUUID()}`, signal, once: true },
+    );
+    const latencyMs = Date.now() - started;
+    return {
+      ok: true,
+      detail: `${task.model || model} spoke in ${seconds(latencyMs)}: ${abilitiesOf(entries, model)}`,
+      latencyMs,
+    };
+  } catch (err) {
+    if (signal.aborted) return { ok: false, detail: `${label}: no speech within 60 s` };
     return { ok: false, detail: `${label}: ${(err as Error).message}` };
   }
 }

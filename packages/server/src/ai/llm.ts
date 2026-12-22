@@ -96,14 +96,18 @@ const OPTIONAL_FIELDS: Record<string, RegExp> = {
   modalities: /\bmodalities\b/,
 };
 
+/** A provider's moderation refusing an answer (docs/design/ai-gateway.md#refusals). */
+export const REFUSAL_PATTERN =
+  /data_inspection_failed|content_filter|inappropriate content|content management policy|safety system/i;
+
 /** The most a call may write, its reasoning included (`RIDEO_LLM_MAX_OUTPUT_TOKENS`). */
 export const DEFAULT_MAX_OUTPUT_TOKENS = 32_000;
 /**
- * The most a model a project picks for a task of its own (the previz's blocking: docs/design/previz.md#the-blocking)
- * may write, its reasoning included, when the studio's ceiling is lower: kimi-k3.1-pro reasoned about 31,000 tokens
- * on one scene's blocking, and a ceiling of 32,000 cut its answer (2026-12-02); it ignores a reasoning budget.
+ * The most a model picked for the 3D-Editor, in Settings or by a project (docs/design/previz.md#the-blocking), may
+ * write, its reasoning included, when the studio's ceiling is lower: kimi-k3.1-pro reasoned about 31,000 tokens on one
+ * scene's blocking, and a ceiling of 32,000 cut its answer (2026-12-02); it ignores a reasoning budget.
  */
-export const PROJECT_MODEL_MAX_OUTPUT_TOKENS = 64_000;
+export const DESK_MODEL_MAX_OUTPUT_TOKENS = 64_000;
 /** What a call that reasons may spend on its reasoning when no budget caps it. */
 const REASONING_ROOM_TOKENS = 24_000;
 /** A task's answer when the task names no limit. */
@@ -207,6 +211,29 @@ export async function readChatStream(res: Response, onChunk: () => void = () => 
   return { text, usage, ...(cut ? { cut } : {}) };
 }
 
+/** How a sound clip is written in an `input_audio` part: OpenAI documents bare base64, Qwen-Omni takes a data URI. */
+type AudioForm = 'base64' | 'uri';
+
+/** A request's parts as chat-completions content. */
+function chatContent(parts: LlmPart[], audio: AudioForm) {
+  return parts.map((p) => {
+    if (p.type === 'text') return { type: 'text', text: p.text };
+    const data = p.data.toString('base64');
+    if (p.type === 'audio')
+      return {
+        type: 'input_audio',
+        input_audio: {
+          data: audio === 'uri' ? `data:audio/${p.format};base64,${data}` : data,
+          format: p.format,
+        },
+      };
+    const url = `data:${p.mime};base64,${data}`;
+    return p.type === 'video'
+      ? { type: 'video_url', video_url: { url } }
+      : { type: 'image_url', image_url: { url } };
+  });
+}
+
 /** OpenAI Chat Completions (and any OpenAI-compatible upstream) through the gateway proxy, streamed. */
 export class OpenAiAdapter implements LlmAdapter {
   readonly provider = 'openai';
@@ -222,30 +249,25 @@ export class OpenAiAdapter implements LlmAdapter {
 
   /** Fields the upstream refused once: never sent again by this adapter. */
   private readonly refused = new Set<string>();
+  /** The form of sound clips the upstream takes, once it has refused the other. */
+  private audioForm: AudioForm = 'base64';
 
   get endpoint(): string {
     return domainOf(this.api);
   }
 
   async complete(req: LlmRequest): Promise<LlmResponse> {
-    const content = req.parts.map((p) =>
-      p.type === 'text'
-        ? { type: 'text', text: p.text }
-        : p.type === 'audio'
-          ? { type: 'input_audio', input_audio: { data: p.data.toString('base64'), format: p.format } }
-          : p.type === 'video'
-            ? { type: 'video_url', video_url: { url: `data:${p.mime};base64,${p.data.toString('base64')}` } }
-            : { type: 'image_url', image_url: { url: `data:${p.mime};base64,${p.data.toString('base64')}` } },
-    );
+    const sounds = req.parts.some((p) => p.type === 'audio');
+    const messages = (form: AudioForm) => [
+      { role: 'system', content: req.system },
+      { role: 'user', content: chatContent(req.parts, form) },
+    ];
     const limit = outputLimit(req, this.maxOutputTokens);
     const body: Record<string, unknown> = {
       model: this.model,
-      messages: [
-        { role: 'system', content: req.system },
-        { role: 'user', content },
-      ],
+      messages: messages(this.audioForm),
       // Omni models answer in text only when asked (Qwen-Omni)
-      ...(req.parts.some((p) => p.type === 'video') ? { modalities: ['text'] } : {}),
+      ...(sounds || req.parts.some((p) => p.type === 'video') ? { modalities: ['text'] } : {}),
       temperature: req.temperature,
       ...(req.json ? { response_format: { type: 'json_object' } } : {}),
       // The answer's limit, with room for the model's reasoning (docs/design/ai-gateway.md#reasoning)
@@ -279,6 +301,17 @@ export class OpenAiAdapter implements LlmAdapter {
         if (named.includes('stream')) delete body.stream_options;
         idle.touch();
         res = await this.post(body, signal, body.stream ? idleMs * STREAM_TOTAL_FACTOR : idleMs);
+      }
+      // Sound in the form the upstream does not take is a 400 too, and its words name no field: once in the other
+      // form, which is kept when it is answered (docs/design/ai-gateway.md#proxy-usage-llm-vision-stt-embeddings)
+      if (sounds && res.status === 400 && !REFUSAL_PATTERN.test(await res.clone().text())) {
+        const form: AudioForm = this.audioForm === 'base64' ? 'uri' : 'base64';
+        body.messages = messages(form);
+        idle.touch();
+        const other = await this.post(body, signal, body.stream ? idleMs * STREAM_TOTAL_FACTOR : idleMs);
+        // Refused both ways: what the form it is documented to take was refused for
+        if (other.status !== 400) res = other;
+        if (other.ok) this.audioForm = form;
       }
       if (!res.ok) throw await failure(res, this.provider);
       idle.touch();

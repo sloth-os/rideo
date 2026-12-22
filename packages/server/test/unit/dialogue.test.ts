@@ -1,130 +1,28 @@
 import { type ConsistencyReport, withPrefix } from '@rideo/shared';
 import { describe, expect, it } from 'vitest';
-import { AnthropicAdapter, GeminiAdapter, type LlmRequest, OpenAiAdapter } from '../../src/ai/llm';
+import { AnthropicAdapter, GeminiAdapter, LlmError, type LlmRequest, OpenAiAdapter } from '../../src/ai/llm';
 import { SfxClient } from '../../src/ai/sfx';
-import { alignedWords, ElevenLabsTts, OpenAiTts } from '../../src/ai/tts';
 import { type VoiceJudge, verifyVoices } from '../../src/consistency/voice';
 import type { ProxyClient, ProxyTarget } from '../../src/gateway/proxy-client';
 import { Metrics } from '../../src/metrics';
 
-/** Records proxy calls and answers each path from a table (docs/design/dialogue.md#providers). */
+/** Records proxy calls and answers each path from a table; a reply may depend on what was asked. */
 class FakeProxy {
   calls: { domain: string; path: string; body: any; form?: FormData }[] = [];
-  constructor(private readonly replies: Record<string, () => Response>) {}
+  constructor(private readonly replies: Record<string, (body: any) => Response>) {}
   async fetch(target: ProxyTarget, rawPath: string, init: RequestInit) {
     const form = init.body instanceof FormData ? init.body : undefined;
     const domain = typeof target === 'string' ? target : target.domain;
     const path = withPrefix(rawPath, typeof target === 'string' ? null : target.prefix);
     this.calls.push({ domain, path, body: form ? null : JSON.parse(String(init.body)), form });
     const key = Object.keys(this.replies).find((k) => path.startsWith(k));
-    return key ? this.replies[key]!() : new Response('{"detail":"no"}', { status: 404 });
+    const call = this.calls.at(-1)!;
+    return key ? this.replies[key]!(call.body) : new Response('{"detail":"no"}', { status: 404 });
   }
 }
 
 const json = (v: unknown, status = 200) =>
   new Response(JSON.stringify(v), { status, headers: { 'content-type': 'application/json' } });
-const endpoint = (provider: 'elevenlabs' | 'openai') =>
-  provider === 'elevenlabs'
-    ? { provider, domain: 'api.elevenlabs.io', model: 'eleven_multilingual_v2' }
-    : { provider, domain: 'api.openai.com', model: 'gpt-4o-mini-tts' };
-
-describe('ElevenLabs through the gateway proxy', () => {
-  const audio = Buffer.from('mp3-bytes');
-  const proxy = new FakeProxy({
-    'v1/text-to-voice/design': () =>
-      json({
-        previews: [
-          { audio_base_64: audio.toString('base64'), generated_voice_id: 'g1', media_type: 'audio/mpeg' },
-          { audio_base_64: audio.toString('base64'), generated_voice_id: 'g2', media_type: 'audio/mpeg' },
-        ],
-        text: 'x',
-      }),
-    'v1/text-to-voice': () => json({ voice_id: 'v-saved' }),
-    'v1/voices/add': () => json({ voice_id: 'v-clone', requires_verification: false }),
-    'v1/text-to-speech/': () =>
-      json({
-        audio_base64: audio.toString('base64'),
-        alignment: {
-          characters: ['H', 'i'],
-          character_start_times_seconds: [0.12, 0.3],
-          character_end_times_seconds: [0.3, 0.55],
-        },
-      }),
-  });
-  const metrics = new Metrics();
-  const tts = new ElevenLabsTts(proxy as unknown as ProxyClient, endpoint('elevenlabs'), metrics);
-
-  it('designs previews from a padded description; short text lets the provider write it', async () => {
-    const previews = await tts.design({ description: 'gravelly', text: 'Hello.', seed: 7 });
-    expect(previews).toEqual([
-      { voiceId: 'g1', audio, mime: 'audio/mpeg' },
-      { voiceId: 'g2', audio, mime: 'audio/mpeg' },
-    ]);
-    const call = proxy.calls.at(-1)!;
-    expect([call.domain, call.path]).toEqual([
-      'api.elevenlabs.io',
-      'v1/text-to-voice/design?output_format=mp3_44100_128',
-    ]);
-    expect(call.body).toMatchObject({
-      model_id: 'eleven_multilingual_ttv_v2',
-      auto_generate_text: true,
-      seed: 7,
-    });
-    expect(call.body.voice_description.length).toBeGreaterThanOrEqual(20);
-    expect(call.body.text).toBeUndefined();
-    await tts.design({ description: 'a warm alto with a coastal accent', text: 'y'.repeat(150), seed: 1 });
-    expect(proxy.calls.at(-1)!.body).toMatchObject({ text: 'y'.repeat(150) });
-  });
-
-  it('saves a preview, clones a recording and speaks with timings and a seed (V3)', async () => {
-    expect(await tts.save({ previewVoiceId: 'g1', name: 'Mira', description: '' })).toBe('v-saved');
-    expect(proxy.calls.at(-1)!.body).toMatchObject({ voice_name: 'Mira', generated_voice_id: 'g1' });
-    expect(
-      await tts.clone({ name: 'Ada', audio: Buffer.from('wav'), filename: 'ada.wav', mime: 'audio/wav' }),
-    ).toBe('v-clone');
-    const form = proxy.calls.at(-1)!.form!;
-    expect(form.get('name')).toBe('Ada');
-    expect((form.get('files') as File).name).toBe('ada.wav');
-    const speech = await tts.speak({ voiceId: 'v 1', text: 'Hi', seed: 42, description: '', language: 'en' });
-    expect(speech).toEqual({
-      audio,
-      mime: 'audio/mpeg',
-      span: { start: 0.12, end: 0.55 },
-      // words for animated captions (docs/design/localization.md)
-      words: [{ text: 'Hi', start: 0.12, end: 0.55 }],
-    });
-    expect(
-      alignedWords(
-        [' ', 'N', 'o', ',', ' ', 'y', 'o', 'u', '.'],
-        [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8],
-        [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9],
-      ),
-    ).toEqual([
-      { text: 'No,', start: 0.1, end: 0.4 },
-      { text: 'you.', start: 0.5, end: 0.9 },
-    ]);
-    const call = proxy.calls.at(-1)!;
-    expect(call.path).toBe('v1/text-to-speech/v%201/with-timestamps?output_format=mp3_44100_128');
-    // multilingual v2 detects the language itself; only turbo/flash take language_code
-    expect(call.body).toEqual({ text: 'Hi', model_id: 'eleven_multilingual_v2', seed: 42 });
-    expect(metrics.ttsCharacters.get({ provider: 'elevenlabs' })).toBe(2);
-    expect(metrics.tts.get({ provider: 'elevenlabs', op: 'speak', outcome: 'ok' })).toBe(1);
-  });
-
-  it('turns upstream failures into retryable gateway errors', async () => {
-    const failing = new ElevenLabsTts(
-      new FakeProxy({ 'v1/text-to-speech/': () => json({ detail: 'busy' }, 429) }) as unknown as ProxyClient,
-      endpoint('elevenlabs'),
-      metrics,
-    );
-    await expect(failing.speak({ voiceId: 'v', text: 'x', seed: 1, description: '' })).rejects.toMatchObject({
-      code: 'gateway_error',
-      retryable: true,
-    });
-    expect(metrics.tts.get({ provider: 'elevenlabs', op: 'speak', outcome: 'error' })).toBe(1);
-  });
-});
-
 describe('sound effects through the gateway proxy (docs/design/post-audio.md)', () => {
   it('asks ElevenLabs sound generation for the length and counts outcomes', async () => {
     const mp3 = Buffer.alloc(2048, 7);
@@ -163,26 +61,6 @@ describe('sound effects through the gateway proxy (docs/design/post-audio.md)', 
   });
 });
 
-describe('OpenAI speech through the gateway proxy', () => {
-  it('designs three presets steered by the description and cannot clone', async () => {
-    const proxy = new FakeProxy({
-      'v1/audio/speech': () => new Response(Buffer.from('mp3'), { status: 200 }),
-    });
-    const tts = new OpenAiTts(proxy as unknown as ProxyClient, endpoint('openai'));
-    const previews = await tts.design({ description: 'calm and low', text: 'Hello there', seed: 3 });
-    expect(previews.map((p) => p.voiceId)).toEqual(['coral', 'onyx', 'verse']);
-    expect(proxy.calls[0]!.body).toEqual({
-      model: 'gpt-4o-mini-tts',
-      voice: 'coral',
-      input: 'Hello there',
-      instructions: 'calm and low',
-      response_format: 'mp3',
-    });
-    expect(await tts.save({ previewVoiceId: 'nova' })).toBe('nova');
-    await expect(tts.clone()).rejects.toMatchObject({ code: 'tts_unavailable' });
-  });
-});
-
 describe('LLM adapters carry audio for the speaker check', () => {
   const req: LlmRequest = {
     system: 'rideo-task: voice.judge',
@@ -216,6 +94,83 @@ describe('LLM adapters carry audio for the speaker check', () => {
     await expect(
       new AnthropicAdapter(new FakeProxy({}) as unknown as ProxyClient, 'a', 'claude').complete(req),
     ).rejects.toMatchObject({ code: 'llm_error', retryable: false });
+  });
+});
+
+describe('sound clips for OpenAI-compatible models (docs/design/ai-gateway.md#proxy-usage-llm-vision-stt-embeddings)', () => {
+  const req: LlmRequest = {
+    system: 'rideo-task: voice.judge',
+    parts: [
+      { type: 'text', text: 'INPUT:\n{}' },
+      { type: 'audio', data: Buffer.from('wav'), format: 'wav' },
+    ],
+    json: true,
+    temperature: 0,
+  };
+  const base64 = Buffer.from('wav').toString('base64');
+  const uri = `data:audio/wav;base64,${base64}`;
+  const clipOf = (body: any): string => body.messages[1].content[1].input_audio.data;
+  const answer = () => json({ choices: [{ message: { content: '{}' } }] });
+  const adapterOf = (proxy: FakeProxy, model = 'qwen3.8-omni-flash') =>
+    new OpenAiAdapter(proxy as unknown as ProxyClient, 'ai.example.com', model);
+
+  it('go as a data URI after the bare base64 was refused, and from then on', async () => {
+    // Qwen-Omni's answer, measured on December 22, 2026
+    const qwen = new FakeProxy({
+      'v1/chat/completions': (body) =>
+        clipOf(body).startsWith('data:')
+          ? answer()
+          : json({ error: { message: 'The provided URL does not appear to be valid.' } }, 400),
+    });
+    const adapter = adapterOf(qwen);
+    expect((await adapter.complete(req)).text).toBe('{}');
+    expect(qwen.calls.map((c) => clipOf(c.body))).toEqual([base64, uri]);
+    // omni models answer in text only when asked
+    expect(qwen.calls[1]!.body.modalities).toEqual(['text']);
+    await adapter.complete(req);
+    expect(qwen.calls.map((c) => clipOf(c.body))).toEqual([base64, uri, uri]);
+  });
+
+  it('are refused for what the documented form was, when neither is taken', async () => {
+    const strict = new FakeProxy({
+      'v1/chat/completions': (body) =>
+        json(
+          { error: { message: clipOf(body).startsWith('data:') ? 'bad base64' : 'audio is too short' } },
+          400,
+        ),
+    });
+    const adapter = adapterOf(strict);
+    await expect(adapter.complete(req)).rejects.toMatchObject({
+      status: 400,
+      message: expect.stringContaining('audio is too short'),
+    });
+    expect(strict.calls).toHaveLength(2);
+    // the form is not changed by a refusal of both
+    await adapter.complete(req).catch(() => undefined);
+    expect(clipOf(strict.calls[2]!.body)).toBe(base64);
+  });
+
+  it('are not sent twice when the content was refused, or when there is no sound', async () => {
+    const moderated = new FakeProxy({
+      'v1/chat/completions': () =>
+        json(
+          {
+            error: {
+              code: 'data_inspection_failed',
+              message: 'Input data may contain inappropriate content.',
+            },
+          },
+          400,
+        ),
+    });
+    await expect(adapterOf(moderated).complete(req)).rejects.toBeInstanceOf(LlmError);
+    expect(moderated.calls).toHaveLength(1);
+    const silent = new FakeProxy({ 'v1/chat/completions': () => json({ error: { message: 'no' } }, 400) });
+    await expect(adapterOf(silent).complete({ ...req, parts: [req.parts[0]!] })).rejects.toBeInstanceOf(
+      LlmError,
+    );
+    expect(silent.calls).toHaveLength(1);
+    expect(silent.calls[0]!.body).not.toHaveProperty('modalities');
   });
 });
 

@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Writable } from 'node:stream';
@@ -97,6 +97,53 @@ describe('the path of RIDEO_PUBLIC_URL', () => {
         url: 'https://studio.example.com/api',
         basePath: '/',
       });
+    } finally {
+      await studio.stop();
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('settings that are no longer read (docs/design/settings.md#the-settings-table)', () => {
+  it('are named once at start with what took their place, never with their values', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'rideo-retired-'));
+    const lines: Record<string, unknown>[] = [];
+    const stream = new Writable({
+      write(chunk, _encoding, done) {
+        for (const line of String(chunk).split('\n')) if (line.trim()) lines.push(JSON.parse(line));
+        done();
+      },
+    });
+    const values = {
+      RIDEO_TTS_PROVIDER: 'elevenlabs',
+      RIDEO_TTS_API_KEY: 'sk-retired',
+      RIDEO_BRAND_NAME: 'Nine',
+    };
+    await writeFile(join(dir, 'settings.json'), JSON.stringify({ version: 1, values }));
+    const config = loadConfig({
+      RIDEO_PORT: '0',
+      RIDEO_HOST: '127.0.0.1',
+      RIDEO_DATA_DIR: dir,
+      RIDEO_STORAGE: 'embedded',
+      RIDEO_TTS_PROVIDER: 'openai',
+      RIDEO_VOICE_JUDGE_MODEL: 'gpt-4o-audio-preview',
+      NODE_ENV: 'test',
+      RIDEO_WATERMARK_KEY: 'integration-test-key',
+      RIDEO_WEBDAV_SYNC_INTERVAL_SEC: '0',
+      RIDEO_WEB_DIST: join(dir, 'no-web'),
+    });
+    const studio = await buildServer(config, { logger: { level: 'info', stream } });
+    try {
+      await studio.start();
+      const said = lines.filter((line) => line.msg === 'setting no longer read');
+      expect(said.map((l) => [l.level, l.setting, l.sources])).toEqual([
+        [40, 'RIDEO_TTS_PROVIDER', ['env', 'settings']],
+        [40, 'RIDEO_TTS_API_KEY', ['settings']],
+        [40, 'RIDEO_VOICE_JUDGE_MODEL', ['env']],
+      ]);
+      expect(said[0]!.now).toMatch(/^RIDEO_TTS_MODEL: /);
+      expect(said[2]!.now).toMatch(/^RIDEO_OMNI_MODEL: /);
+      expect(JSON.stringify(lines)).not.toContain('sk-retired');
     } finally {
       await studio.stop();
       await rm(dir, { recursive: true, force: true });

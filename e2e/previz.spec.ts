@@ -98,7 +98,8 @@ test("sets the previz's blocking model and look in the project settings, and sta
   await page.getByTestId('open-settings').click();
   const model = page.getByTestId('previz-model');
   const look = page.getByTestId('previz-look');
-  // the defaults: the text model, in colour
+  // the defaults: the studio's model for the 3D-Editor (Settings; the text model until one is set), in colour
+  await expect(page.getByLabel('Blocking model (auto: the studio’s 3D-Editor model)')).toBeVisible();
   await expect(model).toHaveValue('auto');
   await expect(look).toHaveValue('colour');
   await model.scrollIntoViewIfNeeded();
@@ -107,7 +108,7 @@ test("sets the previz's blocking model and look in the project settings, and sta
   await look.selectOption('clay');
   await page.getByTestId('settings-save').click();
   await expect.poll(previz).toMatchObject({ model: 'kimi-k3.1-pro', look: 'clay' });
-  // the model needs the blocking on; an emptied model is the text model's
+  // the model needs the blocking on; an emptied model is the studio's
   await page.getByTestId('open-settings').click();
   await expect(model).toHaveValue('kimi-k3.1-pro');
   await page.locator('input[name="previzBlocking"]').uncheck();

@@ -137,6 +137,8 @@ export const VoiceSnapshotSchema = z.object({
   description: z.string().max(1000),
   provider: z.string().max(40).nullable(),
   voiceId: z.string().max(200).nullable(),
+  /** The speech model that made it; not in the digest, since versions saved before December 2026 have none. */
+  model: z.string().max(200).optional(),
   source: VoiceSourceSchema.nullable(),
   sample: LibraryMediaSchema.nullable(),
   consent: ConsentSchema.optional(),

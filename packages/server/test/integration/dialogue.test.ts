@@ -1,13 +1,19 @@
-import type { Character, Clip, Job, Take } from '@rideo/shared';
+import { type Character, type Clip, docPath, type Job, SYSTEM_ACTOR, type Take } from '@rideo/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ApiError, expectSucceeded, readyStoryProject, type Stack, startStack } from '../helpers/stack';
 
-/** Dialogue and character voices (docs/design/dialogue.md) against the mock gateway's ElevenLabs endpoints. */
+/** Dialogue and character voices (docs/design/dialogue.md) against the mock gateway's speech API. */
 let stack: Stack;
+/** A studio with an audio-visual model that takes sound clips as data URIs only, as Qwen-Omni does. */
+let hearing: Stack;
 beforeAll(async () => {
   stack = await startStack();
-}, 60_000);
-afterAll(async () => stack?.stop());
+  hearing = await startStack({ env: { RIDEO_OMNI_MODEL: 'qwen3.8-omni-flash' } });
+}, 120_000);
+afterAll(async () => {
+  await stack?.stop();
+  await hearing?.stop();
+});
 
 async function rejects(p: Promise<unknown>, code: string): Promise<ApiError> {
   try {
@@ -20,15 +26,24 @@ async function rejects(p: Promise<unknown>, code: string): Promise<ApiError> {
   throw new Error(`expected ${code}`);
 }
 
-const state = (pid: string) => stack.api<any>('GET', `/projects/${pid}/state`);
+const state = (pid: string, on = stack) => on.api<any>('GET', `/projects/${pid}/state`);
 
 /** Plans and generates the first scene; returns the clip with its takes. */
-async function pilot(pid: string, sceneId: string): Promise<Clip> {
-  const plan = await stack.api<Job>('POST', `/projects/${pid}/clips/plan`, { sceneId, generate: true });
-  expectSucceeded(await stack.waitJob(pid, plan.id));
-  await stack.waitIdle(pid);
-  return Object.values<Clip>((await state(pid)).docs.clips)[0]!;
+async function pilot(pid: string, sceneId: string, on = stack): Promise<Clip> {
+  const plan = await on.api<Job>('POST', `/projects/${pid}/clips/plan`, { sceneId, generate: true });
+  expectSucceeded(await on.waitJob(pid, plan.id));
+  await on.waitIdle(pid);
+  return Object.values<Clip>((await state(pid, on)).docs.clips)[0]!;
 }
+
+/** The speech requests the gateway got since `from` tasks ago, as they were sent. */
+const spokenSince = (on: Stack, from: number) =>
+  on.gw.store.created
+    .slice(from)
+    .filter((t) => t.id.startsWith('aud_'))
+    .map((t) => on.gw.store.requests.get(t.id) as any);
+
+const metricsOf = async (on: Stack) => (await fetch(`${on.url}/metrics`)).text();
 
 const selected = (clip: Clip) =>
   clip.shots.map((s) => ({ shot: s, take: s.takes.find((t) => t.id === s.selectedTakeId) as Take }));
@@ -48,7 +63,7 @@ describe('voices', () => {
       brief: { prompt: 'A lighthouse keeper receives letters from the future' },
       settings: { targetDurationSec: 30, pilotDurationSec: 10, resolution: { width: 320, height: 180 } },
     });
-    // New projects speak their dialogue when the server has a TTS provider.
+    // New projects speak their dialogue when the studio has a speech model.
     expect(p.settings.dialogue).toEqual({ mode: 'tts', lipSync: true, level: 'any' });
     const c = await stack.api<Character>('POST', `/projects/${p.id}/characters`, {
       name: 'Mira',
@@ -60,20 +75,31 @@ describe('voices', () => {
     let mira = (await state(p.id)).docs.characters[c.id];
     expect(mira.voice.candidates).toHaveLength(3);
     for (const cand of mira.voice.candidates) {
-      expect(cand.voiceId).toMatch(/^gv\d+x/);
+      // a candidate is a finished voice of the gateway's already, and names the model that made it
+      expect(cand).toMatchObject({ provider: 'mm-gateway', model: 'mock-speech-v1', source: 'designed' });
+      expect(cand.voiceId).toMatch(/^voice_\d+x/);
       expect(cand.sample).toMatchObject({ mime: 'audio/mpeg' });
       expect(cand.sample.path).toMatch(/^media\/voices\//);
     }
+    // the gateway's tasks are the job's, like those of pictures and videos
+    const designed = await stack.api<Job>('GET', `/projects/${p.id}/jobs/${job.id}`);
+    expect(designed.gatewayTasks.map((t) => [t.modality, t.status, t.model])).toEqual(
+      Array.from({ length: 3 }, () => ['voice', 'succeeded', 'mock-speech-v1']),
+    );
     await rejects(stack.api('POST', `/projects/${p.id}/characters/${c.id}/voice/lock`), 'validation_error');
+    const made = stack.gw.store.created.length;
     mira = await stack.api<any>('POST', `/projects/${p.id}/characters/${c.id}/voice/select`, {
       candidateId: mira.voice.candidates[1].id,
     });
-    expect(mira.voice).toMatchObject({ provider: 'elevenlabs', source: 'designed' });
-    // The saved voice keeps the preview's pitch (the mock writes it into the id).
-    expect(mira.voice.voiceId.slice(2, mira.voice.voiceId.indexOf('x'))).toBe(
-      mira.voice.candidates[1].voiceId.slice(2, mira.voice.candidates[1].voiceId.indexOf('x')),
-    );
+    expect(mira.voice).toMatchObject({
+      provider: 'mm-gateway',
+      model: 'mock-speech-v1',
+      source: 'designed',
+      voiceId: mira.voice.candidates[1].voiceId,
+    });
     expect(mira.voice.sample.hash).toBe(mira.voice.candidates[1].sample.hash);
+    // choosing asks nothing of the gateway
+    expect(stack.gw.store.created.length).toBe(made);
     mira = await stack.api<any>('POST', `/projects/${p.id}/characters/${c.id}/voice/lock`);
     expect(mira.voice.lock).toMatchObject({ locked: true, version: 1 });
     await rejects(stack.api('POST', `/projects/${p.id}/characters/${c.id}/voice/design`, {}), 'voice_locked');
@@ -147,20 +173,171 @@ describe('voices', () => {
     );
     expect(ada.voice).toMatchObject({
       source: 'cloned',
-      provider: 'elevenlabs',
+      provider: 'mm-gateway',
+      model: 'mock-speech-v1',
       consent: { depictsRealPerson: true, subject: 'Ada L.' },
       sample: { mime: 'audio/wav' },
     });
     // The mock estimates the recording's pitch into the cloned voice id.
-    expect(Number(/^mv(\d+)x/.exec(ada.voice.voiceId)![1])).toBeGreaterThan(170);
-    expect(Number(/^mv(\d+)x/.exec(ada.voice.voiceId)![1])).toBeLessThan(190);
+    const pitch = Number(/^voice_(\d+)x/.exec(ada.voice.voiceId)![1]);
+    expect(pitch).toBeGreaterThan(170);
+    expect(pitch).toBeLessThan(190);
+    // The gateway is told of the consent, and the recording is all it gets about the person.
+    const sent = stack.gw.store.requests.get(ada.voice.voiceId) as any;
+    expect(sent).toMatchObject({ parameters: { name: 'Ada' }, consent: { granted: true } });
+    expect(JSON.stringify({ ...sent, input: [] })).not.toContain('Ada L.');
   }, 60_000);
+
+  it('offers the gateway’s presets when its model designs no voices, steered by the description', async () => {
+    const lite = await startStack({ env: { RIDEO_TTS_MODEL: 'mock-speech-lite-v1' } });
+    try {
+      expect((await lite.api<any>('GET', '/config')).features.tts).toEqual({
+        model: 'mock-speech-lite-v1',
+        design: true,
+        clone: false,
+      });
+      const { projectId: pid, state: s0 } = await readyStoryProject(lite);
+      const cast = Object.values<Character>(s0.docs.characters);
+      for (const c of cast) {
+        expect(c.voice).toMatchObject({
+          provider: 'mm-gateway',
+          model: 'mock-speech-lite-v1',
+          source: 'preset',
+          lock: { locked: true },
+        });
+        expect(c.voice!.candidates).toHaveLength(3);
+        expect(c.voice!.candidates.map((x) => x.voiceId)).not.toContain('default');
+      }
+      const from = lite.gw.store.created.length;
+      const clip = await pilot(pid, s0.docs.screenplay.scenes[0].id, lite);
+      const spoken = selected(clip).filter(({ take }) => take.audio);
+      expect(spoken.length).toBeGreaterThan(0);
+      for (const { take } of spoken) {
+        expect(take.consistency.status).toBe('passed');
+        // this model does not time its words
+        expect(take.audio!.lines[0]!.words).toBeUndefined();
+      }
+      const lines = spokenSince(lite, from);
+      expect(lines.length).toBeGreaterThan(0);
+      for (const l of lines) {
+        const who = cast.find((c) => c.voice!.voiceId === l.parameters.voice)!;
+        expect(l.parameters).toEqual({ voice: who.voice!.voiceId, instructions: who.voice!.description });
+      }
+      // it clones no voices either: said before the recording is uploaded anywhere
+      const form = new FormData();
+      form.set('file', new Blob([new Uint8Array(2048)], { type: 'audio/wav' }), 'x.wav');
+      form.set('consent', JSON.stringify({ depictsRealPerson: false }));
+      await lite.api('POST', `/projects/${pid}/characters/${cast[0]!.id}/voice/unlock`);
+      const err = await rejects(
+        lite.api('POST', `/projects/${pid}/characters/${cast[0]!.id}/voice/clone`, form),
+        'tts_unavailable',
+      );
+      expect(err.body.detail).toContain('mock-speech-lite-v1 does not clone voices');
+    } finally {
+      await lite.stop();
+    }
+  }, 300_000);
+
+  it('says whose voice the gateway lost, and speaks again once a new one is locked', async () => {
+    const own = await startStack();
+    try {
+      const { projectId: pid, state: s0 } = await readyStoryProject(own);
+      const scene = s0.docs.screenplay.scenes[0].id;
+      own.gw.forgetVoices();
+      const plan = await own.api<Job>('POST', `/projects/${pid}/clips/plan`, {
+        sceneId: scene,
+        generate: true,
+      });
+      await own.waitJob(pid, plan.id);
+      await own.waitIdle(pid);
+      const failed = (await own.api<Job[]>('GET', `/projects/${pid}/jobs`)).filter(
+        (j) => j.error?.code === 'voice_missing',
+      );
+      expect(failed.length).toBeGreaterThan(0);
+      expect(failed[0]!.error!.message).toMatch(
+        /^mm-gateway cannot speak \S.*’s voice: .*Unlock the voice, then design or clone a new one$/,
+      );
+      // trying again would not find it: the job ran once
+      expect(failed[0]!.attempts).toBe(1);
+      expect(await metricsOf(own)).toMatch(
+        /rideo_tts_requests_total\{model="mock-speech-v1",op="speak",outcome="missing"\} [1-9]/,
+      );
+      for (const c of Object.values<Character>(s0.docs.characters)) {
+        const at = `/projects/${pid}/characters/${c.id}/voice`;
+        await own.api('POST', `${at}/unlock`);
+        const job = await own.api<Job>('POST', `${at}/design`, {});
+        expectSucceeded(await own.waitJob(pid, job.id));
+        const now = (await state(pid, own)).docs.characters[c.id];
+        await own.api('POST', `${at}/select`, { candidateId: now.voice.candidates[0].id });
+        expect((await own.api<any>('POST', `${at}/lock`)).voice.lock.version).toBe(2);
+      }
+      const clip = Object.values<Clip>((await state(pid, own)).docs.clips)[0]!;
+      await own.api('POST', `/projects/${pid}/clips/${clip.id}/generate`);
+      await own.waitIdle(pid);
+      const after = (await state(pid, own)).docs.clips[clip.id] as Clip;
+      expect(selected(after).some(({ take }) => take?.audio?.dialogue)).toBe(true);
+    } finally {
+      await own.stop();
+    }
+  }, 300_000);
+
+  it('asks for a new voice where one was made before voices came from mm-gateway', async () => {
+    const { projectId: pid, state: s0 } = await readyStoryProject(stack);
+    const scene = s0.docs.screenplay.scenes[0].id;
+    const cast = Object.values<Character>(s0.docs.characters);
+    // as documents of before December 2026 name their voices
+    const h = await stack.server.studio.deps.projects.existing(pid);
+    await h.repo.transact(
+      (tx) => {
+        for (const c of cast) {
+          const { candidates, ...voice } = structuredClone(c.voice!);
+          const old = { provider: 'elevenlabs', voiceId: 'mv217xabc', model: null };
+          tx.set(docPath.character(c.id), {
+            ...c,
+            voice: { ...voice, ...old, candidates: candidates.map((x) => ({ ...x, ...old })) },
+          });
+        }
+      },
+      { actor: SYSTEM_ACTOR, message: 'Voices of an earlier version' },
+    );
+    const who = cast[0]!;
+    const at = `/projects/${pid}/characters/${who.id}/voice`;
+    const wf = await stack.api<any>('GET', `/projects/${pid}/workflow`);
+    const voices = wf.stages
+      .find((x: { id: string }) => x.id === 'cast')
+      .gate.requirements.find((r: { id: string }) => r.id === 'voices.speakingLocked');
+    expect(voices.ok).toBe(false);
+    const plan = await stack.api<Job>('POST', `/projects/${pid}/clips/plan`, { sceneId: scene });
+    expectSucceeded(await stack.waitJob(pid, plan.id));
+    const clip = Object.values<Clip>((await state(pid)).docs.clips)[0]!;
+    const blocked = await rejects(
+      stack.api('POST', `/projects/${pid}/clips/${clip.id}/generate`),
+      'voice_not_locked',
+    );
+    expect(blocked.body.detail).toMatch(/mm-gateway/);
+    // it can be neither picked nor locked again, only replaced
+    await stack.api('POST', `${at}/unlock`);
+    const refusal = await rejects(
+      stack.api('POST', `${at}/select`, { candidateId: who.voice!.candidates[0]!.id }),
+      'validation_error',
+    );
+    expect(refusal.body.detail).toContain(`design voices for ${who.name} again`);
+    await rejects(stack.api('POST', `${at}/lock`), 'validation_error');
+    // casting replaces the voices of everyone who speaks, so the scene can be made
+    for (const c of cast.slice(1))
+      await stack.api('POST', `/projects/${pid}/characters/${c.id}/voice/unlock`);
+    const recast = await stack.api<Job>('POST', `/projects/${pid}/voices/cast`, { pick: true, lock: true });
+    expectSucceeded(await stack.waitJob(pid, recast.id));
+    const now = (await state(pid)).docs.characters[who.id] as Character;
+    expect(now.voice).toMatchObject({ provider: 'mm-gateway', lock: { locked: true, version: 2 } });
+  }, 300_000);
 });
 
 describe('dialogue in shots', () => {
   it('speaks every line with its locked voice and conditions the video on the mix (tts)', async () => {
     const { projectId: pid, state: s0 } = await readyStoryProject(stack);
     const scene = s0.docs.screenplay.scenes[0];
+    const from = stack.gw.store.created.length;
     const clip = await pilot(pid, scene.id);
     const s = await state(pid);
     for (const { shot, take } of selected(clip)) {
@@ -183,6 +360,8 @@ describe('dialogue in shots', () => {
       expect(line.start).toBeGreaterThanOrEqual(0.4);
       expect(line.end).toBeGreaterThan(line.start);
       expect(line.media).toMatchObject({ mime: 'audio/mpeg' });
+      // every word with its time, for animated captions (docs/design/localization.md)
+      expect(line.words!.map((w) => w.text)).toEqual(line.text.split(/\s+/));
       // Prompt version 2 names the speaker's voice (docs/design/continuity.md#prompts-version-2).
       expect(take.request.prompt).toContain(`${s.docs.characters[speaker].name} says, in `);
       expect(take.request.prompt).toContain(`: "${shot.dialogue[0]!.line}" Lip sync.`);
@@ -190,6 +369,26 @@ describe('dialogue in shots', () => {
       expect(await probeHasAudio(pid, take.video!.path)).toBe(true);
     }
     expect(selected(clip).some(({ take }) => take.audio)).toBe(true);
+    // each line by the model that made the voice, with the controls that model declares (rule V3)
+    const lines = spokenSince(stack, from);
+    expect(lines.length).toBeGreaterThan(0);
+    for (const l of lines) {
+      expect(l).toMatchObject({
+        model: 'mock-speech-v1',
+        parameters: { language: 'en', timestamps: 'word', seed: expect.any(Number) },
+        metadata: { rideo_project: pid, rideo_job: expect.any(String), rideo_step: expect.any(String) },
+      });
+      expect(l.parameters.seed).toBeLessThan(65_536);
+      // a designed voice already is its description
+      expect(l.parameters).not.toHaveProperty('instructions');
+    }
+    const metrics = await metricsOf(stack);
+    expect(metrics).toMatch(/rideo_tts_requests_total\{model="mock-speech-v1",op="speak",outcome="ok"\} \d+/);
+    expect(metrics).toMatch(
+      /rideo_tts_requests_total\{model="mock-speech-v1",op="design",outcome="ok"\} \d+/,
+    );
+    expect(metrics).toMatch(/rideo_tts_characters_total\{model="mock-speech-v1"\} \d+/);
+    expect(metrics).toMatch(/rideo_gateway_tasks_total\{modality="audio",status="succeeded"\} \d+/);
   }, 300_000);
 
   it('runs a lip-sync pass when the video model cannot take the mix', async () => {
@@ -208,12 +407,16 @@ describe('dialogue in shots', () => {
     }
   }, 300_000);
 
-  it('checks the speakers of native-audio takes against their voices (V4)', async () => {
-    const { projectId: pid, state: s0 } = await readyStoryProject(stack, {
+  it('checks the speakers of native-audio takes against their voices with the audio-visual model (V4)', async () => {
+    expect((await hearing.api<any>('GET', '/config')).features).toMatchObject({
+      omni: 'qwen3.8-omni-flash',
+      voiceJudge: true,
+    });
+    const { projectId: pid, state: s0 } = await readyStoryProject(hearing, {
       dialogue: { mode: 'native' },
       consistency: { maxAttempts: 2 },
     });
-    const clip = await pilot(pid, s0.docs.screenplay.scenes[0].id);
+    const clip = await pilot(pid, s0.docs.screenplay.scenes[0].id, hearing);
     const spoken = selected(clip).filter(({ shot }) => shot.dialogue.length);
     expect(spoken.length).toBeGreaterThan(0);
     for (const { shot, take } of spoken) {
@@ -225,19 +428,36 @@ describe('dialogue in shots', () => {
     }
 
     // A model without audio input renders its own voice: the speaker check fails every attempt.
-    await stack.api('PATCH', `/projects/${pid}`, { settings: { models: { video: 'mock-video-lite-v1' } } });
+    await hearing.api('PATCH', `/projects/${pid}`, { settings: { models: { video: 'mock-video-lite-v1' } } });
     const { shot } = spoken[0]!;
-    const regen = await stack.api<Job>(
+    const regen = await hearing.api<Job>(
       'POST',
       `/projects/${pid}/clips/${clip.id}/shots/${shot.id}/regenerate`,
     );
-    expectSucceeded(await stack.waitJob(pid, regen.id));
-    const after = (await state(pid)).docs.clips[clip.id] as Clip;
+    expectSucceeded(await hearing.waitJob(pid, regen.id));
+    const after = (await state(pid, hearing)).docs.clips[clip.id] as Clip;
     const failed = after.shots.find((x) => x.id === shot.id)!.takes.at(-1)!;
     expect(failed.consistency.status).toBe('failed');
     // keyframe + one video per attempt
     expect(failed.gatewayTaskIds).toHaveLength(3);
     expect(failed.consistency.voices[0]!.issues[0]).toMatch(/a different voice/);
+  }, 300_000);
+
+  it('leaves native-audio takes unverified without an audio-visual model, whatever the vision model takes (V4)', async () => {
+    expect((await stack.api<any>('GET', '/config')).features).toMatchObject({
+      omni: null,
+      voiceJudge: false,
+    });
+    const { projectId: pid, state: s0 } = await readyStoryProject(stack, { dialogue: { mode: 'native' } });
+    const clip = await pilot(pid, s0.docs.screenplay.scenes[0].id);
+    const spoken = clip.shots.filter((s) => s.dialogue.length).flatMap((s) => s.takes);
+    expect(spoken.length).toBeGreaterThan(0);
+    for (const take of spoken) {
+      expect(take.consistency).toMatchObject({
+        status: 'unverified',
+        note: expect.stringMatching(/needs an audio-visual model/),
+      });
+    }
   }, 300_000);
 
   it('requires locked voices (V1) and marks takes stale when a voice is relocked with changes (V6)', async () => {
@@ -312,9 +532,9 @@ describe('dialogue in shots', () => {
   }, 300_000);
 });
 
-describe('without a TTS provider', () => {
+describe('without a speech model', () => {
   it('defaults new projects to no dialogue and explains what is missing', async () => {
-    const plain = await startStack({ env: { RIDEO_TTS_PROVIDER: 'off' } });
+    const plain = await startStack({ env: { RIDEO_TTS_MODEL: 'off' } });
     try {
       const p = await plain.api<{ id: string; settings: any }>('POST', '/projects', {
         kind: 'story',
@@ -325,7 +545,11 @@ describe('without a TTS provider', () => {
       const err = await plain
         .api('POST', `/projects/${p.id}/characters/${c.id}/voice/design`, {})
         .catch((e: ApiError) => e);
-      expect((err as ApiError).body.code).toBe('tts_unavailable');
+      expect((err as ApiError).body).toMatchObject({
+        code: 'tts_unavailable',
+        detail: expect.stringContaining('RIDEO_TTS_MODEL'),
+      });
+      expect((await plain.api<any>('GET', '/config')).features.tts).toBeNull();
     } finally {
       await plain.stop();
     }

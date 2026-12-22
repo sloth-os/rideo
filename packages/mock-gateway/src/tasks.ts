@@ -3,18 +3,28 @@ import type { Modality } from './models';
 
 export type TaskStatus = 'pending' | 'running' | 'succeeded' | 'failed' | 'cancelled' | 'expired';
 
+/** What a task makes: media, speech or a voice. */
+export type TaskModality = Modality | 'voice';
+
 export interface TaskOutput {
   uri: string;
   mime_type?: string;
   cover_uri?: string;
   revised_prompt?: string;
+  duration_seconds?: number;
+  /** When each word is spoken (speech asked for with `timestamps: "word"`). */
+  words?: { text: string; start_seconds: number; end_seconds: number }[];
 }
 
 export interface TaskRecord {
   id: string;
-  object: Modality;
+  object: TaskModality;
   model: string;
   status: TaskStatus;
+  /** Voices: how it was made, its name and a sample of it. */
+  kind?: 'designed' | 'cloned';
+  name?: string;
+  preview?: TaskOutput;
   outputs?: TaskOutput[];
   usage?: Record<string, number>;
   metadata?: Record<string, unknown>;
@@ -26,12 +36,40 @@ export interface TaskRecord {
 }
 
 export interface RunResult {
-  outputs: TaskOutput[];
+  outputs?: TaskOutput[];
   usage?: Record<string, number>;
   lyrics?: string;
+  preview?: TaskOutput;
 }
 
-const PREFIX: Record<Modality, string> = { image: 'img', video: 'vid', music: 'mus' };
+export interface NewTask {
+  modality: TaskModality;
+  model: string;
+  owner: string;
+  metadata?: Record<string, unknown>;
+  idempotencyKey?: string;
+  body: unknown;
+  run: () => Promise<RunResult>;
+  /** An id of the caller's (a voice's says its pitch). */
+  id?: string;
+  voice?: { kind: 'designed' | 'cloned'; name: string };
+}
+
+const PREFIX: Record<TaskModality, string> = {
+  image: 'img',
+  video: 'vid',
+  music: 'mus',
+  audio: 'aud',
+  voice: 'voice',
+};
+/** The path of each kind of task under `/v1`. */
+export const TASK_PATH: Record<TaskModality, string> = {
+  image: 'images',
+  video: 'videos',
+  music: 'music',
+  audio: 'audio',
+  voice: 'voices',
+};
 
 export class TaskError extends Error {
   constructor(
@@ -42,7 +80,7 @@ export class TaskError extends Error {
   }
 }
 
-/** Async task lifecycle shared by the three modalities: pending → running → terminal, with idempotency. */
+/** Async task lifecycle shared by every kind of task: pending → running → terminal, with idempotency. */
 export class TaskStore {
   /** The request body of every task by id (for tests). */
   readonly requests = new Map<string, unknown>();
@@ -65,21 +103,14 @@ export class TaskStore {
     return this.tasks.get(hit.taskId) ?? null;
   }
 
-  create(opts: {
-    modality: Modality;
-    model: string;
-    owner: string;
-    metadata?: Record<string, unknown>;
-    idempotencyKey?: string;
-    body: unknown;
-    run: () => Promise<RunResult>;
-  }): TaskRecord {
-    const id = `${PREFIX[opts.modality]}_${randomBytes(10).toString('hex')}`;
+  create(opts: NewTask): TaskRecord {
+    const id = opts.id ?? `${PREFIX[opts.modality]}_${randomBytes(10).toString('hex')}`;
     const task: TaskRecord = {
       id,
       object: opts.modality,
       model: opts.model,
       status: 'pending',
+      ...opts.voice,
       metadata: opts.metadata ?? {},
       created_at: new Date().toISOString(),
       owner: opts.owner,
@@ -103,6 +134,7 @@ export class TaskStore {
             task.outputs = r.outputs;
             task.usage = r.usage;
             if (r.lyrics) task.lyrics = r.lyrics;
+            if (r.preview) task.preview = r.preview;
             task.status = 'succeeded';
           })
           .catch((err: unknown) => {
@@ -127,15 +159,30 @@ export class TaskStore {
     return this.tasks.get(id);
   }
 
-  etag(task: TaskRecord): string {
-    return `"${createHash('sha1')
-      .update(JSON.stringify(publicTask(task, '')))
-      .digest('hex')}"`;
+  /** The voices made here, oldest first. */
+  voices(): TaskRecord[] {
+    return [...this.tasks.values()].filter((t) => t.object === 'voice');
+  }
+
+  /** Drops the voices, and the keys that would answer with them. */
+  forgetVoices(): void {
+    const gone = new Set(this.voices().map((t) => t.id));
+    for (const id of gone) this.tasks.delete(id);
+    for (const [key, { taskId }] of this.idempotency) if (gone.has(taskId)) this.idempotency.delete(key);
   }
 }
 
+export function etagOf(resource: Record<string, unknown>): string {
+  return `"${createHash('sha1').update(JSON.stringify(resource)).digest('hex')}"`;
+}
+
+/** What the create answered, and answers again to the same `Idempotency-Key`: the task before it ran. */
+export function createdTask(task: TaskRecord, baseUrl: string): Record<string, unknown> {
+  const { outputs, usage, error, lyrics, preview, completed_at, ...made } = task;
+  return publicTask({ ...made, status: 'pending' }, baseUrl);
+}
+
 export function publicTask(task: TaskRecord, baseUrl: string): Record<string, unknown> {
-  const path = task.object === 'music' ? 'music' : `${task.object}s`;
   const { owner: _owner, ...rest } = task;
-  return { ...rest, links: { self: `${baseUrl}/v1/${path}/${task.id}` } };
+  return { ...rest, links: { self: `${baseUrl}/v1/${TASK_PATH[task.object]}/${task.id}` } };
 }

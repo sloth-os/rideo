@@ -117,7 +117,14 @@ import { AppError } from '../errors';
 import type { Metrics } from '../metrics';
 import type { UsageMeter } from '../usage/meter';
 import { sleep } from '../util/abort';
-import { type LlmAdapter, LlmError, type LlmPart, type LlmRequest, type LlmResponse } from './llm';
+import {
+  type LlmAdapter,
+  LlmError,
+  type LlmPart,
+  type LlmRequest,
+  type LlmResponse,
+  REFUSAL_PATTERN,
+} from './llm';
 import type { EndpointPauses } from './pauses';
 
 /** The most a model reasons over a scene's blocking (docs/design/previz.md#the-blocking): the rest of its tokens answer. */
@@ -764,10 +771,6 @@ function failedForLoad(err: unknown): boolean {
   return turnedAway(err) !== null || isOutage(err);
 }
 
-/** A provider's moderation refusing an answer (docs/design/ai-gateway.md#refusals). */
-export const REFUSAL_PATTERN =
-  /data_inspection_failed|content_filter|inappropriate content|content management policy|safety system/i;
-
 function errorText(err: unknown): string {
   if (err instanceof LlmError) return `${err.message} ${err.body ?? ''}`;
   return err instanceof Error ? err.message : String(err);
@@ -785,10 +788,15 @@ export class LlmTasks {
     private readonly deps: {
       metrics?: Metrics;
       log?: { info: (o: unknown, m?: string) => void; warn?: (o: unknown, m?: string) => void };
-      /** An audio-capable model for the speaker check (rule V4); absent when none is configured. */
-      audio?: LlmAdapter;
-      /** The audio-visual model, which watches video with its sound; absent when none is configured. */
+      /**
+       * The audio-visual model, which watches video with its sound and compares voices (rule V4); absent when none is
+       * configured.
+       */
       omni?: LlmAdapter;
+      /** The 3D-Editor's model (docs/design/previz.md#the-blocking); absent: the text model blocks. */
+      desk?: LlmAdapter;
+      /** Another model on the 3D-Editor model's endpoint, for a project that names one (settings.previz.model). */
+      deskModel?: (model: string) => LlmAdapter;
       retry?: LlmRetryPolicy;
       /** Tokens, time and cost of every call (docs/design/observability.md#usage-ledger). */
       meter?: UsageMeter;
@@ -798,34 +806,36 @@ export class LlmTasks {
       pauses?: EndpointPauses;
       /** Each family's fallback on another provider (docs/design/ai-gateway.md#outages). */
       fallbacks?: { text?: LlmAdapter; vision?: LlmAdapter; omni?: LlmAdapter };
-      /**
-       * Another model on the text model's endpoint, for a task a project gives its own model (the previz's blocking:
-       * settings.previz.model); absent: such tasks run on the text model.
-       */
-      textModel?: (model: string) => LlmAdapter;
     } = {},
   ) {}
 
-  /** The adapters made for other models on the text endpoint, by model. */
-  private readonly textModels = new Map<string, LlmAdapter>();
+  /** The models projects named for the 3D-Editor, by id. */
+  private readonly deskModels = new Map<string, LlmAdapter>();
 
-  /** The text model's endpoint with model `model` (the text model itself when it is that one, or none can be made). */
-  private textAdapter(model: string | undefined): LlmAdapter {
-    if (!model || model === this.text.model || !this.deps.textModel) return this.text;
-    let a = this.textModels.get(model);
+  /** The model that directs the 3D-Editor: the one a project names on its endpoint, else the studio's. */
+  private deskAdapter(named: string | undefined): LlmAdapter {
+    const studio = this.deps.desk ?? this.text;
+    if (!named || named === studio.model || !this.deps.deskModel) return studio;
+    let a = this.deskModels.get(named);
     if (!a) {
-      a = this.deps.textModel(model);
-      this.textModels.set(model, a);
+      a = this.deps.deskModel(named);
+      this.deskModels.set(named, a);
     }
     return a;
   }
 
+  /** The id of the model that blocks a project's scenes; `named`: the project's own (settings.previz.model). */
+  blockingModel(named?: string): string {
+    return this.deskAdapter(named).model;
+  }
+
   /** The fallback of an adapter's family: the text model's, vision's or the audio-visual model's. */
   private fallbackOf(adapter: LlmAdapter): LlmAdapter | undefined {
-    // a project's own model on the text endpoint falls back to the text model
-    for (const a of this.textModels.values()) if (a === adapter) return this.text;
     const f = this.deps.fallbacks;
     if (adapter === this.text) return f?.text;
+    // a model picked for the 3D-Editor falls back to the text model
+    if (adapter === this.deps.desk) return this.text;
+    for (const a of this.deskModels.values()) if (a === adapter) return this.text;
     if (adapter === this.vision) return f?.vision;
     if (adapter === this.deps.omni) return f?.omni;
     return undefined;
@@ -963,10 +973,6 @@ export class LlmTasks {
     }
   }
 
-  get audio(): LlmAdapter | undefined {
-    return this.deps.audio;
-  }
-
   get omni(): LlmAdapter | undefined {
     return this.deps.omni;
   }
@@ -989,8 +995,8 @@ export class LlmTasks {
       watcher?: 'vision' | 'omni';
       /** At most this many tokens of reasoning (docs/design/ai-gateway.md#reasoning); unset: the model's own. */
       reasoningBudget?: number;
-      /** A text task's own model on the text model's endpoint (the previz's blocking model); unset: the text model. */
-      model?: string;
+      /** A task that directs the 3D-Editor: asked of its model, or of the one the project names. */
+      desk?: { model?: string };
       /** The review's rubric (docs/design/feedback.md#the-yardstick); unset: the stock prompt. */
       rubric?: ReviewRubric;
     } = {},
@@ -1000,14 +1006,13 @@ export class LlmTasks {
       (opts.rubric === 'anchored' ? SYSTEM_PROMPTS_ANCHORED[task] : undefined) ??
       (opts.version === 2 ? SYSTEM_PROMPTS_V2[task] : undefined) ??
       SYSTEM_PROMPTS[task];
-    let adapter = opts.images?.length ? this.vision : this.textAdapter(opts.model);
-    if (opts.audio?.length) {
-      if (!this.deps.audio)
-        throw new AppError('llm_error', 'no audio-capable model is configured', [], false);
-      adapter = this.deps.audio;
-    }
+    let adapter = opts.images?.length
+      ? this.vision
+      : opts.desk
+        ? this.deskAdapter(opts.desk.model)
+        : this.text;
     if (watching && opts.watcher === 'vision') adapter = this.vision;
-    else if (watching) {
+    else if (watching || opts.audio?.length) {
       if (!this.deps.omni) throw new AppError('llm_error', 'no audio-visual model is configured', [], false);
       adapter = this.deps.omni;
     }
@@ -1032,7 +1037,7 @@ export class LlmTasks {
       this.deps.meter?.llm({
         task,
         model: adapter.model,
-        modality: opts.audio?.length ? 'speech' : opts.images?.length || watching ? 'vision' : 'text',
+        modality: opts.images?.length || opts.audio?.length || watching ? 'vision' : 'text',
         seconds: (performance.now() - started) / 1000,
         tokensIn: tokens.in,
         tokensOut: tokens.out,
@@ -1354,16 +1359,16 @@ export class LlmTasks {
    * qwen4-max reasoned through all 32,000 of a re-blocking's tokens and answered nothing: its reasoning is capped at
    * PREVIZ_BLOCK_REASONING_TOKENS, which leaves the answer its own room.
    */
-  blockScene(input: PrevizBlockInput, signal?: AbortSignal, model?: string): Promise<PrevizBlockOutput> {
+  blockScene(input: PrevizBlockInput, signal?: AbortSignal, named?: string): Promise<PrevizBlockOutput> {
     return this.run('previz.block', PrevizBlockOutputSchema, input, {
       temperature: 0.3,
-      // the answer may take 32,000: a project's own model then has 64,000 in all for its reasoning (the text model's
-      // calls stay at the studio's ceiling)
+      // the answer may take 32,000: a model picked for the 3D-Editor then has 64,000 in all for its reasoning (the
+      // text model's calls stay at the studio's ceiling)
       maxTokens: 32_000,
       reasoningBudget: PREVIZ_BLOCK_REASONING_TOKENS,
       signal,
-      // the project's blocking model (settings.previz.model), on the text endpoint
-      ...(model ? { model } : {}),
+      // the studio's 3D-Editor model, or the one the project names on its endpoint (settings.previz.model)
+      desk: { model: named },
     });
   }
 
@@ -1450,7 +1455,7 @@ export class LlmTasks {
     });
   }
 
-  /** Rule V4: each speaker's reference voice, then the take's audio. */
+  /** Rule V4: each speaker's reference voice, then the take's audio, heard by the audio-visual model. */
   judgeVoices(
     input: VoiceJudgeInput,
     references: Map<string, Buffer>,

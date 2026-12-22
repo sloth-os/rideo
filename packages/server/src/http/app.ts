@@ -11,6 +11,7 @@ import {
   APERTURE_PRESETS,
   CAMERA_MOVES,
   LENS_PRESETS,
+  RETIRED_SETTINGS,
   routePermission,
   SettingsTestInputSchema,
   SettingsUpdateInputSchema,
@@ -152,6 +153,14 @@ export async function buildServer(
   });
   if (effective.error)
     app.log.error({ err: effective.error }, 'settings_invalid: starting on the environment alone');
+  // Settings that something else replaced (docs/design/settings.md#the-settings-table): said once, never the value
+  for (const { env, now } of RETIRED_SETTINGS) {
+    const sources = [
+      ...(config.source.env[env] ? ['env'] : []),
+      ...(settingsStore.retired.includes(env) ? ['settings'] : []),
+    ];
+    if (sources.length) app.log.warn({ setting: env, sources, now }, 'setting no longer read');
+  }
   // Every studio the host builds gets the recipes' tools and the settings service.
   const studio: Studio = host.studio;
   host.onBuilt = (s) => {
@@ -354,13 +363,14 @@ export async function buildServer(
   app.get('/api/config', async (req) => {
     const config = current();
     const ai = config.gateway.configured;
-    const [image, video, music] = ai
-      ? await Promise.all(
-          (['image', 'video', 'music'] as const).map((m) =>
-            studio.deps.gateway.modelLimits(m).catch(() => []),
-          ),
-        )
-      : [[], [], []];
+    const listed = (m: 'image' | 'video' | 'music') =>
+      ai ? studio.deps.gateway.modelLimits(m).catch(() => []) : [];
+    const [image, video, music, tts] = await Promise.all([
+      listed('image'),
+      listed('video'),
+      listed('music'),
+      studio.deps.tts?.capabilities() ?? null,
+    ]);
     const dav = host!.dav;
     return {
       version: VERSION,
@@ -383,12 +393,11 @@ export async function buildServer(
         judge: config.consistency.judge,
         stt: !!config.stt,
         auth: !!config.apiToken,
-        /** Dialogue voices (docs/design/dialogue.md): the TTS provider, whether it clones, the speaker check. */
-        tts: config.tts
-          ? { provider: config.tts.provider, clone: config.tts.provider === 'elevenlabs' }
-          : null,
-        voiceJudge: !!config.voiceJudge,
-        /** The audio-visual model: the sound check of takes and feedback that listens. */
+        /** Dialogue voices (docs/design/dialogue.md#surfaces): the model set, whether voices can be designed, cloned. */
+        tts,
+        /** The speaker check (rule V4) runs on the audio-visual model. */
+        voiceJudge: !!config.omni,
+        /** The audio-visual model: the sound check of takes, the speaker check and feedback that listens. */
         omni: config.omni?.model ?? null,
         /** Telemetry from the studio (docs/design/observability.md#telemetry-from-the-studio). */
         telemetry: config.telemetry,

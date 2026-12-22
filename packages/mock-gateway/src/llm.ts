@@ -59,6 +59,24 @@ export interface ChatOptions {
   onInput?: (task: string, input: unknown) => void;
 }
 
+/** Models that take a sound clip only as a data URI; every other one takes the bare base64 OpenAI documents. */
+const TAKES_AUDIO_URI = /qwen.*omni/i;
+
+/**
+ * What an upstream answers when a sound clip comes in the form it does not take, or null
+ * (docs/design/ai-gateway.md#proxy-usage-llm-vision-stt-embeddings): Qwen-Omni's words, and OpenAI's.
+ */
+function audioRefusal(body: any): string | null {
+  const clips = (body.messages ?? []).flatMap((m: any) =>
+    Array.isArray(m.content) ? m.content.filter((c: any) => c.type === 'input_audio') : [],
+  );
+  const uri = TAKES_AUDIO_URI.test(String(body.model ?? ''));
+  if (clips.every((c: any) => /^data:/.test(String(c.input_audio?.data)) === uri)) return null;
+  return uri
+    ? 'The provided URL does not appear to be valid. Ensure it is correctly formatted.'
+    : "Invalid value for 'input_audio.data': expected base64-encoded audio.";
+}
+
 /** A video data URI, typed (`data:video/mp4;base64,…`) or not (`data:;base64,…`, as Qwen-Omni documents it). */
 function videoFromUrl(url: unknown): Part | null {
   const m = typeof url === 'string' ? /^data:([^;,]*);base64,(.*)$/s.exec(url) : null;
@@ -96,7 +114,7 @@ export function parseOpenAi(body: any): ChatRequest {
       else if (c.type === 'input_audio' && c.input_audio?.data)
         parts.push({
           kind: 'audio',
-          data: Buffer.from(c.input_audio.data, 'base64'),
+          data: Buffer.from(String(c.input_audio.data).replace(/^data:[^,]*,/, ''), 'base64'),
           format: c.input_audio.format ?? 'wav',
         });
       else if (c.type === 'image_url') {
@@ -408,6 +426,13 @@ export function handleChat(path: string, body: any, opts: ChatOptions = {}): Pro
     body: JSON.stringify(payload),
   });
   if (/chat\/completions$/.test(path)) {
+    const refusal = audioRefusal(body);
+    if (refusal)
+      return {
+        status: 400,
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ error: { message: refusal, type: 'invalid_request_error' } }),
+      };
     const req = parseOpenAi(body);
     const { content, cut, reasoning } = withinLimit(body, answer(req, opts));
     const u = usage(req, content);

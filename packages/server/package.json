@@ -18,7 +18,7 @@
     "@fastify/websocket": "11.3.1",
     "@modelcontextprotocol/sdk": "1.31.0",
     "@rideo/shared": "*",
-    "@sloth-os/mm-gateway-ts": "github:sloth-os/mm-gateway-ts#cd382f0c1267fdc874b8c608ab93945a0dbbaad7",
+    "@sloth-os/mm-gateway-ts": "github:sloth-os/mm-gateway-ts#9ecf09a2687760e2bad7b0ca676bd053d3eb41f0",
     "axios": "1.20.0",
     "fastify": "5.12.5",
     "mime-types": "3.0.2",

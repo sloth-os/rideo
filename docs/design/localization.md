@@ -22,10 +22,12 @@ Assembly turns each take's lines into caption items (preset `caption`, `Speaker:
 type CaptionWord = { from: number; to: number; start: number; end: number };  // text.slice(from, to)
 ```
 
-Word times come from the speech: ElevenLabs aligns every character, so a line's words get their own start and end
-(`take.audio.lines[].words`). Without an alignment (OpenAI speech, native audio, footage transcripts) the words
-share the line's time in proportion to their length. Editing a caption's text drops its words (the caption shows
-statically).
+Word times come from the speech: a speech model that times words (`supports_word_timestamps`: MiniMax and ElevenLabs,
+[dialogue](dialogue.md#the-speech-model)) gives every word of a line its own start and end
+(`take.audio.lines[].words`). A word is what stands between two spaces, so a sentence in Chinese or Japanese is timed
+as one word and its caption shows it whole. Without word times (other speech models, native audio, footage transcripts)
+the words share the line's time in proportion to their length. Editing a caption's text drops its words (the caption
+shows statically).
 
 `style.animate` chooses how a caption is burned in:
 

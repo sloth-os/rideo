@@ -228,7 +228,8 @@ export const JobSchema = z.object({
   gatewayTasks: z
     .array(
       z.object({
-        modality: z.enum(['image', 'video', 'music']),
+        /** `audio`: speech; `voice`: a voice designed or cloned (docs/design/dialogue.md#the-speech-model). */
+        modality: z.enum(['image', 'video', 'music', 'audio', 'voice']),
         id: z.string(),
         status: z.string(),
         idempotencyKey: z.string(),

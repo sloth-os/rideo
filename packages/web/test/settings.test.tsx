@@ -1,9 +1,16 @@
-import { type EndpointStatus, SETTING_ENDPOINT_IDS, SETTING_FIELDS, type SettingsView } from '@rideo/shared';
+import {
+  type EndpointStatus,
+  gatewayModelStatus,
+  SETTING_ENDPOINT_IDS,
+  SETTING_FIELDS,
+  type SettingsView,
+} from '@rideo/shared';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FieldRow } from '../src/features/settings/fields';
 import {
+  aiSummary,
   applyChange,
   checkValue,
   groupFromHash,
@@ -49,6 +56,7 @@ function view(
     endpoints: Object.fromEntries(
       SETTING_ENDPOINT_IDS.map((id) => [id, endpoints[id] ?? OFF]),
     ) as SettingsView['endpoints'],
+    gatewayModels: { tts: gatewayModelStatus(null, null) },
     proxySync: { status: 'idle', at: null, code: null, detail: null },
   };
 }
@@ -93,11 +101,36 @@ describe('the settings model (docs/design/settings.md#the-settings-page)', () =>
 
   it('says what needs attention per section', () => {
     const v = view({}, { llm: { ...OFF, on: true, proxy: 'missing' } });
-    const states = sectionStates(v, { RIDEO_TTS_PROVIDER: 'openai' }, { RIDEO_LANES: 'bad' });
+    const states = sectionStates(v, { RIDEO_TTS_MODEL: 'auto' }, { RIDEO_LANES: 'bad' });
     expect(states.ai).toEqual({ changes: 0, attention: true });
     expect(states.audio).toEqual({ changes: 1, attention: false });
     expect(states.jobs).toEqual({ changes: 0, attention: true });
     expect(states.gateway.attention).toBe(false);
+    // a speech model the gateway does not have is for the section of the voices
+    const voices = { ...v, gatewayModels: { tts: gatewayModelStatus('tts-1', ['mock-speech-v1']) } };
+    expect(sectionStates(voices, {}, {}).audio).toEqual({ changes: 0, attention: true });
+  });
+
+  it('sums the AI up in one line, and opens the section to look at', () => {
+    const v = { ...view({}, { llm: { ...OFF, on: true, proxy: 'registered' } }), gateway: true };
+    expect(aiSummary({ ...v, gateway: false })).toMatchObject({ tone: 'neutral', group: 'ai' });
+    expect(aiSummary(v)).toEqual({ value: '1 endpoint ready', tone: 'success', group: 'ai' });
+    const voices = { ...v, gatewayModels: { tts: gatewayModelStatus('tts-1', ['mock-speech-v1']) } };
+    expect(aiSummary(voices)).toEqual({ value: '1 needs attention', tone: 'warning', group: 'audio' });
+    const both = {
+      ...voices,
+      endpoints: { ...v.endpoints, llm: { ...OFF, on: true, proxy: 'failed' as const } },
+    };
+    expect(aiSummary(both)).toEqual({ value: '2 need attention', tone: 'warning', group: 'ai' });
+  });
+
+  it('finds a model by every use it has', () => {
+    const field = (env: string) => SETTING_FIELDS.find((f) => f.env === env)!;
+    expect(matches(field('RIDEO_DESK_LLM_MODEL'), '3d-editor')).toBe(true);
+    expect(matches(field('RIDEO_TTS_MODEL'), 'dialogue voices model')).toBe(true);
+    // the speaker check has no settings of its own: its name finds the audio-visual model's
+    expect(matches(field('RIDEO_OMNI_MODEL'), 'speaker check')).toBe(true);
+    expect(matches(field('RIDEO_VISION_MODEL'), 'speaker check')).toBe(false);
   });
 });
 
@@ -113,7 +146,7 @@ describe('settings page (docs/design/settings.md)', () => {
     useConfigStore.setState({ config: null, loading: null });
     current = view({
       RIDEO_STORAGE: { value: 'browser', source: 'settings', set: true },
-      RIDEO_TTS_PROVIDER: { value: 'elevenlabs', source: 'env', locked: true, set: true },
+      RIDEO_TTS_MODEL: { value: 'mock-speech-v1', source: 'env', locked: true, set: true },
       MM_GATEWAY_API_KEY: { source: 'settings', set: true },
     });
     calls = [];
@@ -167,9 +200,9 @@ describe('settings page (docs/design/settings.md)', () => {
     expect(screen.queryByTestId('setting-RIDEO_WEBDAV_URL')).toBeNull();
     // a value from the environment is locked
     nav('audio');
-    const tts = screen.getByTestId('setting-RIDEO_TTS_PROVIDER');
+    const tts = screen.getByTestId('setting-RIDEO_TTS_MODEL');
     expect(tts.dataset.locked).toBe('true');
-    expect((within(tts).getByRole('combobox') as HTMLSelectElement).disabled).toBe(true);
+    expect((within(tts).getByRole('textbox') as HTMLInputElement).disabled).toBe(true);
     // a status tile opens its section
     fireEvent.click(screen.getByTestId('settings-status-gateway'));
     expect(screen.getByTestId('settings-group-gateway')).toBeTruthy();
@@ -421,6 +454,195 @@ describe('settings page (docs/design/settings.md)', () => {
         ) as HTMLButtonElement
       ).disabled,
     ).toBe(true);
+  });
+
+  const SPEECH = ['minimax-speech-2.8-hd', 'gemini-2.5-flash-tts'];
+  const reached = (over: Partial<EndpointStatus>): EndpointStatus => ({
+    ...OFF,
+    on: true,
+    provider: 'openai',
+    url: 'https://ai.example.com/v1',
+    domain: 'ai.example.com',
+    key: 'own',
+    proxy: 'registered',
+    ...over,
+  });
+
+  it('picks the dialogue voices’ model from those mm-gateway serves, with no provider, address or key', async () => {
+    current = {
+      ...view({}, { llm: reached({ model: 'qwen-max' }) }),
+      gateway: true,
+      gatewayModels: { tts: gatewayModelStatus(null, SPEECH) },
+    };
+    reply = (url, init) => {
+      if (url === '/api/settings' && init?.method === 'PUT') {
+        const { values } = JSON.parse(String(init.body)) as { values: Record<string, string> };
+        current = {
+          ...current,
+          updatedAt: '2026-12-22T12:00:00.000Z',
+          fields: {
+            ...current.fields,
+            RIDEO_TTS_MODEL: { value: values.RIDEO_TTS_MODEL!, source: 'settings', locked: false, set: true },
+          },
+          gatewayModels: { tts: gatewayModelStatus(values.RIDEO_TTS_MODEL!, SPEECH) },
+        };
+        return new Response(JSON.stringify({ ...current, applied: true, changed: Object.keys(values) }));
+      }
+      if (url === '/api/settings/test')
+        return new Response(
+          JSON.stringify({ ok: true, detail: 'minimax-speech-2.8-hd spoke in 1.4 s: designs voices' }),
+        );
+      return null;
+    };
+    page('/settings#audio');
+    const card = () => screen.getByTestId('settings-model-tts');
+    const status = () => within(card()).getByTestId('settings-model-tts-status');
+    const test = () => within(card()).getByTestId('settings-model-tts-test') as HTMLButtonElement;
+    await screen.findByTestId('settings-model-tts');
+    expect(status().dataset.status).toBe('off');
+    expect(status().textContent).toBe('Off');
+    expect(test().disabled).toBe(true);
+    expect(within(card()).getByTestId('settings-model-tts-calls').textContent).toMatch(/\/v1\/audio/);
+    // one setting that says which model, and none for what the gateway knows
+    const envs = [...card().querySelectorAll('[data-testid^="setting-RIDEO_"]')].map((x) =>
+      x.getAttribute('data-testid'),
+    );
+    expect(envs).toContain('setting-RIDEO_TTS_MODEL');
+    expect(envs.join(' ')).not.toMatch(/PROVIDER|DOMAIN|KEY/);
+    const input = () => screen.getByTestId('setting-RIDEO_TTS_MODEL').querySelector('input')!;
+    // a name the gateway does not have is said as it is typed
+    fireEvent.change(input(), { target: { value: 'tts-1' } });
+    expect(status().dataset.status).toBe('unsaved');
+    expect(within(card()).getByTestId('settings-model-tts-detail').textContent).toMatch(
+      /has no speech model “tts-1”; it has minimax-speech-2\.8-hd, gemini-2\.5-flash-tts/,
+    );
+    // picked instead
+    const offers = within(card()).getByTestId('setting-RIDEO_TTS_MODEL-suggestions');
+    const offered = within(offers).getAllByRole('button');
+    expect(offered.map((b) => b.textContent)).toEqual(['auto', ...SPEECH]);
+    fireEvent.click(offered[1]!);
+    expect(input().value).toBe('minimax-speech-2.8-hd');
+    expect(within(offers).getByText('minimax-speech-2.8-hd').getAttribute('aria-pressed')).toBe('true');
+    expect(within(card()).queryByTestId('settings-model-tts-detail')).toBeNull();
+    expect(test().disabled).toBe(true);
+    fireEvent.click(screen.getByTestId('settings-save'));
+    await waitFor(() => expect(status().dataset.status).toBe('served'));
+    const put = calls.find((c) => c.init?.method === 'PUT')!;
+    expect(JSON.parse(String(put.init!.body))).toEqual({
+      values: { RIDEO_TTS_MODEL: 'minimax-speech-2.8-hd' },
+    });
+    expect(status().textContent).toBe('Served by mm-gateway');
+    fireEvent.click(test());
+    expect((await within(card()).findByTestId('settings-model-tts-result')).textContent).toMatch(/spoke in/);
+    const tried = calls.find((c) => c.url === '/api/settings/test')!;
+    expect(JSON.parse(String(tried.init!.body))).toEqual({ target: 'tts', values: {} });
+  });
+
+  it('says when mm-gateway does not have the saved speech model, or has not answered', async () => {
+    current = {
+      ...view(
+        { RIDEO_TTS_MODEL: { value: 'tts-1', source: 'settings', set: true } },
+        { llm: reached({ model: 'qwen-max' }) },
+      ),
+      gateway: true,
+      gatewayModels: { tts: gatewayModelStatus('tts-1', SPEECH) },
+    };
+    const { unmount } = page('/settings');
+    fireEvent.click(await screen.findByTestId('settings-status-ai'));
+    // the tile leads to the section with the problem
+    const card = screen.getByTestId('settings-model-tts');
+    expect(card.dataset.status).toBe('missing');
+    expect(within(card).getByTestId('settings-model-tts-detail').textContent).toMatch(/no speech model/);
+    expect(screen.getByTestId('settings-nav-audio').dataset.attention).toBe('true');
+    unmount();
+    current = { ...current, gatewayModels: { tts: gatewayModelStatus('tts-1', null) } };
+    page('/settings#audio');
+    const unknown = await screen.findByTestId('settings-model-tts');
+    expect(unknown.dataset.status).toBe('unknown');
+    expect(within(unknown).queryByTestId('settings-model-tts-detail')).toBeNull();
+    // nothing to pick from, and the name can still be typed and tested
+    expect(within(unknown).queryByTestId('setting-RIDEO_TTS_MODEL-suggestions')).toBeNull();
+    expect((within(unknown).getByTestId('settings-model-tts-test') as HTMLButtonElement).disabled).toBe(
+      false,
+    );
+  });
+
+  it('shows the speaker check with the audio-visual model it runs on, and leads to that card', async () => {
+    current = {
+      ...view(
+        { RIDEO_OMNI_MODEL: { value: 'qwen3.8-omni-flash', source: 'settings', set: true } },
+        { omni: reached({ model: 'qwen3.8-omni-flash', key: 'shared', keyFrom: 'llm' }) },
+      ),
+      gateway: true,
+    };
+    page('/settings#audio');
+    const card = await screen.findByTestId('settings-shared-voiceJudge');
+    expect(within(card).getByRole('heading').textContent).toBe('Speaker check');
+    expect(within(card).getByTestId('settings-shared-voiceJudge-model').textContent).toBe(
+      'Uses the audio-visual model: qwen3.8-omni-flash',
+    );
+    expect(within(card).getByTestId('settings-shared-voiceJudge-status').textContent).toMatch(/registered/);
+    // nothing to set or test here
+    expect(card.querySelector('input, select, [data-testid^="setting-"]')).toBeNull();
+    expect(within(card).queryByTestId('settings-shared-voiceJudge-test')).toBeNull();
+    fireEvent.click(within(card).getByTestId('settings-shared-voiceJudge-open'));
+    const omni = screen.getByTestId('settings-endpoint-omni');
+    expect(document.activeElement).toBe(omni);
+    // a change there is the speaker check's too, until it is saved or undone
+    fireEvent.change(within(omni).getByTestId('setting-RIDEO_OMNI_MODEL').querySelector('input')!, {
+      target: { value: 'gpt-4o-audio-preview' },
+    });
+    nav('audio');
+    const changed = screen.getByTestId('settings-shared-voiceJudge');
+    expect(within(changed).getByTestId('settings-shared-voiceJudge-status').dataset.status).toBe('unsaved');
+    expect(within(changed).getByTestId('settings-shared-voiceJudge-model').textContent).toMatch(
+      /gpt-4o-audio-preview$/,
+    );
+  });
+
+  it('says the speaker check is off without an audio-visual model', async () => {
+    current = { ...current, gateway: true };
+    page('/settings#audio');
+    const card = await screen.findByTestId('settings-shared-voiceJudge');
+    expect(card.dataset.status).toBe('off');
+    expect(within(card).getByTestId('settings-shared-voiceJudge-model').textContent).toBe(
+      'Off until the audio-visual model is set.',
+    );
+    // looked for by its name, the settings it runs on are found
+    fireEvent.change(screen.getByTestId('settings-search'), { target: { value: 'speaker check' } });
+    expect(
+      within(screen.getByTestId('settings-results')).getByTestId('setting-RIDEO_OMNI_MODEL').textContent,
+    ).toMatch(/Audio-visual model · Model/);
+  });
+
+  it('sets the model that directs the 3D-Editor beside the others, the text model until then', async () => {
+    current = {
+      ...view(
+        {
+          RIDEO_LLM_PROXY_DOMAIN: { value: 'https://ai.example.com/v1', source: 'settings', set: true },
+          RIDEO_LLM_MODEL: { value: 'qwen-max', source: 'settings', set: true },
+        },
+        {
+          llm: reached({ model: 'qwen-max' }),
+          desk: reached({ model: 'qwen-max', key: 'shared', keyFrom: 'llm' }),
+        },
+      ),
+      gateway: true,
+    };
+    page('/settings#ai');
+    const card = await screen.findByTestId('settings-endpoint-desk');
+    expect(within(card).getByRole('heading').textContent).toMatch(/3D-Editor/);
+    expect(within(card).getByTestId('settings-endpoint-desk-calls').textContent).toMatch(
+      /https:\/\/ai\.example\.com\/v1\/chat\/completions/,
+    );
+    const model = within(card).getByTestId('setting-RIDEO_DESK_LLM_MODEL').querySelector('input')!;
+    expect(model.value).toBe('');
+    fireEvent.change(model, { target: { value: 'kimi-k3.1-pro' } });
+    fireEvent.click(screen.getByTestId('settings-save'));
+    await waitFor(() => expect(calls.some((c) => c.init?.method === 'PUT')).toBe(true));
+    expect(JSON.parse(String(calls.find((c) => c.init?.method === 'PUT')!.init!.body))).toEqual({
+      values: { RIDEO_DESK_LLM_MODEL: 'kimi-k3.1-pro' },
+    });
   });
 
   it('says why a key is not registered', async () => {

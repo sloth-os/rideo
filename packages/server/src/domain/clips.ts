@@ -27,6 +27,7 @@ import {
   type Timeline,
   takeState,
   takeSwapOps,
+  voiceProblem,
   voicesNotReady,
   withArticle,
 } from '@rideo/shared';
@@ -80,7 +81,7 @@ export function assertCastReady(
   }
 }
 
-/** Rule V1: speakers need a ready voice; TTS also needs a provider. */
+/** Rule V1: speakers need a ready voice; TTS also needs a speech model. */
 export function assertVoicesReady(
   deps: Pick<Deps, 'tts'>,
   shots: Pick<Shot, 'dialogue'>[],
@@ -91,7 +92,7 @@ export function assertVoicesReady(
   if (mode === 'off') return;
   const missing = voicesNotReady(shots, characters, mode);
   if (missing.length) {
-    const problems = missing.map((c) => `${c.name} has no locked voice`);
+    const problems = missing.map((c) => voiceProblem(c, mode)!);
     throw new AppError(
       'voice_not_locked',
       `Lock the voices of the speaking characters before generating: ${problems.join('; ')} (rule V1)`,
@@ -101,7 +102,7 @@ export function assertVoicesReady(
   if (mode === 'tts' && !deps.tts && shots.some((s) => s.dialogue.some((d) => d.characterId))) {
     throw new AppError(
       'tts_unavailable',
-      'Dialogue audio needs a TTS provider: set RIDEO_TTS_PROVIDER on the server or turn dialogue off in the project settings',
+      'Dialogue audio needs a speech model: set one in Settings → Voices and sound (RIDEO_TTS_MODEL), or turn dialogue off in the project settings',
     );
   }
 }

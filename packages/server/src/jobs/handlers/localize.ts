@@ -141,7 +141,10 @@ export async function localizeGenerate(deps: HandlerDeps, ctx: JobContext) {
     { dialogue: { ...docs.project.settings.dialogue, mode: 'tts' } },
   );
   if (!deps.tts)
-    throw new AppError('tts_unavailable', 'dubbing needs a TTS provider on the server (RIDEO_TTS_PROVIDER)');
+    throw new AppError(
+      'tts_unavailable',
+      'dubbing needs a speech model: set one in Settings → Voices and sound (RIDEO_TTS_MODEL)',
+    );
   let dubbed = 0;
   let lipSynced = 0;
   for (const [k, { clip, shot, take }] of takes.entries()) {

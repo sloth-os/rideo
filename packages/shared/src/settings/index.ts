@@ -2,10 +2,13 @@ import { z } from 'zod';
 import { ActorSchema } from '../schemas/common';
 import {
   EndpointStatusSchema,
+  GatewayModelStatusSchema,
   PROVIDER_APIS,
   ProxySyncStateSchema,
   SETTING_ENDPOINT_IDS,
+  SETTING_GATEWAY_MODEL_IDS,
   SettingEndpointIdSchema,
+  SettingGatewayModelIdSchema,
 } from './endpoints';
 
 export * from './endpoints';
@@ -25,7 +28,7 @@ export const SETTING_GROUPS = [
   {
     id: 'gateway',
     label: 'mm-gateway',
-    help: 'Image, video and music generation, and the proxy every other AI call goes through. Without it the editor works and AI features are off.',
+    help: 'Image, video, music and speech generation, and the proxy every other AI call goes through. Without it the editor works and AI features are off.',
   },
   {
     id: 'models',
@@ -35,12 +38,12 @@ export const SETTING_GROUPS = [
   {
     id: 'ai',
     label: 'Language, vision and speech',
-    help: 'Models reached through the gateway proxy: the writer, the consistency judge, transcripts and search. Set an API key to have the studio register it in mm-gateway; leave it empty to use the gateway’s own account.',
+    help: 'Models reached through the gateway proxy: the writer, the consistency judge, the audio-visual model, the 3D-Editor’s director, transcripts and search. Set an API key to have the studio register it in mm-gateway; leave it empty to use the gateway’s own account.',
   },
   {
     id: 'audio',
     label: 'Voices and sound',
-    help: 'Dialogue voices, sound effects and the speaker check, through the gateway proxy like the models above.',
+    help: 'Dialogue voices are speech models of mm-gateway, like its image and video models. Sound effects and the sound library go through its proxy, and the speaker check runs on the audio-visual model.',
   },
   { id: 'consistency', label: 'Consistency', help: 'The gate every generated take passes.' },
   {
@@ -233,6 +236,15 @@ export const SETTING_FIELDS: readonly SettingField[] = [
     advanced: true,
   },
   {
+    env: 'RIDEO_GATEWAY_TIMEOUT_AUDIO_SEC',
+    group: 'gateway',
+    label: 'Speech timeout (seconds)',
+    kind: 'number',
+    placeholder: '600',
+    help: 'How long a line of dialogue may take, and designing or cloning a voice (some providers train a clone first).',
+    advanced: true,
+  },
+  {
     env: 'RIDEO_MODEL_VIDEO_LINKS',
     group: 'gateway',
     label: 'Videos to models',
@@ -359,6 +371,39 @@ export const SETTING_FIELDS: readonly SettingField[] = [
     kind: 'secret',
     help: 'Empty: the key of another endpoint on the same API, else mm-gateway’s own account.',
     showIf: { env: 'RIDEO_OMNI_PROVIDER', in: ['', 'openai', 'gemini'] },
+  },
+  // The model that directs the 3D-Editor (docs/design/previz.md#the-blocking)
+  {
+    env: 'RIDEO_DESK_LLM_PROVIDER',
+    group: 'ai',
+    label: 'Provider',
+    kind: 'select',
+    options: ['', ...PROVIDERS],
+    optionLabels: { '': 'Same as the text model', ...PROVIDER_LABELS },
+    placeholder: 'the text model’s',
+  },
+  {
+    env: 'RIDEO_DESK_LLM_MODEL',
+    group: 'ai',
+    label: 'Model',
+    kind: 'text',
+    placeholder: 'the text model',
+    help: 'Blocking a scene is long spatial reasoning: a model that reasons well may stage better than the one that writes.',
+  },
+  {
+    env: 'RIDEO_DESK_LLM_PROXY_DOMAIN',
+    group: 'ai',
+    label: 'API base URL',
+    kind: 'url',
+    placeholder: 'the text model’s, for the same provider',
+    help: BASE_URL_HELP,
+  },
+  {
+    env: 'RIDEO_DESK_LLM_API_KEY',
+    group: 'ai',
+    label: 'API key',
+    kind: 'secret',
+    help: 'Empty: the key of another endpoint on the same API, else mm-gateway’s own account.',
   },
   // Fallbacks on another provider while an endpoint is paused or overloaded (docs/design/ai-gateway.md#outages)
   {
@@ -519,7 +564,7 @@ export const SETTING_FIELDS: readonly SettingField[] = [
     options: ['off', 'model'],
     optionLabels: { off: 'Off (answers in seconds)', model: "The model's default" },
     placeholder: 'off',
-    help: 'The consistency judge, the sound check, the voice check and frame captions answer without reasoning: in a test of 16 takes a judge call took 57 s with it and 9 s without, and both reached the same verdict on every take.',
+    help: 'The consistency judge, the sound check, the speaker check and frame captions answer without reasoning: in a test of 16 takes a judge call took 57 s with it and 9 s without, and both reached the same verdict on every take.',
     advanced: true,
   },
   {
@@ -533,42 +578,20 @@ export const SETTING_FIELDS: readonly SettingField[] = [
   },
   // Voices and sound (docs/design/dialogue.md, docs/design/post-audio.md)
   {
-    env: 'RIDEO_TTS_PROVIDER',
-    group: 'audio',
-    label: 'Provider',
-    kind: 'select',
-    options: ['off', 'elevenlabs', 'openai'],
-    optionLabels: {
-      off: 'Off',
-      elevenlabs: 'ElevenLabs (design, clone, timings)',
-      openai: 'OpenAI (preset voices)',
-    },
-    placeholder: 'off',
-  },
-  {
     env: 'RIDEO_TTS_MODEL',
     group: 'audio',
     label: 'Model',
     kind: 'text',
-    placeholder: 'the provider’s',
-    showIf: { env: 'RIDEO_TTS_PROVIDER', in: ['elevenlabs', 'openai'] },
+    placeholder: 'off',
+    help: 'A speech model of mm-gateway, or `auto`: the gateway chooses. Empty or `off`: no dialogue voices.',
   },
   {
-    env: 'RIDEO_TTS_PROXY_DOMAIN',
+    env: 'RIDEO_TTS_PREVIEWS',
     group: 'audio',
-    label: 'API base URL',
-    kind: 'url',
-    placeholder: 'the provider’s',
-    help: BASE_URL_HELP,
-    showIf: { env: 'RIDEO_TTS_PROVIDER', in: ['elevenlabs', 'openai'] },
-  },
-  {
-    env: 'RIDEO_TTS_API_KEY',
-    group: 'audio',
-    label: 'API key',
-    kind: 'secret',
-    help: 'Empty: the key of another endpoint on the same API, else mm-gateway’s own account.',
-    showIf: { env: 'RIDEO_TTS_PROVIDER', in: ['elevenlabs', 'openai'] },
+    label: 'Voices per design',
+    kind: 'number',
+    placeholder: '3',
+    help: 'How many voices a design offers to choose from (1 to 4). The provider makes each one, and may bill it.',
   },
   {
     env: 'RIDEO_SFX_PROVIDER',
@@ -631,45 +654,6 @@ export const SETTING_FIELDS: readonly SettingField[] = [
     kind: 'secret',
     help: 'A Freesound API key (freesound.org/apiv2/apply), kept in mm-gateway. Free keys are for non-commercial use.',
     showIf: { env: 'RIDEO_SOUND_LIBRARY_PROVIDER', in: ['', 'freesound'] },
-  },
-  {
-    env: 'RIDEO_VOICE_JUDGE_PROVIDER',
-    group: 'audio',
-    label: 'Provider',
-    kind: 'select',
-    options: ['', 'openai', 'gemini', 'off'],
-    optionLabels: {
-      '': 'Same as vision',
-      openai: PROVIDER_APIS.openai.label,
-      gemini: PROVIDER_APIS.gemini.label,
-      off: 'Off',
-    },
-    placeholder: 'the vision provider’s',
-  },
-  {
-    env: 'RIDEO_VOICE_JUDGE_MODEL',
-    group: 'audio',
-    label: 'Model',
-    kind: 'text',
-    placeholder: 'gpt-4o-audio-preview',
-    showIf: { env: 'RIDEO_VOICE_JUDGE_PROVIDER', in: ['', 'openai', 'gemini'] },
-  },
-  {
-    env: 'RIDEO_VOICE_JUDGE_PROXY_DOMAIN',
-    group: 'audio',
-    label: 'API base URL',
-    kind: 'url',
-    placeholder: 'the vision model’s, for the same provider',
-    help: BASE_URL_HELP,
-    showIf: { env: 'RIDEO_VOICE_JUDGE_PROVIDER', in: ['', 'openai', 'gemini'] },
-  },
-  {
-    env: 'RIDEO_VOICE_JUDGE_API_KEY',
-    group: 'audio',
-    label: 'API key',
-    kind: 'secret',
-    help: 'Empty: the key of another endpoint on the same API, else mm-gateway’s own account.',
-    showIf: { env: 'RIDEO_VOICE_JUDGE_PROVIDER', in: ['', 'openai', 'gemini'] },
   },
   // Consistency (docs/design/character-consistency.md)
   {
@@ -962,6 +946,8 @@ export const SettingsViewSchema = z.object({
   runningJobs: z.number().int().nonnegative(),
   /** Each AI endpoint: what it resolves to and how it is reached (docs/design/settings.md#endpoint-status-and-tests). */
   endpoints: z.record(SettingEndpointIdSchema, EndpointStatusSchema),
+  /** Each model of the gateway's own API with a card (docs/design/settings.md#gateway-models). */
+  gatewayModels: z.record(SettingGatewayModelIdSchema, GatewayModelStatusSchema),
   /** Registering the API keys in mm-gateway (docs/design/settings.md#registration-in-mm-gateway). */
   proxySync: ProxySyncStateSchema,
 });
@@ -982,11 +968,16 @@ export const SettingsUpdateInputSchema = z.object({
 });
 export type SettingsUpdateInput = z.infer<typeof SettingsUpdateInputSchema>;
 
-export const SETTINGS_TEST_TARGETS = ['webdav', 'gateway', ...SETTING_ENDPOINT_IDS] as const;
+export const SETTINGS_TEST_TARGETS = [
+  'webdav',
+  'gateway',
+  ...SETTING_ENDPOINT_IDS,
+  ...SETTING_GATEWAY_MODEL_IDS,
+] as const;
 export type SettingsTestTarget = (typeof SETTINGS_TEST_TARGETS)[number];
 
 export const SettingsTestInputSchema = z.object({
-  /** A connection with the values as they would be saved, or an AI endpoint with the saved settings. */
+  /** A connection with the values as they would be saved, or an AI endpoint or gateway model with the saved settings. */
   target: z.enum(SETTINGS_TEST_TARGETS),
   values: z
     .record(

@@ -398,7 +398,7 @@ describe('a Freesound key registered in mm-gateway', () => {
         MM_GATEWAY_URL: '',
         RIDEO_STORAGE: '',
         RIDEO_EMBEDDED_DAV: 'true',
-        RIDEO_TTS_PROVIDER: '',
+        RIDEO_TTS_MODEL: '',
         RIDEO_SFX_PROVIDER: '',
       },
     });

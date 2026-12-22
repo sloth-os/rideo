@@ -209,8 +209,9 @@ describe("the writer's merge keeps the project's entities", () => {
   const unlocked = { locked: false, version: 1 };
   const lockedVoice = {
     ...newVoice('low and measured'),
-    provider: 'elevenlabs',
-    voiceId: 'gv1x0',
+    provider: 'mm-gateway',
+    voiceId: 'voice_201x0',
+    model: 'mock-speech-v1',
     source: 'designed' as const,
     sample: f.media({ mime: 'audio/mpeg' }),
     lock: { locked: true, version: 2, lockedAt: AT },

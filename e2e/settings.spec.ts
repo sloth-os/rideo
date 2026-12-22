@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { Api } from './support/api';
 import { at, GATEWAY_ADMIN_KEY, PORTS } from './support/ports';
 
 /** Studio settings in the UI (docs/design/settings.md), on a studio of its own per viewport. */
@@ -13,6 +14,11 @@ async function noHorizontalScroll(page: Page) {
 }
 
 const section = (page: Page, group: string) => page.getByTestId(`settings-nav-${group}`).click();
+
+async function save(page: Page) {
+  await page.getByTestId('settings-save').click();
+  await expect(page.getByTestId('settings-savebar')).toHaveCount(0, { timeout: 30_000 });
+}
 
 test('administrators connect mm-gateway in Settings, AI features appear at once, and go away again', async ({
   page,
@@ -205,4 +211,117 @@ test('the text model’s API base URL and key are set in Settings and registered
     },
   });
   expect(reset.ok()).toBe(true);
+});
+
+test('the 3D-Editor, the dialogue voices and the speaker check get their models in Settings', async ({
+  page,
+  request,
+}, testInfo) => {
+  const api = new Api(request);
+  // connected, with a text model that has a key (the specs above fill that form in); one domain per viewport
+  const connected = {
+    MM_GATEWAY_URL: at(PORTS.gateway),
+    MM_GATEWAY_ADMIN_KEY: GATEWAY_ADMIN_KEY,
+    RIDEO_LLM_PROXY_DOMAIN: `https://models-${testInfo.project.name}.example.com/v1`,
+    RIDEO_LLM_MODEL: 'mock-llm',
+    RIDEO_LLM_API_KEY: 'sk-e2e-models',
+  };
+  await api.call('PUT', '/settings', { values: connected });
+  const pid = await api.storyProject(`Voices from Settings (${testInfo.project.name})`);
+  await api.call('POST', `/projects/${pid}/characters`, {
+    name: 'Mira',
+    voice: { description: 'low and measured, a warm alto with a coastal accent' },
+  });
+
+  // a character cannot get a voice yet: the Cast says why, and leads to the card that changes it
+  await page.goto(`/p/${pid}/cast`);
+  const voice = page.getByTestId('voice-panel').first();
+  await expect(voice.getByTestId('design-voice')).toBeDisabled();
+  await expect(voice.getByTestId('voice-needs-model')).toContainText('Voices need a speech model');
+  await voice.getByRole('link', { name: 'Set one in Settings' }).click();
+  await expect(page).toHaveURL(/\/settings#audio$/);
+
+  // Dialogue voices: a model of mm-gateway's, picked from those it serves; no provider, address or key
+  const voices = page.getByTestId('settings-model-tts');
+  await expect(voices).toHaveAttribute('data-status', 'off');
+  await expect(voices.getByRole('heading')).toHaveText('Dialogue voices');
+  await expect(voices.locator('input[type="password"], select')).toHaveCount(0);
+  await expect(voices.getByTestId('settings-model-tts-calls')).toContainText('mm-gateway’s own /v1/audio');
+  const model = voices.locator('input[name="RIDEO_TTS_MODEL"]');
+  await model.fill('tts-1');
+  await expect(voices.getByTestId('settings-model-tts-detail')).toContainText('no speech model “tts-1”');
+  await expect(voices.getByTestId('settings-model-tts-test')).toBeDisabled();
+  await voices
+    .getByTestId('setting-RIDEO_TTS_MODEL-suggestions')
+    .getByRole('button', { name: 'mock-speech-v1' })
+    .click();
+  await expect(model).toHaveValue('mock-speech-v1');
+  await expect(voices.getByTestId('settings-model-tts-status')).toHaveAttribute('data-status', 'unsaved');
+  await noHorizontalScroll(page);
+  await save(page);
+  await expect(voices).toHaveAttribute('data-status', 'served');
+  await expect(voices.getByTestId('settings-model-tts-status')).toHaveText('Served by mm-gateway');
+  await voices.getByTestId('settings-model-tts-test').click();
+  await expect(voices.getByTestId('settings-model-tts-result')).toHaveAttribute('data-ok', 'true');
+  await expect(voices.getByTestId('settings-model-tts-result')).toContainText(
+    /mock-speech-v1 spoke in .*designs voices, clones voices, times words/,
+  );
+
+  // Speaker check: nothing to set here, it runs on the audio-visual model; its button leads to that card
+  const check = page.getByTestId('settings-shared-voiceJudge');
+  await expect(check).toHaveAttribute('data-status', 'off');
+  await expect(check.getByTestId('settings-shared-voiceJudge-model')).toHaveText(
+    'Off until the audio-visual model is set.',
+  );
+  await expect(check.locator('input, select')).toHaveCount(0);
+  await check.getByTestId('settings-shared-voiceJudge-open').click();
+  await expect(page).toHaveURL(/\/settings#ai$/);
+  const omni = page.getByTestId('settings-endpoint-omni');
+  await expect(omni).toBeFocused();
+  await expect(omni).toBeInViewport();
+  await omni.locator('input[name="RIDEO_OMNI_MODEL"]').fill('mock-omni');
+
+  // The 3D-Editor's model: the text model's settings where it has none of its own
+  const desk = page.getByTestId('settings-endpoint-desk');
+  await expect(desk.getByRole('heading')).toContainText('3D-Editor');
+  await expect(desk).toHaveAttribute('data-status', 'registered');
+  await expect(desk.getByTestId('settings-endpoint-desk-shared')).toContainText('text model’s key');
+  await desk.locator('input[name="RIDEO_DESK_LLM_MODEL"]').fill('mock-desk-llm');
+  await expect(page.getByTestId('settings-savebar')).toContainText('2 unsaved changes');
+  await noHorizontalScroll(page);
+  await save(page);
+  await expect(desk).toHaveAttribute('data-status', 'registered');
+  await desk.getByTestId('settings-endpoint-desk-test').click();
+  await expect(desk.getByTestId('settings-endpoint-desk-result')).toHaveAttribute('data-ok', 'true');
+  await expect(desk.getByTestId('settings-endpoint-desk-result')).toContainText('mock-desk-llm answered');
+  await section(page, 'audio');
+  await expect(check).toHaveAttribute('data-status', 'registered');
+  await expect(check.getByTestId('settings-shared-voiceJudge-model')).toHaveText(
+    'Uses the audio-visual model: mock-omni',
+  );
+  await noHorizontalScroll(page);
+
+  // searched for by name, the speaker check finds the settings it runs on
+  await page.getByTestId('settings-search').fill('speaker check');
+  await expect(page.getByTestId('settings-results').getByTestId('setting-RIDEO_OMNI_MODEL')).toBeVisible();
+
+  // the studio has them all, and the character gets a voice
+  const { features } = await api.call('GET', '/config');
+  expect(features).toMatchObject({
+    tts: { model: 'mock-speech-v1', design: true, clone: true },
+    omni: 'mock-omni',
+    voiceJudge: true,
+  });
+  await page.goto(`/p/${pid}/cast`);
+  await expect(voice.getByTestId('voice-needs-model')).toHaveCount(0);
+  await voice.getByTestId('design-voice').click();
+  await expect(voice.getByTestId('voice-candidate')).toHaveCount(3, { timeout: 60_000 });
+  await voice.getByTestId('select-voice').first().click();
+  await voice.getByTestId('lock-voice').click();
+  await expect(voice.getByTestId('voice-locked')).toContainText('voice v1');
+  await noHorizontalScroll(page);
+
+  // leave the studio as it was
+  const names = [...Object.keys(connected), 'RIDEO_TTS_MODEL', 'RIDEO_OMNI_MODEL', 'RIDEO_DESK_LLM_MODEL'];
+  await api.call('PUT', '/settings', { values: Object.fromEntries(names.map((k) => [k, null])) });
 });

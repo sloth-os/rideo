@@ -1,4 +1,4 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   type Character,
@@ -15,6 +15,7 @@ import {
   type TakeLine,
   voicedLines,
   voiceOf,
+  voiceSpeakable,
 } from '@rideo/shared';
 import type { VoiceSpeaker } from '../../consistency/voice';
 import { extFor } from '../../media/store';
@@ -164,7 +165,7 @@ async function reuseBoardMix(
 
 /**
  * Rule V3: every voiced line with its speaker's locked voice and a fixed seed, laid out and mixed into one WAV.
- * Null when the shot has no voiced line or a speaker has no provider voice.
+ * Null when the shot has no voiced line or a speaker has no voice of the gateway's.
  */
 export async function speakLines(
   deps: HandlerDeps,
@@ -184,7 +185,7 @@ export async function speakLines(
   const { shot, characters, settings, dir, name } = input;
   const lines = input.lines ?? voicedLines(shot, characters);
   if (!lines.length || !deps.tts) return null;
-  if (lines.some((l) => !voiceOf(characters[l.characterId]!).voiceId)) return null;
+  if (lines.some((l) => !voiceSpeakable(voiceOf(characters[l.characterId]!)))) return null;
   const tts = deps.tts;
   const projectId = ctx.job.projectId;
   ctx.progress(0.33, 1, 'speaking the dialogue');
@@ -198,17 +199,14 @@ export async function speakLines(
   }[] = [];
   for (const line of lines) {
     throwIfAborted(ctx.signal);
-    const v = voiceOf(characters[line.characterId]!);
-    const speech = await tts.speak({
-      voiceId: v.voiceId!,
-      text: line.text,
-      seed: lineSeed(shot.id, line),
-      description: v.description,
-      language: input.language ?? settings.language,
-      signal: ctx.signal,
-    });
+    const c = characters[line.characterId]!;
+    const language = input.language ?? settings.language;
+    const speech = await tts.speak(
+      { who: c.name, voice: voiceOf(c), text: line.text, seed: lineSeed(shot.id, line), language },
+      gatewayOptions(ctx, 'audio', `speech-${shot.id}-${line.index}-${language}`),
+    );
     const path = join(dir, `line-${line.index}.${extFor(speech.mime)}`);
-    await writeFile(path, speech.audio);
+    await deps.media.downloadTo(speech.uri, path, ctx.signal);
     const probe = await deps.ff.probe(path);
     const ref = await deps.media.putFile(projectId, path, {
       kind: 'dialogue',

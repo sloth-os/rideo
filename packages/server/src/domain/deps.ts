@@ -1,8 +1,8 @@
 import type { EmbeddingsClient } from '../ai/embeddings';
 import type { SttClient } from '../ai/llm';
 import type { SfxClient } from '../ai/sfx';
+import type { SpeechClient } from '../ai/speech';
 import type { LlmTasks } from '../ai/tasks';
-import type { TtsClient } from '../ai/tts';
 import type { AccountsService } from '../auth/accounts';
 import type { NotificationService } from '../auth/notifications';
 import type { Config } from '../config';
@@ -61,11 +61,11 @@ export interface Deps {
   stt?: SttClient;
   /** Caption embeddings for semantic search (docs/design/search.md); absent: search ranks by words. */
   embeddings?: EmbeddingsClient;
-  /** Dialogue voices through the gateway proxy (docs/design/dialogue.md); absent when TTS is off. */
-  tts?: TtsClient;
+  /** Dialogue voices through the gateway's speech API (docs/design/dialogue.md#the-speech-model); absent when off. */
+  tts?: SpeechClient;
   /** Sound effects through the gateway proxy (docs/design/post-audio.md); absent when SFX is off. */
   sfx?: SfxClient;
-  /** Speaker check of native-audio takes (rule V4); null when no audio-capable model is configured. */
+  /** Speaker check of native-audio takes (rule V4), on the audio-visual model; null without one. */
   voiceJudge: VoiceJudge | null;
   /** People, sessions, agent tokens, permissions and the audit log (docs/design/accounts.md). */
   accounts: AccountsService;

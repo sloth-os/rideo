@@ -32,7 +32,7 @@ export class LocalizationService extends Service {
     if (input.dub && !this.deps.tts)
       throw new AppError(
         'tts_unavailable',
-        'dubbing needs a TTS provider on the server (RIDEO_TTS_PROVIDER)',
+        'dubbing needs a speech model: set one in Settings → Voices and sound (RIDEO_TTS_MODEL)',
       );
     return this.deps.jobs.enqueue({
       projectId,

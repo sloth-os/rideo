@@ -44,7 +44,7 @@ measured and answered: no server-to-server call in P0 ([server calls to the 3D-E
 
 | Kind | An item is | Saved from | Used as |
 |---|---|---|---|
-| `character` | a character: name, role, summary, identity, wardrobe (with its ids), personality, its approved references with their consent records, its voice (description, provider and voice id, source, sample, consent, locked), seed, whether it was locked, and its 3D figure pin | **Save to library** on the character's card (`library_save`) | a character of the project: same id, seed, wardrobe and reference ids |
+| `character` | a character: name, role, summary, identity, wardrobe (with its ids), personality, its approved references with their consent records, its voice (description, provider and voice id, the speech model that made it, source, sample, consent, locked), seed, whether it was locked, and its 3D figure pin | **Save to library** on the character's card (`library_save`) | a character of the project: same id, seed, wardrobe and reference ids |
 | `element` | a location, prop or style: kind, name, description, aliases, approved references, seed, whether it was locked, and its 3D set or prop pin | **Save to library** on the element's card | an element of the project, the same way |
 | `resource` | an image, video, audio file or LUT with its kind, role, name and notes | **Save to library** on a resource row, or an upload | a new resource of the project (origin `library`) |
 | `desk-set` | a 3D set: the place's geometry, dressing and landmarks, without cast, cameras, shots or sun | the desk's **Save to library…** (`unit-publish`), or an upload | the pin of a location element: every scene at that place is staged on it |
@@ -164,7 +164,7 @@ type DeskUnitSnapshot = { format: '3d-editor.desk-unit'; formatVersion: number; 
 | Hash | Of | Where it goes | What it is for |
 |---|---|---|---|
 | The unit file's **sha256** | the exact bytes of a 3D unit file | a 3D version's `digest` and its file's name, the file route's `ETag`, the entity's pin (`deskUnit.sha256`), the brief's pins, `open.units`, `unit-publish`, the rows of `state.units` | the identity of a unit version on the wire: the bridge and the desk both check bytes against it |
-| Rideo's **snapshot digest** | `sha256(canonicalJson(libraryDigestInput(kind, payload)))` of a character, element or resource version, leaving out reference ids, wardrobe ids, `createdAt` and `consent.recordedAt` | the version's `digest`, the entity's `library.digest` | a save that changes nothing makes no version; status `modified` (edited in this project since); it never leaves rideo |
+| Rideo's **snapshot digest** | `sha256(canonicalJson(libraryDigestInput(kind, payload)))` of a character, element or resource version, leaving out reference ids, wardrobe ids, a voice's `model`, `createdAt` and `consent.recordedAt` | the version's `digest`, the entity's `library.digest` | a save that changes nothing makes no version; status `modified` (edited in this project since); it never leaves rideo |
 | The desk's **body digest** | the unpacked body of a unit (the 3D-Editor's `header.digest`) | inside the unit's header, and the publish `meta.digest` | the desk's own checks; rideo keeps it as given and never compares it |
 
 ### Versions and revisions

@@ -42,8 +42,9 @@ const env = async (port: number, extra: Record<string, string> = {}) => {
     MM_GATEWAY_URL: gateway.url,
     RIDEO_GATEWAY_POLL_MS: '50',
     RIDEO_WATERMARK_KEY: 'e2e-watermark-key',
-    // Dialogue voices and sound effects through the mock's ElevenLabs endpoints (docs/design/dialogue.md).
-    RIDEO_TTS_PROVIDER: 'elevenlabs',
+    // Dialogue voices through the mock gateway's speech models (docs/design/dialogue.md), sound effects through its
+    // ElevenLabs proxy (docs/design/post-audio.md).
+    RIDEO_TTS_MODEL: 'auto',
     RIDEO_SFX_PROVIDER: 'elevenlabs',
     // Speech-to-text through the mock's proxy: transcripts with word timings (docs/design/editor.md#transcript-editing)
     RIDEO_STT_PROXY_DOMAIN: 'openai',
@@ -85,7 +86,7 @@ await start(
   await env(PORTS.browser, {
     RIDEO_STORAGE: 'browser',
     MM_GATEWAY_URL: '',
-    RIDEO_TTS_PROVIDER: '',
+    RIDEO_TTS_MODEL: '',
     RIDEO_SFX_PROVIDER: '',
     RIDEO_STT_PROXY_DOMAIN: '',
     // the library's host page (another origin) uses this studio (docs/design/embedding.md)
@@ -128,7 +129,7 @@ for (const [name, port] of [
     name,
     await env(port, {
       MM_GATEWAY_URL: '',
-      RIDEO_TTS_PROVIDER: '',
+      RIDEO_TTS_MODEL: '',
       RIDEO_SFX_PROVIDER: '',
       RIDEO_STT_PROXY_DOMAIN: '',
     }),

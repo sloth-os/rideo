@@ -187,9 +187,8 @@ export function studioEnv(env: RealEnv, gateway: { url: string; apiKey: string }
     RIDEO_VISION_PROVIDER: vision.provider,
     RIDEO_VISION_PROXY_DOMAIN: domain,
     RIDEO_VISION_MODEL: env.VISION_MODEL,
-    RIDEO_TTS_PROVIDER: 'off',
+    RIDEO_TTS_MODEL: 'off',
     RIDEO_SFX_PROVIDER: 'off',
-    RIDEO_VOICE_JUDGE_PROVIDER: 'off',
     RIDEO_STT_PROXY_DOMAIN: '',
     RIDEO_EMBEDDINGS_PROXY_DOMAIN: '',
   };

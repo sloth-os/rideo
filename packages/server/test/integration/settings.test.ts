@@ -104,8 +104,8 @@ describe('settings (docs/design/settings.md#surfaces)', () => {
     expect(view.fields.MM_GATEWAY_URL).toEqual({ value: null, source: 'default', locked: false, set: false });
     // set by the stack's environment
     expect(view.fields.RIDEO_WATERMARK_STRENGTH).toMatchObject({ source: 'default', locked: false });
-    expect(view.fields.RIDEO_TTS_PROVIDER).toEqual({
-      value: 'elevenlabs',
+    expect(view.fields.RIDEO_TTS_MODEL).toEqual({
+      value: 'auto',
       source: 'env',
       locked: true,
       set: true,
@@ -113,12 +113,18 @@ describe('settings (docs/design/settings.md#surfaces)', () => {
     // environment-only configuration is not a setting
     expect(view.fields.RIDEO_DATA_DIR).toBeUndefined();
     expect(view.fields.RIDEO_WATERMARK_KEY).toBeUndefined();
+    // nothing speaks without mm-gateway, whatever model is set, and nobody was asked for its models
+    expect(view.gatewayModels.tts).toMatchObject({ on: false, state: 'off', models: null });
+    expect(await stack.api<any>('POST', '/settings/test', { target: 'tts' })).toEqual({
+      ok: false,
+      detail: 'Connect mm-gateway first',
+    });
   });
 
   it('refuses locked keys, unknown keys and invalid values, naming the setting', async () => {
-    const locked = await problem(stack.api('PUT', '/settings', { values: { RIDEO_TTS_PROVIDER: 'openai' } }));
+    const locked = await problem(stack.api('PUT', '/settings', { values: { RIDEO_TTS_MODEL: 'tts-1' } }));
     expect(locked.status).toBe(409);
-    expect(locked.body).toMatchObject({ code: 'setting_locked', errors: [{ path: 'RIDEO_TTS_PROVIDER' }] });
+    expect(locked.body).toMatchObject({ code: 'setting_locked', errors: [{ path: 'RIDEO_TTS_MODEL' }] });
     const unknown = await problem(stack.api('PUT', '/settings', { values: { RIDEO_DATA_DIR: '/tmp' } }));
     expect(unknown.status).toBe(422);
     // values are checked first, then the rules across settings (each names the setting to fix)
@@ -139,6 +145,7 @@ describe('settings (docs/design/settings.md#surfaces)', () => {
     });
     expect(ok.ok).toBe(true);
     expect(ok.models.video.length).toBeGreaterThan(0);
+    expect(ok.models.audio).toEqual(['mock-speech-v1', 'mock-speech-lite-v1']);
     const down = await stack.api<any>('POST', '/settings/test', {
       target: 'gateway',
       values: { MM_GATEWAY_URL: 'http://127.0.0.1:9' },
@@ -174,6 +181,9 @@ describe('settings (docs/design/settings.md#surfaces)', () => {
     expect(config.features.gateway).toBe(true);
     expect(config.brand.name).toBe('Studio Nine');
     expect(config.models.video.length).toBeGreaterThan(0);
+    // the speech model of the environment speaks now
+    expect(r.gatewayModels.tts).toMatchObject({ on: true, model: 'auto', state: 'served' });
+    expect(config.features.tts).toEqual({ model: 'auto', design: true, clone: true });
 
     // AI work runs now
     const story = await stack.api<{ id: string }>('POST', '/projects', {
@@ -232,8 +242,9 @@ describe('settings (docs/design/settings.md#surfaces)', () => {
         return { error: !!r.isError, body: JSON.parse((r.content as { text: string }[])[0]!.text) };
       };
       const view = await call('settings_get', {});
-      expect(view.body.fields.RIDEO_TTS_PROVIDER.locked).toBe(true);
-      const locked = await call('settings_update', { values: { RIDEO_TTS_PROVIDER: 'off' } });
+      expect(view.body.fields.RIDEO_TTS_MODEL.locked).toBe(true);
+      expect(view.body.gatewayModels.tts).toMatchObject({ on: false, state: 'off' });
+      const locked = await call('settings_update', { values: { RIDEO_TTS_MODEL: 'off' } });
       expect(locked).toMatchObject({ error: true, body: { code: 'setting_locked' } });
       const set = await call('settings_update', { values: { RIDEO_BRAND_OWNER: 'Nine Films' } });
       expect(set.body).toMatchObject({ applied: true, changed: ['RIDEO_BRAND_OWNER'] });
@@ -261,7 +272,7 @@ describe('API keys registered in mm-gateway (docs/design/settings.md#provider-en
         MM_GATEWAY_URL: '',
         RIDEO_STORAGE: '',
         RIDEO_EMBEDDED_DAV: 'true',
-        RIDEO_TTS_PROVIDER: '',
+        RIDEO_TTS_MODEL: '',
         RIDEO_SFX_PROVIDER: '',
       },
     });
@@ -393,6 +404,147 @@ describe('API keys registered in mm-gateway (docs/design/settings.md#provider-en
     expect(cleared.endpoints.llm).toMatchObject({ key: 'none', proxy: 'missing' });
     expect(gw.management.proxies).toEqual([]);
     expect(gw.management.keys.map((k) => k.id)).toEqual(['default']);
+  }, 60_000);
+
+  it('gives the 3D-Editor a model of its own, on the text model’s address or another (docs/design/previz.md#the-blocking)', async () => {
+    const text = {
+      RIDEO_LLM_PROXY_DOMAIN: 'https://ai.example.com/v1',
+      RIDEO_LLM_API_KEY: 'sk-text',
+      RIDEO_LLM_MODEL: 'mock-llm',
+    };
+    const same = await keyed.api<Saved>('PUT', '/settings', { values: text });
+    // empty: the text model, by its own name
+    expect(same.endpoints.desk).toMatchObject({
+      on: true,
+      proxy: 'registered',
+      key: 'shared',
+      keyFrom: 'llm',
+      model: 'mock-llm',
+    });
+    const named = await keyed.api<Saved>('PUT', '/settings', {
+      values: { RIDEO_DESK_LLM_MODEL: 'kimi-k3.1-pro' },
+    });
+    expect(named.changed).toEqual(['RIDEO_DESK_LLM_MODEL']);
+    expect(named.endpoints.desk).toMatchObject({
+      model: 'kimi-k3.1-pro',
+      domain: 'ai.example.com',
+      keyFrom: 'llm',
+    });
+    expect(named.endpoints.llm.model).toBe('mock-llm');
+    expect(await keyed.api<any>('POST', '/settings/test', { target: 'desk' })).toMatchObject({
+      ok: true,
+      detail: expect.stringMatching(/kimi-k3\.1-pro answered/),
+    });
+    // on another provider, with a key of its own: registered like the text model's
+    const other = await keyed.api<Saved>('PUT', '/settings', {
+      values: {
+        RIDEO_DESK_LLM_PROXY_DOMAIN: 'https://desk.example.com/v1',
+        RIDEO_DESK_LLM_API_KEY: 'sk-desk',
+      },
+    });
+    expect(other.fields.RIDEO_DESK_LLM_API_KEY).toMatchObject({ value: null, set: true });
+    expect(other.endpoints.desk).toMatchObject({
+      proxy: 'registered',
+      key: 'own',
+      url: 'https://desk.example.com/v1',
+    });
+    expect(gw.management.proxies.map((p) => p.base_url).sort()).toEqual([
+      'https://ai.example.com',
+      'https://desk.example.com',
+    ]);
+    expect(await keyed.api<any>('POST', '/settings/test', { target: 'desk' })).toMatchObject({ ok: true });
+    expect(gw.counters.proxyAccounts['desk.example.com']).toMatchObject({
+      headers: { authorization: 'Bearer sk-desk' },
+    });
+    const cleared = await keyed.api<Saved>('PUT', '/settings', {
+      values: {
+        RIDEO_DESK_LLM_PROXY_DOMAIN: null,
+        RIDEO_DESK_LLM_API_KEY: null,
+        RIDEO_DESK_LLM_MODEL: null,
+      },
+    });
+    expect(cleared.endpoints.desk).toMatchObject({ model: 'mock-llm', domain: 'ai.example.com' });
+    expect(gw.management.proxies.map((p) => p.base_url)).toEqual(['https://ai.example.com']);
+  }, 60_000);
+
+  it('speaks with a model of the gateway, chosen among those it has, with no key or address of its own (docs/design/settings.md#gateway-models)', async () => {
+    const off = await keyed.api<SettingsView>('GET', '/settings');
+    const models = ['mock-speech-v1', 'mock-speech-lite-v1'];
+    expect(off.gatewayModels.tts).toEqual({ on: false, model: null, state: 'off', models, detail: null });
+    expect((await keyed.api<any>('GET', '/config')).features.tts).toBeNull();
+    expect(await keyed.api<any>('POST', '/settings/test', { target: 'tts' })).toEqual({
+      ok: false,
+      detail: 'Dialogue voices are off',
+    });
+    const silent = await keyed.api<any>('POST', '/projects', { kind: 'story', title: 'Silent' });
+    expect(silent.settings.dialogue.mode).toBe('off');
+
+    const proxies = structuredClone(gw.management.proxies);
+    const revision = gw.management.revision;
+    const saved = await keyed.api<Saved>('PUT', '/settings', {
+      values: { RIDEO_TTS_MODEL: 'mock-speech-v1' },
+    });
+    expect(saved.gatewayModels.tts).toEqual({
+      on: true,
+      model: 'mock-speech-v1',
+      state: 'served',
+      models,
+      detail: null,
+    });
+    // it is the gateway's own API: nothing is registered for it
+    expect(gw.management.proxies).toEqual(proxies);
+    expect(gw.management.revision).toBe(revision);
+    expect((await keyed.api<any>('GET', '/config')).features.tts).toEqual({
+      model: 'mock-speech-v1',
+      design: true,
+      clone: true,
+    });
+    const said = await keyed.api<any>('POST', '/settings/test', { target: 'tts' });
+    expect(said).toMatchObject({
+      ok: true,
+      detail: expect.stringMatching(
+        /^mock-speech-v1 spoke in .*: designs voices, clones voices, times words$/,
+      ),
+    });
+    const spoken = gw.store.created.at(-1)!;
+    expect(gw.store.requests.get(spoken.id)).toMatchObject({ model: 'mock-speech-v1' });
+    // new projects speak their dialogue from now on
+    const speaking = await keyed.api<any>('POST', '/projects', { kind: 'story', title: 'Speaking' });
+    expect(speaking.settings.dialogue.mode).toBe('tts');
+
+    // a model the gateway does not have: saved, since it may get it later, but said on the page and by the test
+    const missing = await keyed.api<Saved>('PUT', '/settings', {
+      values: { RIDEO_TTS_MODEL: 'gpt-4o-mini-tts' },
+    });
+    expect(missing.applied).toBe(true);
+    expect(missing.gatewayModels.tts).toMatchObject({
+      on: true,
+      state: 'missing',
+      detail: 'mm-gateway has no speech model “gpt-4o-mini-tts”; it has mock-speech-v1, mock-speech-lite-v1',
+    });
+    expect(await keyed.api<any>('POST', '/settings/test', { target: 'tts' })).toEqual({
+      ok: false,
+      detail: missing.gatewayModels.tts.detail,
+    });
+    const cleared = await keyed.api<Saved>('PUT', '/settings', { values: { RIDEO_TTS_MODEL: null } });
+    expect(cleared.gatewayModels.tts.state).toBe('off');
+  }, 60_000);
+
+  it('checks the speakers with the audio-visual model: turned on and off with it (docs/design/dialogue.md#rules)', async () => {
+    const features = async () => (await keyed.api<any>('GET', '/config')).features;
+    expect(await features()).toMatchObject({ omni: null, voiceJudge: false });
+    const on = await keyed.api<Saved>('PUT', '/settings', { values: { RIDEO_OMNI_MODEL: 'mock-omni' } });
+    // no endpoint of its own, and no settings
+    expect(on.endpoints.omni).toMatchObject({ on: true, model: 'mock-omni' });
+    expect(Object.keys(on.endpoints)).not.toContain('voiceJudge');
+    expect(Object.keys(on.fields).filter((k) => k.includes('VOICE_JUDGE'))).toEqual([]);
+    expect(await features()).toMatchObject({ omni: 'mock-omni', voiceJudge: true });
+    const gone = await problem(
+      keyed.api('PUT', '/settings', { values: { RIDEO_VOICE_JUDGE_MODEL: 'gpt-4o-audio-preview' } }),
+    );
+    expect(gone.status).toBe(422);
+    await keyed.api('PUT', '/settings', { values: { RIDEO_OMNI_MODEL: null } });
+    expect(await features()).toMatchObject({ omni: null, voiceJudge: false });
   }, 60_000);
 
   it('refuses two keyed origins on one domain, naming the setting', async () => {

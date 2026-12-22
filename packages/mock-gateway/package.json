@@ -17,7 +17,7 @@
     "@rideo/shared": "*"
   },
   "devDependencies": {
-    "@sloth-os/mm-gateway-ts": "github:sloth-os/mm-gateway-ts#cd382f0c1267fdc874b8c608ab93945a0dbbaad7",
+    "@sloth-os/mm-gateway-ts": "github:sloth-os/mm-gateway-ts#9ecf09a2687760e2bad7b0ca676bd053d3eb41f0",
     "@types/pngjs": "6.0.5",
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1",

@@ -158,7 +158,9 @@ export interface PublicConfig {
     judge: string;
     stt: boolean;
     auth: boolean;
-    tts: { provider: string; clone: boolean } | null;
+    /** Dialogue voices (docs/design/dialogue.md#surfaces): the model set, whether voices can be designed and cloned. */
+    tts: { model: string; design: boolean; clone: boolean } | null;
+    /** The speaker check, on the audio-visual model. */
     voiceJudge: boolean;
     /** The audio-visual model (docs/design/continuity.md#quality-checks-in-the-gate), null when none is set. */
     omni?: string | null;

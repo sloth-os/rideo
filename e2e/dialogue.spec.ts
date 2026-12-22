@@ -66,6 +66,11 @@ test('voices are designed, auditioned, picked and locked; a recording is cloned 
   const state = await api.call<any>('GET', `/projects/${pid}/state`);
   const voices = Object.values<any>(state.docs.characters).map((c) => c.voice);
   expect(voices.map((v) => v.source).sort()).toEqual(['cloned', 'designed']);
+  // both are voices of mm-gateway's speech API, made by the model it chose
+  for (const v of voices) {
+    expect(v).toMatchObject({ provider: 'mm-gateway', model: 'mock-speech-v1' });
+    expect(v.voiceId).toMatch(/^voice_/);
+  }
   expect(voices.find((v) => v.source === 'cloned').consent).toMatchObject({
     depictsRealPerson: true,
     subject: 'Tom Reyes',

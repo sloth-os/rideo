@@ -1,6 +1,12 @@
 import { chmod, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { type Actor, SETTING_KEYS, type SettingsFile, SettingsFileSchema } from '@rideo/shared';
+import {
+  type Actor,
+  RETIRED_SETTINGS,
+  SETTING_KEYS,
+  type SettingsFile,
+  SettingsFileSchema,
+} from '@rideo/shared';
 import { randomHex } from '../util/crypto';
 
 /**
@@ -12,6 +18,8 @@ export class SettingsStore {
   private file: SettingsFile = { version: 1, updatedAt: null, updatedBy: null, values: {} };
   /** Why the file could not be read (it is then treated as empty). */
   loadError: string | null = null;
+  /** Settings of the file that are no longer read (`RETIRED_SETTINGS`), for the warning at start. */
+  retired: string[] = [];
 
   constructor(readonly path: string) {}
 
@@ -40,6 +48,7 @@ export class SettingsStore {
       const values: Record<string, string> = {};
       for (const [k, v] of Object.entries(parsed.values)) if (SETTING_KEYS.has(k)) values[k] = v;
       this.file = { ...parsed, values };
+      this.retired = RETIRED_SETTINGS.map((s) => s.env).filter((env) => parsed.values[env]);
     } catch (err) {
       this.loadError = `settings.json is not valid: ${(err as Error).message}`;
     }

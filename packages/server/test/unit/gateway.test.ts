@@ -16,6 +16,8 @@ import { Metrics } from '../../src/metrics';
 let gw: RunningMockGateway;
 let client: GatewayClient;
 const metrics = new Metrics();
+const TIMEOUTS = { image: 30, video: 60, music: 30, audio: 30, voice: 30 };
+const SHORT_TIMEOUTS = { image: 5, video: 5, music: 5, audio: 5, voice: 5 };
 
 beforeAll(async () => {
   gw = await startMockGateway({ latencyMs: 20, apiKey: 'k' });
@@ -23,7 +25,7 @@ beforeAll(async () => {
     url: gw.url,
     apiKey: 'k',
     pollMs: 20,
-    timeoutsSec: { image: 30, video: 60, music: 30 },
+    timeoutsSec: TIMEOUTS,
     metrics,
   });
 });
@@ -110,7 +112,7 @@ describe('GatewayClient (SDK)', () => {
     const offline = new GatewayClient({
       url: 'http://127.0.0.1:9',
       pollMs: 20,
-      timeoutsSec: { image: 5, video: 5, music: 5 },
+      timeoutsSec: SHORT_TIMEOUTS,
     });
     const net = await offline
       .generateImage({ input: [{ type: 'text', text: 'x' }] }, { idempotencyKey: 'n1' })
@@ -125,7 +127,7 @@ describe('GatewayClient (SDK)', () => {
       url: gw.url,
       apiKey: 'k',
       pollMs: 20,
-      timeoutsSec: { image: 30, video: 60, music: 30 },
+      timeoutsSec: TIMEOUTS,
       metrics: local,
     });
     const before = gw.counters.busy;
@@ -159,7 +161,7 @@ describe('GatewayClient (SDK)', () => {
       url: gw.url,
       apiKey: 'k',
       pollMs,
-      timeoutsSec: { image: 30, video: 60, music: 30 },
+      timeoutsSec: TIMEOUTS,
       metrics: local,
     });
     const ask = (key: string) =>
@@ -203,7 +205,7 @@ describe('GatewayClient (SDK)', () => {
       url: gw.url,
       apiKey: 'k',
       pollMs: 20,
-      timeoutsSec: { image: 30, video: 60, music: 30 },
+      timeoutsSec: TIMEOUTS,
       metrics: local,
       log: { info: () => undefined, warn: (o) => warned.push(o) },
     });
@@ -263,7 +265,7 @@ describe('GatewayClient (SDK)', () => {
       url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/`,
       apiKey: 'secret',
       pollMs: 20,
-      timeoutsSec: { image: 5, video: 5, music: 5 },
+      timeoutsSec: SHORT_TIMEOUTS,
       metrics: local,
     });
     try {
@@ -314,7 +316,7 @@ describe('GatewayClient (SDK)', () => {
       }),
     );
     try {
-      const timeoutsSec = { image: 30, video: 60, music: 30 };
+      const timeoutsSec = TIMEOUTS;
       const started = performance.now();
       const slashes = new GatewayClient({ url, pollMs: 20, timeoutsSec });
       expect(performance.now() - started).toBeLessThan(1000);
@@ -345,6 +347,223 @@ describe('GatewayClient (SDK)', () => {
     expect((await new ProxyClient({ baseUrl: gw.url }).fetch('api.openai.com', 'v1/models')).status).toBe(
       401,
     );
+  });
+});
+
+describe('speech and voices (docs/design/ai-gateway.md#speech-and-voices)', () => {
+  const DESIGN = {
+    input: [{ type: 'text' as const, text: 'A warm alto with a coastal accent, unhurried.' }],
+    parameters: {
+      name: 'Mira 1',
+      preview_text:
+        'Who keeps sending these letters? My name is Mira. I have waited a long time to tell this story, and I will.',
+    },
+  };
+  const line = (text: string, voice = 'default') => ({
+    input: [{ type: 'text' as const, text }],
+    parameters: { voice },
+  });
+  const clientOf = (over: Partial<ConstructorParameters<typeof GatewayClient>[0]> = {}) => {
+    const local = new Metrics();
+    const warn = vi.fn();
+    const made = new GatewayClient({
+      url: gw.url,
+      apiKey: 'k',
+      pollMs: 20,
+      timeoutsSec: TIMEOUTS,
+      metrics: local,
+      log: { info: vi.fn(), warn },
+      ...over,
+    });
+    return {
+      client: made,
+      warn,
+      count: (status: string, modality = 'audio') => local.gatewayTasks.get({ modality, status }),
+    };
+  };
+
+  it('designs a voice, speaks a line with it and lists it beside the presets', async () => {
+    const meter = { gateway: vi.fn() };
+    const { client, count } = clientOf({ meter: meter as never });
+    const seen: string[] = [];
+    const voice = await client.designVoice(DESIGN, {
+      idempotencyKey: 'v1',
+      metadata: { rideo_job: 'job-1' },
+      onTask: (t, key) => seen.push(`${key} ${t.status}`),
+    });
+    // a voice is the task itself: no outputs, a preview
+    expect(voice).toMatchObject({
+      kind: 'designed',
+      name: 'Mira 1',
+      status: 'succeeded',
+      model: 'mock-speech-v1',
+    });
+    expect(voice.id).toMatch(/^voice_\d+x/);
+    expect(voice.preview?.uri).toMatch(/^data:audio\/mpeg;base64,/);
+    expect(seen[0]).toBe('v1 pending');
+    expect(count('succeeded', 'voice')).toBe(1);
+
+    const said = await client.speak(
+      { ...line('Hello there.', voice.id), parameters: { voice: voice.id, timestamps: 'word', seed: 7 } },
+      { idempotencyKey: 's1', metadata: { rideo_job: 'job-1' } },
+    );
+    expect(said.outputs).toHaveLength(1);
+    expect(said.outputs![0]!.words?.map((w) => w.text)).toEqual(['Hello', 'there.']);
+    // neither says anything about a watermark: the contract of speech has no such field
+    const body = gw.store.requests.get(said.id) as { parameters: object; metadata: object };
+    expect(body.parameters).toEqual({ voice: voice.id, timestamps: 'word', seed: 7 });
+    expect(body.metadata).toEqual({ rideo_job: 'job-1' });
+    // both are metered by what the provider read aloud
+    expect(meter.gateway.mock.calls.map(([u]) => [u.modality, u.model, u.characters])).toEqual([
+      ['voice', 'mock-speech-v1', DESIGN.parameters.preview_text.length],
+      ['audio', 'mock-speech-v1', 12],
+    ]);
+
+    const listed = await client.voices();
+    expect(listed.filter((v) => v.kind === 'preset').map((v) => v.id)).toContain('default');
+    const own = listed.find((v) => v.id === voice.id)!;
+    expect(own).toMatchObject({ kind: 'designed', name: 'Mira 1' });
+    expect(own.preview).toBeUndefined();
+  });
+
+  it('asks again as a new task when speech fails, since the gateway gives no reason, and gives up after three', async () => {
+    const { client, count, warn } = clientOf();
+    const before = gw.store.created.length;
+    gw.failSpeech(2);
+    const keys = new Set<string>();
+    const done = await client.speak(line('Once more.'), {
+      idempotencyKey: 'again',
+      metadata: { rideo_project: 'prj_1', rideo_job: 'job-2', rideo_step: 'speech-1' },
+      onTask: (_t, key) => keys.add(key),
+    });
+    expect(done.status).toBe('succeeded');
+    expect([...keys]).toEqual(['again', 'again:again1', 'again:again2']);
+    expect(gw.store.created.length - before).toBe(3);
+    expect([count('failed'), count('again'), count('succeeded')]).toEqual([2, 2, 1]);
+    expect(warn.mock.calls.map(([o]) => o)).toEqual([
+      expect.objectContaining({ projectId: 'prj_1', jobId: 'job-2', step: 'speech-1', tries: 1, waitMs: 20 }),
+      expect.objectContaining({
+        projectId: 'prj_1',
+        jobId: 'job-2',
+        step: 'speech-1',
+        tries: 2,
+        waitMs: 100,
+      }),
+    ]);
+
+    // the job runs again, as after a restart: the failures the gateway remembers are passed over without a wait
+    warn.mockClear();
+    const replay = await client.speak(line('Once more.'), {
+      idempotencyKey: 'again',
+      metadata: { rideo_project: 'prj_1', rideo_job: 'job-2', rideo_step: 'speech-1' },
+    });
+    expect(replay.id).toBe(done.id);
+    expect(gw.store.created.length - before).toBe(3);
+    expect(warn.mock.calls.map(([o]) => o.waitMs)).toEqual([0, 0]);
+
+    gw.failSpeech(4);
+    const failed = await client.speak(line('Never.'), { idempotencyKey: 'never' }).catch((e) => e);
+    expect(failed).toBeInstanceOf(GatewayTaskError);
+    expect(failed).toMatchObject({ taskCode: 'generation_failed', message: 'Speech generation failed.' });
+    // a connection test does not try again
+    gw.failSpeech(1);
+    const once = await client.speak(line('Test.'), { idempotencyKey: 'once', once: true }).catch((e) => e);
+    expect(once).toMatchObject({ taskCode: 'generation_failed' });
+    expect(gw.store.created.length - before).toBe(3 + 4 + 1);
+  });
+
+  it('passes on what the gateway refuses, without asking again', async () => {
+    const { client, count } = clientOf();
+    const before = gw.store.created.length;
+    const refused = async (body: Parameters<GatewayClient['speak']>[0], key = 'r') =>
+      client.speak(body, { idempotencyKey: `refused-${key}` }).catch((e) => e);
+    // a control the model does not take, an unknown voice, preset or model
+    expect(
+      await refused({
+        model: 'mock-speech-lite-v1',
+        ...line('x'),
+        parameters: { voice: 'default', seed: 1 },
+      }),
+    ).toMatchObject({ status: 422, problemCode: 'validation_error', retryable: false });
+    expect(await refused(line('x', 'voice_gone'))).toMatchObject({
+      status: 404,
+      problemCode: 'task_not_found',
+    });
+    expect(await refused(line('x', 'nobody'))).toMatchObject({
+      status: 400,
+      problemCode: 'invalid_request_error',
+    });
+    expect(await refused({ model: 'eleven-v9', ...line('x') })).toMatchObject({
+      status: 404,
+      problemCode: 'model_not_found',
+    });
+    expect(gw.store.created.length).toBe(before);
+    // a key used for another request
+    await client.speak(line('One.'), { idempotencyKey: 'refused-key' });
+    expect(await refused(line('Two.'), 'key')).toMatchObject({
+      status: 409,
+      problemCode: 'idempotency_conflict',
+    });
+    expect(count('rejected')).toBe(5);
+  });
+
+  it('does not wait for a voice whose speaker the provider wants verified', async () => {
+    const server = createServer((req, res) => {
+      const voice = {
+        id: 'voice_1',
+        object: 'voice',
+        kind: 'cloned',
+        name: 'Ada',
+        status: 'running',
+        model: 'eleven-v3',
+        verification_required: true,
+        links: { self: '/v1/voices/voice_1' },
+      };
+      req.resume();
+      res.writeHead(req.method === 'POST' ? 202 : 200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(voice));
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    try {
+      const { client } = clientOf({ url: `http://127.0.0.1:${(server.address() as AddressInfo).port}` });
+      const err = await client
+        .cloneVoice(
+          {
+            input: [{ type: 'audio', uri: 'data:audio/mpeg;base64,AA==' }],
+            parameters: { name: 'Ada' },
+            consent: { granted: true },
+          },
+          { idempotencyKey: 'clone' },
+        )
+        .catch((e) => e);
+      expect(err).toBeInstanceOf(GatewayTaskError);
+      expect(err).toMatchObject({ taskCode: 'verification_required', retryable: false });
+    } finally {
+      server.close();
+    }
+  });
+
+  it('keeps the last list of models for the Settings page, and asks again when told to', async () => {
+    const { client } = clientOf();
+    expect(client.listedModels('audio')).toBeNull();
+    expect((await client.modelLimits('audio')).map((m) => m.id)).toEqual([
+      'mock-speech-v1',
+      'mock-speech-lite-v1',
+    ]);
+    const listed = client.listedModels('audio');
+    expect(listed?.[0]?.limits).toMatchObject({
+      supports_voice_design: true,
+      supports_word_timestamps: true,
+    });
+    // asked for at most every five minutes…
+    await client.modelLimits('audio');
+    expect(client.listedModels('audio')).toBe(listed);
+    // …unless the answer must be today's
+    await client.modelLimits('audio', { fresh: true });
+    expect(client.listedModels('audio')).not.toBe(listed);
+    const offline = clientOf({ url: 'http://127.0.0.1:9' }).client;
+    await expect(offline.modelLimits('audio')).rejects.toMatchObject({ retryable: true });
+    expect(offline.listedModels('audio')).toBeNull();
   });
 });
 

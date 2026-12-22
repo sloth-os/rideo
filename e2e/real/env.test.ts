@@ -120,9 +120,8 @@ describe('real-model suite variables', () => {
       RIDEO_VISION_PROVIDER: 'openai',
       RIDEO_VISION_PROXY_DOMAIN: 'ai.ctaigw.cn',
       RIDEO_VISION_MODEL: 'qwen3.8-max',
-      RIDEO_TTS_PROVIDER: 'off',
+      RIDEO_TTS_MODEL: 'off',
       RIDEO_SFX_PROVIDER: 'off',
-      RIDEO_VOICE_JUDGE_PROVIDER: 'off',
       RIDEO_STT_PROXY_DOMAIN: '',
       RIDEO_EMBEDDINGS_PROXY_DOMAIN: '',
     });

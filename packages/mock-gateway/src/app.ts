@@ -18,10 +18,19 @@ import {
 } from './generate';
 import { handleChat, multipartFile } from './llm';
 import { ManagementError, type MockKey, MockManagement } from './management';
-import { MOCK_MODELS, type Modality } from './models';
+import { type MediaModality, MOCK_MODELS } from './models';
 import { embeddings } from './search';
-import { handleSpeech } from './speech';
-import { publicTask, type RunResult, TaskStore } from './tasks';
+import { handleSound } from './speech';
+import {
+  createdTask,
+  etagOf,
+  publicTask,
+  type RunResult,
+  TaskError,
+  type TaskRecord,
+  TaskStore,
+} from './tasks';
+import { MockSpeech, SpeechRefusal } from './voices';
 
 const execFileP = promisify(execFile);
 
@@ -74,6 +83,8 @@ export interface MockGatewayApp {
     busy: number;
     /** Image and video tasks failed as a provider's moderation refusing its output (refuseOutputs). */
     refused: number;
+    /** Speech and voice tasks failed without a reason, as the gateway fails them (failSpeech). */
+    speechFailed: number;
     proxyCalls: Record<string, number>;
     /** The input of the last call of each structured task (`screenplay.generate`, `clip.plan`…). */
     lastInputs: Record<string, unknown>;
@@ -106,6 +117,10 @@ export interface MockGatewayApp {
   blendCuts(times: number): void;
   /** The next `times` image or video tasks fail as a provider's moderation refusing what it generated. */
   refuseOutputs(times: number): void;
+  /** The next `times` speech and voice tasks fail, with no reason given (docs/design/dialogue.md#mock-gateway). */
+  failSpeech(times: number): void;
+  /** Drops every designed and cloned voice, as a gateway that keeps them in memory does when it restarts. */
+  forgetVoices(): void;
   /** The next `times` sound checks hear no speech, as when the video model does not voice its lines. */
   muffleSpeech(times: number): void;
   /**
@@ -120,6 +135,7 @@ export async function buildMockGateway(opts: MockGatewayOptions = {}): Promise<M
   const dir = opts.dir ?? (await mkdtemp(join(tmpdir(), 'rideo-mock-gateway-')));
   const ownsDir = !opts.dir;
   const store = new TaskStore(opts.latencyMs ?? 200);
+  const speech = new MockSpeech(dir, store);
   const counters: MockGatewayApp['counters'] = {
     generations: 0,
     flaky: 0,
@@ -128,6 +144,7 @@ export async function buildMockGateway(opts: MockGatewayOptions = {}): Promise<M
     overloaded: 0,
     busy: 0,
     refused: 0,
+    speechFailed: 0,
     proxyCalls: {},
     lastInputs: {},
     lastReasoning: {},
@@ -141,6 +158,7 @@ export async function buildMockGateway(opts: MockGatewayOptions = {}): Promise<M
   let jumpsLeft = 0;
   let blendsLeft = 0;
   let refusalsLeft = 0;
+  let speechFailuresLeft = 0;
   let mufflesLeft = 0;
   let heard: CoverageHearOutput | null = null;
   const management = new MockManagement({ apiKey: opts.apiKey, managementKey: opts.managementKey });
@@ -178,6 +196,47 @@ export async function buildMockGateway(opts: MockGatewayOptions = {}): Promise<M
       });
 
   const baseUrl = (req: FastifyRequest) => `${req.protocol}://${req.host}`;
+
+  // What every kind of task answers with, as the gateway does
+  const OWNER = 'default';
+  const keyOfTask = (req: FastifyRequest) => req.headers['idempotency-key'] as string | undefined;
+  /** A provider at its concurrency limit: mm-gateway passes its 429 on and makes no task. */
+  const turnedAway = (req: FastifyRequest, reply: FastifyReply) => {
+    const { input } = (req.body ?? {}) as { input?: unknown };
+    if (busyLeft <= 0 && !JSON.stringify(input ?? '').includes(BUSY_MARKER)) return null;
+    busyLeft = Math.max(0, busyLeft - 1);
+    counters.busy++;
+    return problem(req, reply, 429, 'generation_service_error', 'The generation service returned an error.');
+  };
+  const keyConflict = (req: FastifyRequest, reply: FastifyReply) =>
+    problem(
+      req,
+      reply,
+      409,
+      'idempotency_conflict',
+      'The Idempotency-Key was already used with a different request.',
+    );
+  const accepted = (req: FastifyRequest, reply: FastifyReply, task: TaskRecord, replayed: boolean) => {
+    const resource = createdTask(task, baseUrl(req));
+    const { self } = resource.links as { self: string };
+    if (replayed) reply.header('idempotency-replayed', 'true');
+    return reply
+      .code(202)
+      .header('location', self)
+      .header('link', `<${self}>; rel="self"`)
+      .header('etag', etagOf(resource))
+      .header('retry-after', '1')
+      .send(resource);
+  };
+  const polled = (req: FastifyRequest, reply: FastifyReply, task: TaskRecord) => {
+    const resource = publicTask(task, baseUrl(req));
+    const etag = etagOf(resource);
+    reply.header('etag', etag);
+    if (!['succeeded', 'failed', 'cancelled', 'expired'].includes(task.status))
+      reply.header('retry-after', '1');
+    if (req.headers['if-none-match'] === etag) return reply.code(304).send();
+    return resource;
+  };
 
   app.addHook('onRequest', async (req, reply) => {
     if (req.url.startsWith('/v1/management/')) {
@@ -258,7 +317,7 @@ export async function buildMockGateway(opts: MockGatewayOptions = {}): Promise<M
   app.get('/v1/models/limits', listModels(true));
 
   const routes: {
-    modality: Modality;
+    modality: MediaModality;
     path: string;
     run: (body: any, ctx: GenerateContext) => Promise<RunResult>;
   }[] = [
@@ -286,29 +345,11 @@ export async function buildMockGateway(opts: MockGatewayOptions = {}): Promise<M
           { loc: 'model', msg: 'unknown model' },
         ]);
       }
-      // A provider at its concurrency limit: mm-gateway passes its 429 on and makes no task
-      if (busyLeft > 0 || JSON.stringify(body.input ?? '').includes(BUSY_MARKER)) {
-        busyLeft = Math.max(0, busyLeft - 1);
-        counters.busy++;
-        return problem(
-          req,
-          reply,
-          429,
-          'generation_service_error',
-          'The generation service returned an error.',
-        );
-      }
-      const key = req.headers['idempotency-key'] as string | undefined;
-      const owner = 'default';
-      const replay = store.replay(owner, key, body);
-      if (replay === 'conflict')
-        return problem(
-          req,
-          reply,
-          409,
-          'idempotency_conflict',
-          'Idempotency-Key reused with a different body.',
-        );
+      const away = turnedAway(req, reply);
+      if (away) return away;
+      const key = keyOfTask(req);
+      const replay = store.replay(OWNER, key, body);
+      if (replay === 'conflict') return keyConflict(req, reply);
       const identityBearing =
         route.modality === 'video' || (body.input as { type: string }[]).some((p) => p.type === 'image');
       let flaky = body.metadata?.mock_flaky === true;
@@ -350,17 +391,13 @@ export async function buildMockGateway(opts: MockGatewayOptions = {}): Promise<M
         store.create({
           modality: route.modality,
           model,
-          owner,
+          owner: OWNER,
           metadata: body.metadata,
           idempotencyKey: key,
           body,
           run: async () => {
-            if (failCode) {
-              const { TaskError } = await import('./tasks');
-              throw new TaskError(failCode, `mock failure: ${failCode}`);
-            }
+            if (failCode) throw new TaskError(failCode, `mock failure: ${failCode}`);
             if (refused) {
-              const { TaskError } = await import('./tasks');
               throw new TaskError(
                 'provider_error',
                 `mock ${route.modality} failed: Error code: 400 - {'error': {'message': 'The request failed because the output ${route.modality} may contain sensitive information.', 'code': 'Output${route.modality === 'image' ? 'Image' : 'Video'}SensitiveContentDetected'}}`,
@@ -369,28 +406,73 @@ export async function buildMockGateway(opts: MockGatewayOptions = {}): Promise<M
             return route.run(body, { dir, fileUrl: (name) => `${base}/files/${name}`, flaky, jump, blend });
           },
         });
-      const self = `${base}/v1/${route.path}/${task.id}`;
-      return reply
-        .code(202)
-        .header('location', self)
-        .header('link', `<${self}>; rel="self"`)
-        .header('etag', store.etag(task))
-        .header('retry-after', '1')
-        .send(publicTask(task, base));
+      return accepted(req, reply, task, !!replay);
     });
 
     app.get(`/v1/${route.path}/:id`, async (req, reply) => {
       const task = store.get((req.params as { id: string }).id);
       if (!task || task.object !== route.modality)
         return problem(req, reply, 404, 'not_found', 'Task not found.');
-      const etag = store.etag(task);
-      reply.header('etag', etag);
-      if (!['succeeded', 'failed', 'cancelled', 'expired'].includes(task.status))
-        reply.header('retry-after', '1');
-      if (req.headers['if-none-match'] === etag) return reply.code(304).send();
-      return publicTask(task, baseUrl(req));
+      return polled(req, reply, task);
     });
   }
+
+  // Speech and voices (docs/design/dialogue.md#mock-gateway): `POST /v1/voices` clones
+  for (const [path, prepare] of [
+    ['audio', (body: unknown) => speech.speech(body)],
+    ['voices', (body: unknown) => speech.clone(body)],
+    ['voices/designs', (body: unknown) => speech.design(body)],
+  ] as const)
+    app.post(`/v1/${path}`, async (req, reply) => {
+      const away = turnedAway(req, reply);
+      if (away) return away;
+      const key = keyOfTask(req);
+      const replay = store.replay(OWNER, key, req.body);
+      if (replay === 'conflict') return keyConflict(req, reply);
+      if (replay) return accepted(req, reply, replay, true);
+      try {
+        const { failure, ...prepared } = await prepare(req.body);
+        const { metadata } = req.body as { metadata?: Record<string, unknown> };
+        const fails = speechFailuresLeft > 0;
+        if (fails) {
+          speechFailuresLeft--;
+          counters.speechFailed++;
+          prepared.run = () => Promise.reject(new TaskError('generation_failed', failure));
+        }
+        const task = store.create({
+          ...prepared,
+          owner: OWNER,
+          metadata,
+          idempotencyKey: key,
+          body: req.body,
+        });
+        return accepted(req, reply, task, false);
+      } catch (err) {
+        if (!(err instanceof SpeechRefusal)) throw err;
+        return problem(req, reply, err.status, err.code, err.message, err.errors);
+      }
+    });
+  app.get('/v1/audio/:id', async (req, reply) => {
+    const task = store.get((req.params as { id: string }).id);
+    if (task?.object !== 'audio') return problem(req, reply, 404, 'task_not_found', 'Audio task not found.');
+    return polled(req, reply, task);
+  });
+  app.get('/v1/voices', async (req) => ({
+    object: 'list',
+    data: [
+      ...speech.presets(baseUrl(req)),
+      // Lists leave the previews out
+      ...store.voices().map(({ preview: _preview, ...voice }) => publicTask(voice, baseUrl(req))),
+    ],
+  }));
+  app.get('/v1/voices/:id', async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const preset = speech.preset(id, baseUrl(req));
+    if (preset) return preset;
+    const task = store.get(id);
+    if (task?.object !== 'voice') return problem(req, reply, 404, 'task_not_found', 'Voice not found.');
+    return polled(req, reply, task);
+  });
 
   app.get('/files/:name', async (req, reply) => {
     const name = (req.params as { name: string }).name;
@@ -452,20 +534,18 @@ export async function buildMockGateway(opts: MockGatewayOptions = {}): Promise<M
       const answer = handleFreesound(path, req.query as Record<string, string>, baseUrl(req));
       if (answer) return reply.code(answer.status).send(answer.body);
     }
-    // Model lists (endpoint tests): the mock's chat and speech models
+    // Model lists (endpoint tests): the mock's chat and sound models
     if (req.method === 'GET' && /(^|\/)models$/.test(path))
       return {
         object: 'list',
-        data: [
-          'mock-llm',
-          'gpt-4.1-mini',
-          'eleven_multilingual_v2',
-          'eleven_text_to_sound_v2',
-          'gpt-4o-mini-tts',
-        ].map((id) => ({ id, object: 'model', owned_by: 'mock' })),
+        data: ['mock-llm', 'gpt-4.1-mini', 'eleven_text_to_sound_v2'].map((id) => ({
+          id,
+          object: 'model',
+          owned_by: 'mock',
+        })),
       };
-    const speech = await handleSpeech(path, req.body, String(req.headers['content-type'] ?? ''), dir);
-    if (speech) return reply.code(speech.status).headers(speech.headers).send(speech.body);
+    const sound = await handleSound(path, req.body, String(req.headers['content-type'] ?? ''), dir);
+    if (sound) return reply.code(sound.status).headers(sound.headers).send(sound.body);
     if (/audio\/transcriptions$/.test(path)) {
       const buf = req.body as Buffer;
       const file = multipartFile(buf, String(req.headers['content-type'] ?? ''));
@@ -611,6 +691,12 @@ export async function buildMockGateway(opts: MockGatewayOptions = {}): Promise<M
     },
     refuseOutputs(times) {
       refusalsLeft = times;
+    },
+    failSpeech(times) {
+      speechFailuresLeft = times;
+    },
+    forgetVoices() {
+      store.forgetVoices();
     },
     muffleSpeech(times) {
       mufflesLeft = times;

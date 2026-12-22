@@ -4,7 +4,7 @@ import { rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { runFfmpeg, synthesizeFrame, synthesizeMusic, synthesizeVideo } from './media';
-import { MOCK_MODELS, type Modality } from './models';
+import { type MediaModality, MOCK_MODELS } from './models';
 import { decodePng, encodePng, isPng, parseDataUri, type Rgba } from './png';
 import { allSignatures, type Rgb, signatureColor } from './signature';
 import { type RunResult, TaskError } from './tasks';
@@ -32,7 +32,7 @@ export interface ValidationIssue {
 
 const ENVELOPE = new Set(['model', 'input', 'parameters', 'routing', 'metadata']);
 
-const PARAMS: Record<Modality, Set<string>> = {
+const PARAMS: Record<MediaModality, Set<string>> = {
   image: new Set([
     'background',
     'compression',
@@ -94,7 +94,7 @@ const PARAMS: Record<Modality, Set<string>> = {
   ]),
 };
 
-const PART_TYPES: Record<Modality, Set<string>> = {
+const PART_TYPES: Record<MediaModality, Set<string>> = {
   image: new Set(['text', 'image']),
   video: new Set(['text', 'image', 'audio', 'video']),
   music: new Set(['text', 'lyrics', 'image', 'audio']),
@@ -115,7 +115,7 @@ export interface Part {
 }
 
 /** Strict request validation, mirroring the gateway: unknown envelope or parameter fields are 422s. */
-export function validateRequest(modality: Modality, body: unknown): ValidationIssue[] {
+export function validateRequest(modality: MediaModality, body: unknown): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
   if (!body || typeof body !== 'object' || Array.isArray(body))
     return [{ loc: 'body', msg: 'must be an object' }];
@@ -155,7 +155,7 @@ export function validateRequest(modality: Modality, body: unknown): ValidationIs
   return issues;
 }
 
-async function loadUri(uri: string): Promise<Buffer> {
+export async function loadUri(uri: string): Promise<Buffer> {
   const data = parseDataUri(uri);
   if (data) return data.data;
   const res = await fetch(uri);

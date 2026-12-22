@@ -5,8 +5,8 @@ Rideo never talks to an AI provider directly. It has two paths into
 
 | Traffic | Path | Module |
 |---|---|---|
-| Image, video, music generation | **`@sloth-os/mm-gateway-ts` SDK**: `ImagesApi`, `VideosApi`, `MusicApi`, `MetaApi` | `server/src/gateway/gateway-client.ts` |
-| Everything else: LLM text, vision judge, speech-to-text | **Gateway reverse proxy**: `{MM_GATEWAY_URL}/proxy/{domain}/{path}` | `server/src/gateway/proxy-client.ts`, `server/src/ai/*` |
+| Image, video and music generation, speech and voices | **`@sloth-os/mm-gateway-ts` SDK**: `ImagesApi`, `VideosApi`, `MusicApi`, `AudioApi`, `MetaApi` | `server/src/gateway/gateway-client.ts` |
+| Everything else: LLM text, vision judge, audio-visual model, speech-to-text, sound effects | **Gateway reverse proxy**: `{MM_GATEWAY_URL}/proxy/{domain}/{path}` | `server/src/gateway/proxy-client.ts`, `server/src/ai/*` |
 
 Both use the gateway bearer key (`MM_GATEWAY_API_KEY`), except that proxies the studio registered itself are called
 with the studio's own gateway key (below). Upstream credentials always stay in the gateway: either its operator
@@ -19,7 +19,8 @@ Settings or the environment ([settings](settings.md)).
 
 `MM_GATEWAY_URL` has no default. Without it `GatewayClient` and `ProxyClient` refuse every call with
 `gateway_not_configured` at once (no connection attempt, no timeout), the optional endpoints (speech-to-text,
-embeddings, voices, sound effects, the speaker check) are not configured, and `JOB_GATEWAY`
+embeddings, sound effects, the audio-visual model with its speaker check) and the dialogue voices are not configured,
+and `JOB_GATEWAY`
 (`shared/src/schemas/job.ts`) decides per job kind: `required` kinds are refused when queued, `optional` ones do
 less (footage analysis keeps its rule-based suggestions, thumbnails are evenly spaced, reframing keeps the subject
 centered, enhancement uses ffmpeg), `none` never call the gateway. See
@@ -31,8 +32,8 @@ The SDK is [`@sloth-os/mm-gateway-ts`](https://github.com/sloth-os/mm-gateway-ts
 contract by `typescript-axios`: typed requests and tasks, one class per API, CommonJS with declarations. It is pinned as a
 git dependency (`github:sloth-os/mm-gateway-ts#<commit>`) and built by its own `prepare` script. `GatewayClient` owns one
 `Configuration` (the gateway URL as `basePath`, the bearer key as `accessToken`) and one axios instance (a 120 s timeout,
-the `User-Agent`, a direct connection like the proxy client's `fetch`) shared by `ImagesApi`, `VideosApi`, `MusicApi` and
-`MetaApi`:
+the `User-Agent`, a direct connection like the proxy client's `fetch`) shared by `ImagesApi`, `VideosApi`, `MusicApi`,
+`AudioApi` and `MetaApi`:
 
 ```ts
 const client = new GatewayClient({ url, apiKey, routingProfile, pollMs, timeoutsSec, metrics, log });
@@ -41,13 +42,18 @@ await client.modelLimits('video');                       // MetaApi.listModelLim
 const task = await client.generateImage(req, { idempotencyKey, signal, metadata, onTask });
 const task = await client.generateVideo(req, { idempotencyKey, signal, metadata, onTask });
 const task = await client.generateMusic(req, { idempotencyKey, signal, metadata, onTask });
+const task = await client.speak(req, { idempotencyKey, signal, metadata, onTask });          // POST /v1/audio
+const voice = await client.designVoice(req, { idempotencyKey, signal, metadata, onTask });   // POST /v1/voices/designs
+const voice = await client.cloneVoice(req, { idempotencyKey, signal, metadata, onTask });    // POST /v1/voices
+const voices = await client.voices();                    // GET /v1/voices: the presets and this key's own
 ```
 
 - Requests are plain objects in the gateway's snake_case wire format (`duration_seconds`,
   `negative_prompt`, …), built by the shared prompt compiler. Their types in `@rideo/shared`
-  (`GatewayImageRequest`, `GatewayVideoRequest`, `GatewayMusicRequest`) are checked against the SDK's generated
-  `ImageRequest`, `VideoRequest` and `MusicRequest` when the server compiles, so a part role or a parameter the
-  contract does not have fails the typecheck rather than a gateway `422`.
+  (`GatewayImageRequest`, `GatewayVideoRequest`, `GatewayMusicRequest`, `GatewaySpeechRequest`,
+  `GatewayVoiceDesignRequest`, `GatewayVoiceCloneRequest`) are checked against the SDK's generated `ImageRequest`,
+  `VideoRequest`, `MusicRequest`, `AudioRequest`, `VoiceDesignRequest` and `VoiceCloneRequest` when the server compiles,
+  so a part role or a parameter the contract does not have fails the typecheck rather than a gateway `422`.
 - `generate*` = `create*` (202 + task, `Idempotency-Key`) → poll `get*` until `status` is terminal,
   honouring `Retry-After`. Outputs are downloaded from the provider's URLs with up to three tries (a dropped
   connection, a `5xx` or a `429` from the file host); a download that still fails is a retryable `gateway_error`,
@@ -89,8 +95,9 @@ const task = await client.generateMusic(req, { idempotencyKey, signal, metadata,
 - `metadata` carries `{rideo_project, rideo_job, rideo_step}` for cross-system tracing.
 - `enhance_prompt` (the provider's own prompt rewriting, Wan's `prompt_extend`) is sent only when
   `settings.generation.enhancePrompt` is set ([continuity](continuity.md#prompts-version-2)).
-- Every finished task adds its output (images, seconds) and cost (`usage.cost` when the gateway reports one, else the
-  price table) to the current job's usage, and to `rideo_gateway_task_seconds` and `rideo_gateway_usage_total`.
+- Every finished task adds its output (images, seconds, characters spoken, voices made) and cost (`usage.cost` when the
+  gateway reports one, else the price table) to the current job's usage, and to `rideo_gateway_task_seconds` and
+  `rideo_gateway_usage_total`.
 - Outputs arrive as `https://…` or `data:` URIs. `MediaStore.importUri()` downloads, hashes and stores them.
 - A negative prompt the backend has no field for is merged into the prompt by mm-gateway (`d35ef17` on; older gateways drop it).
   So a still sends only what concerns a still, with no motion artefacts, and a video to a model that declares
@@ -164,6 +171,33 @@ The demo's frames come from Seedream 5.5. Its 68 requests of the storyboard test
   like a cut-out; none of the studio's images has (frames and references all RGB).
 - **Rate.** 50 images a minute per account since December 5, 2026.
 
+### Speech and voices
+
+Dialogue voices ([dialogue](dialogue.md#the-speech-model)) are the gateway's strict modality: a field the contract
+does not have, or a control the chosen model does not take, is refused with a `422` (`validation_error`) and nothing is
+adapted. `SpeechClient` (`server/src/ai/speech.ts`) therefore chooses the model and the fields from the models' limits
+(`speechModels`, `speechControls` in `@rideo/shared`, pure functions with unit tests) before it asks.
+
+- **Two kinds of task.** Speech is an `audio.task` (`aud_…`) with one output: its audio, inline as a `data:` URI, its
+  length and, when asked for and supported, its `words`. A designed or cloned voice is a `voice` (`voice_…`), which is
+  made when its `status` is `succeeded` and may carry a `preview`; it has no `outputs`. Both are created with an
+  `Idempotency-Key`, polled like the others and count as the modalities `audio` and `voice`, with one timeout
+  (`RIDEO_GATEWAY_TIMEOUT_AUDIO_SEC`, 600 s: Fish Audio trains a clone before it can be used).
+- **No watermark field** is sent (it is not in the contract); a synthetic voice is marked by the film it is in.
+- **What is refused.**
+
+| The gateway answers | Rideo |
+|---|---|
+| `404 task_not_found` for a voice, `403 forbidden` (another API key's voice) | `voice_missing`: the character needs a new voice |
+| `422 validation_error` for a voice this model cannot speak, `404 model_not_found` (the model in Settings is gone) | the line is asked of the model that made the voice; if that is the same one, `gateway_error` |
+| a task that `failed` (`generation_failed`, with no reason) | asked for again as a new task (`<key>:again<n>`) up to three times, 2 s, 10 s and 30 s later, each counted as `rideo_gateway_tasks_total{status="again"}` and logged; then `gateway_error` |
+| a clone that is `verification_required` | `gateway_error` at once, saying that the provider wants the speaker verified: nobody can do that while a job waits |
+
+- **Keys.** The gateway answers a key it knows with the task it made for it, and refuses the key with another request
+  (`409 idempotency_conflict`). The fields of a line follow from limits and refusals that may differ when a job runs
+  again, so a line's and a design's key ends with a digest of the request. A failure the gateway only remembers (a
+  repeated key's task that is over at the first look, `Idempotency-Replayed: true`) is asked for again without the wait.
+
 ## Proxy usage (LLM, vision, STT, embeddings)
 
 ```ts
@@ -205,9 +239,16 @@ loop: a failure is reported on the Settings page and retried at the next start, 
 The **audio-visual model** (`omni`, [settings](settings.md)) is a model that watches a video and hears its sound in
 one call (`qwen3.8-omni-flash` through an OpenAI-compatible API, Gemini). Videos go inline, encoded small: H.264 with
 mono AAC, at most 7 MB (Qwen-Omni takes base64 under 10 MB). A five-second take at 360p is about 1,300 input tokens.
-Calls with video are metered as `vision`. Rideo asks it what is heard (`sound.check`, `feedback.listen`) and leaves
-the picture to the vision model: watching a long scene as one video, it reported cuts and jumps that no frame shows
+Calls with video or sound are metered as `vision`. Rideo asks it what is heard (`sound.check`, `feedback.listen`) and
+who speaks (`voice.judge`, the [speaker check](dialogue.md#rules)), and leaves the picture to the vision model: watching
+a long scene as one video, it reported cuts and jumps that no frame shows
 ([how a film is watched](feedback.md#how-a-film-is-watched)).
+
+**Sound clips** (the speaker check's samples and take) go inline as well. Gemini takes them as `inline_data`. For
+OpenAI-compatible APIs they are `input_audio` parts, whose `data` OpenAI documents as bare base64; Qwen-Omni answers that
+with `400` (*The provided URL does not appear to be valid*) and wants a `data:audio/wav;base64,…` URI. So a call with
+sound that is refused with a `400` is asked once more with the other form, and the adapter keeps the form its upstream
+took. Measured on `qwen3.8-omni-flash` on December 22, 2026.
 
 **Long calls.** OpenAI-compatible calls are streamed (`stream: true`, `stream_options: {include_usage: true}`; the
 answer is the concatenated `delta.content` of the events, the usage comes with the last one). The upstream sends its
@@ -224,7 +265,8 @@ Anthropic calls (`stream: true`: the `text_delta`s joined, the input tokens of `
 `llm_error`; keep-alives and lines that are not JSON are skipped. The proxy client opens
 its connections without header or body timeouts of their own, so a call's timeout is the only one. A connection that
 fails or a call that times out is a retryable `llm_error`: the job runs again (up to its `maxAttempts`). Other
-proxied calls keep their own timeouts (speech-to-text 600 s, voices 120–300 s, embeddings 60 s).
+proxied calls keep their own timeouts (speech-to-text 600 s, sound effects 120 s, voice isolation 900 s, embeddings
+60 s).
 
 Speech-to-text (optional, used by footage analysis): OpenAI-style
 `POST /proxy/{RIDEO_STT_PROXY_DOMAIN}/v1/audio/transcriptions` (multipart, `response_format=verbose_json`,
@@ -265,8 +307,8 @@ November 8 the same reviews had written about 11,000 tokens each under the same 
 room for its reasoning (`outputLimit`). That room is twice the budget when one caps the reasoning (the staging check's
 2,048 becomes 4,096, since a capped model overruns its budget a little), else 24,000 tokens. The total is at most
 `RIDEO_LLM_MAX_OUTPUT_TOKENS` (32,000) but never less than the answer's own limit, and a task that names no limit
-counts as 8,000. A model a project picks for a task of its own (the [previz's blocking](previz.md#the-blocking)) may
-write up to 64,000 (`PROJECT_MODEL_MAX_OUTPUT_TOKENS`): kimi-k3.1-pro ignores a reasoning budget (`reasoning_effort`
+counts as 8,000. A model picked for the 3D-Editor, in Settings or by a project (the
+[previz's blocking](previz.md#the-blocking)), may write up to 64,000 (`DESK_MODEL_MAX_OUTPUT_TOKENS`): kimi-k3.1-pro ignores a reasoning budget (`reasoning_effort`
 did not shorten it either; some of its routes refuse `thinking_budget` with a `temperature` other than 1, which is
 then dropped) and reasoned about 31,000 tokens on one scene, so a ceiling of 32,000 cut its answer. A call without reasoning asks for its answer's limit alone. OpenAI-compatible calls send the result
 as `max_tokens` and Gemini as `maxOutputTokens`. Anthropic's models do not reason unless asked, so they keep the
@@ -316,7 +358,8 @@ fallback*, *Vision, fallback*, *Audio-visual model, fallback*; [endpoints](setti
 |---|---|---|
 | writing | text tasks (the text model) | `llmFallback` |
 | judging | tasks with images (vision) | `visionFallback` (its provider and base URL come from the text fallback when left empty) |
-| listening | tasks with video and sound (the audio-visual model) | `omniFallback` (likewise from the vision fallback; a model is required) |
+| listening | tasks with video or sound (the audio-visual model) | `omniFallback` (likewise from the vision fallback; a model is required) |
+| directing | the 3D-Editor's blocking, when it has a model of its own | the text model |
 
 A call goes to its family's fallback when its endpoint is paused, or when the endpoint turned it away for load or
 failed to answer after its own retries; the fallback has a pause of its own. When both are paused the call fails as
@@ -348,7 +391,7 @@ prompt with the performance phrase. Without such a model they fail with `perform
 ## Sound effects
 
 Sound effects ([post audio](post-audio.md#effects-from-action-lines)) are not a gateway media modality, so they go
-through the proxy like speech: ElevenLabs sound generation,
+through the proxy: ElevenLabs sound generation,
 `POST /proxy/{RIDEO_SFX_PROXY_DOMAIN}/v1/sound-generation?output_format=mp3_44100_128`
 `{text, duration_seconds (0.5–22), prompt_influence: 0.4, model_id}` → MP3 (`server/src/ai/sfx.ts`). Outcomes are
 counted in `rideo_post_audio_total{op="sfx"}`; failures are `gateway_error` (retryable on 429 and 5xx).
@@ -433,9 +476,10 @@ and the offline demo (`npm run dev:demo`).
 
 | Surface | Behaviour |
 |---|---|
-| `GET /health`, `/v1/models`, `/v1/models/limits` | `mock-image-v1` (image-to-image, ≤4 input images), `mock-video-v1` (2–10 s, first/last frame, reference images, audio and video), `mock-video-lite-v1` (no last frame, no reference audio or video), `mock-multishot-v1` (`max_shots: 4`, 2–20 s; [multi-shot](multi-shot.md)), `mock-wan3-v1` (Wan 3.0's limits: 2–30 s, `max_shots: 8`, frames exclusive with references, no negative prompt), `mock-enhance-v1` (upscale and frame interpolation of a reference video; [finishing](finishing.md)), `mock-segment-v1` (`supports_segmentation`: an ellipse matte of the reference video; [editor](editor.md#segmentation-masks-remove-the-background)), `mock-lipsync-v1`, `mock-music-v1` |
+| `GET /health`, `/v1/models`, `/v1/models/limits` | `mock-image-v1` (image-to-image, ≤4 input images), `mock-video-v1` (2–10 s, first/last frame, reference images, audio and video), `mock-video-lite-v1` (no last frame, no reference audio or video), `mock-multishot-v1` (`max_shots: 4`, 2–20 s; [multi-shot](multi-shot.md)), `mock-wan3-v1` (Wan 3.0's limits: 2–30 s, `max_shots: 8`, frames exclusive with references, no negative prompt), `mock-enhance-v1` (upscale and frame interpolation of a reference video; [finishing](finishing.md)), `mock-segment-v1` (`supports_segmentation`: an ellipse matte of the reference video; [editor](editor.md#segmentation-masks-remove-the-background)), `mock-lipsync-v1`, `mock-music-v1`, `mock-speech-v1` (designs and clones voices, a seed, a language, word times) and `mock-speech-lite-v1` (preset voices with `instructions`) |
+| `POST /v1/audio`, `/v1/voices`, `/v1/voices/designs`, `GET /v1/voices` + `GET …/{id}` | The same lifecycle for speech and voices, as strict as the gateway; a repeated key gets the answer of its creation again, with `Idempotency-Replayed: true` ([dialogue](dialogue.md#mock-gateway)). |
 | `POST /v1/images`, `/v1/videos`, `/v1/music` + `GET …/{id}` | Real async lifecycle (`pending → running → succeeded`, `Retry-After`, `Idempotency-Key` replay and 409 on body mismatch, `ETag`/`304`). Produces real media: PNGs (pngjs), H.264 MP4 via ffmpeg (a first frame, when given, is animated with a slow zoom), WAV/MP3 tones. |
-| `/proxy/{domain}/{path}` | OpenAI, Gemini and Anthropic request/response shapes. It routes on the `rideo-task:` marker and returns deterministic JSON derived from the input (`settings.test` answers `OK`). `GET …/models` lists the mock's models. A domain registered through the management API is served like the real gateway: only to keys its tags allow (`403` otherwise), with the first account's id in `x-mm-gateway-proxy-account`; other domains are open, or refused with `404` with `MOCK_GATEWAY_STRICT_PROXIES=1`. |
+| `/proxy/{domain}/{path}` | OpenAI, Gemini and Anthropic request/response shapes. It routes on the `rideo-task:` marker and returns deterministic JSON derived from the input (`settings.test` answers `OK`). Sound clips are strict about their form as the upstreams are: a model named `qwen…omni` takes them as data URIs only, any other as bare base64 (`400` otherwise). `GET …/models` lists the mock's models. A domain registered through the management API is served like the real gateway: only to keys its tags allow (`403` otherwise), with the first account's id in `x-mm-gateway-proxy-account`; other domains are open, or refused with `404` with `MOCK_GATEWAY_STRICT_PROXIES=1`. |
 | `/v1/management/config`, `/v1/management/proxies/{domain}`, `/v1/management/keys/{id}` | The management subset Rideo uses, behind `MOCK_GATEWAY_MANAGEMENT_KEY`: the redacted configuration with its revision (`ETag`), proxies and keys created, replaced and deleted with `If-Match` (`428` without, `412` when stale), `[redacted]` values kept from the stored ones. Tests read the stored credentials from `gw.management`. |
 | `POST /proxy/*/v1/audio/transcriptions` | segments sized to the audio duration (every other line with filler words) and their word timings (`words`) |
 | `POST /proxy/*/v1/sound-generation` | a pink-noise burst of `duration_seconds` (MP3) |

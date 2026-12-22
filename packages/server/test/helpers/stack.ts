@@ -56,8 +56,8 @@ export async function startStack(
       RIDEO_WEBDAV_SYNC_INTERVAL_SEC: '0',
       RIDEO_GATEWAY_POLL_MS: '50',
       RIDEO_WEB_DIST: join(dataDir, 'no-web'),
-      // Dialogue voices through the mock's ElevenLabs endpoints (docs/design/dialogue.md).
-      RIDEO_TTS_PROVIDER: 'elevenlabs',
+      // Dialogue voices through the mock gateway's speech models (docs/design/dialogue.md).
+      RIDEO_TTS_MODEL: 'auto',
       RIDEO_SFX_PROVIDER: 'elevenlabs',
       ...opts.env,
     });

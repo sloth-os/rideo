@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type RunningMockGateway, startMockGateway } from '@rideo/mock-gateway';
 import { desiredProxies, resolveEndpoints } from '@rideo/shared';
-import type { ManagementConfigOutput } from '@sloth-os/mm-gateway-ts';
+import type { ManagementConfig } from '@sloth-os/mm-gateway-ts';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadConfig } from '../../src/config';
 import { ProxyClient } from '../../src/gateway/proxy-client';
@@ -25,7 +25,7 @@ const desired = (values: Record<string, string>) =>
   desiredProxies(resolveEndpoints(values, { gateway: true }), (key) => accountIdFor(identity.instance, key))
     .proxies;
 const TEXT = { RIDEO_LLM_PROXY_DOMAIN: 'https://ai.example.com/v1', RIDEO_LLM_API_KEY: 'sk-text' };
-const config = (over: Partial<ManagementConfigOutput> = {}): ManagementConfigOutput => ({
+const config = (over: Partial<ManagementConfig> = {}): ManagementConfig => ({
   backends: [],
   keys: [{ id: 'env', key: REDACTED, allow_tags: ['image'] }],
   proxies: [],

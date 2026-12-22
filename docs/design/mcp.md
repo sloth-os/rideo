@@ -72,7 +72,7 @@ or keep going and `job_wait` until a tab picks the job up.
 | `project_sync` | `projectId`, `discardInvalid?` | WebDAV sync report |
 | `project_export` | `projectId` | `{url}` of the project file to download with the agent's token ([project files](browser-storage.md#project-files-export-and-import)) |
 | `project_import` | `url` (http(s), downloaded by the server), `mode?` (`new`, `replace`, `copy`) | `{id, title, kind, mode, files, skipped}` |
-| `settings_get` | – | the studio settings view (secrets, API keys among them, masked), with each AI endpoint's status; administrators only ([settings](settings.md#surfaces)) |
+| `settings_get` | – | the studio settings view (secrets, API keys among them, masked), with the status of each AI endpoint and of the dialogue voices; administrators only ([settings](settings.md#surfaces)) |
 | `settings_update` | `values` (`{<ENV_NAME>: string \| null}`) | the new view with `{applied, changed}`; reloads the studio's services and registers API keys in mm-gateway ([settings](settings.md#provider-endpoints-and-api-keys)); administrators only |
 | `doc_get` | `projectId`, `path`, `at?` (commit) | raw document |
 | `workflow_status` | `projectId` | stage, gates, unmet requirements |
@@ -107,7 +107,7 @@ or keep going and `job_wait` until a tab picks the job up.
 | `character_set_reference_approval` | `projectId`, `characterId`, `referenceId`, `approved` |
 | `character_describe_from_image` | `projectId`, `characterId`, `resourceId`, `consent` → job |
 | `character_lock` / `character_unlock` | `projectId`, `characterId` |
-| `character_voice_design` | `projectId`, `characterId` → job (three previews, [dialogue](dialogue.md)) |
+| `character_voice_design` | `projectId`, `characterId` → job (previews to choose from, three by default, [dialogue](dialogue.md)) |
 | `character_voice_select` | `projectId`, `characterId`, `candidateId` |
 | `character_voice_clone` | `projectId`, `characterId`, `uri`, `consent` |
 | `character_voice_lock` / `character_voice_unlock` | `projectId`, `characterId` |

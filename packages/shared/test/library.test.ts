@@ -326,9 +326,20 @@ describe('snapshots and the digest', () => {
         description: 'warm',
         provider: 'elevenlabs',
         voiceId: 'v1',
+        model: null,
         source: 'designed',
         sample: f.media({ mime: 'audio/wav', path: 'media/voices/mira-sample-0123456789ab.wav' }),
-        candidates: [{ id: newId('reference'), voiceId: 'c', sample: f.media(), createdAt: NOW }],
+        candidates: [
+          {
+            id: newId('reference'),
+            provider: null,
+            voiceId: 'c',
+            model: null,
+            source: 'designed',
+            sample: f.media(),
+            createdAt: NOW,
+          },
+        ],
         lock: { locked: true, version: 1 },
       },
     });
@@ -346,6 +357,38 @@ describe('snapshots and the digest', () => {
     expect(snap.payload.voice).not.toHaveProperty('candidates');
     expect(snap.files.map((m) => m.hash)).toEqual([mira.references[0]!.media.hash, mira.voice!.sample!.hash]);
     expect(isRealPersonSnapshot('character', snap.payload)).toBe(true);
+  });
+
+  it('carry the speech model that made a voice, which is no part of what the version is', () => {
+    const voice: Voice = {
+      description: 'warm',
+      provider: 'mm-gateway',
+      voiceId: 'voice_200xabc',
+      model: 'mock-speech-v1',
+      source: 'designed',
+      sample: f.media({ mime: 'audio/wav' }),
+      candidates: [],
+      lock: { locked: true, version: 1 },
+    };
+    const mira = f.character({ voice });
+    const snap = characterSnapshot(mira);
+    expect(snap.payload.voice).toMatchObject({ provider: 'mm-gateway', model: 'mock-speech-v1' });
+    // a version from before voices had one
+    const { model: _model, ...without } = snap.payload.voice!;
+    const old = { ...snap.payload, voice: without };
+    expect(
+      characterSnapshot(f.character({ voice: { ...voice, model: null } })).payload.voice,
+    ).not.toHaveProperty('model');
+    expect(libraryDigest('character', old, sha256)).toBe(libraryDigest('character', snap.payload, sha256));
+    // applied, it comes with the voice; without one it is unknown
+    const applied = (payload: typeof snap.payload) => {
+      const v = version('lib_0000000000mira00', 'character', payload);
+      const item = itemOf(v, { entityId: mira.id });
+      const copied = new Map(snap.files.map((m) => [m.hash, m]));
+      return (applyVersion({ ...ctx(docsWith(), item, v), copied }).write!.doc as Character).voice!;
+    };
+    expect(applied(snap.payload)).toMatchObject({ voiceId: 'voice_200xabc', model: 'mock-speech-v1' });
+    expect(applied(old)).toMatchObject({ voiceId: 'voice_200xabc', model: null });
   });
 
   it('call a cloned real-person voice a real person too', () => {
@@ -558,6 +601,7 @@ describe('planApply', () => {
       description: 'warm',
       provider: 'elevenlabs',
       voiceId: 'v1',
+      model: null,
       source: 'designed',
       sample: f.media({ mime: 'audio/wav' }),
       candidates: [],
@@ -596,6 +640,7 @@ describe('planApply', () => {
       description: 'warm',
       provider: 'elevenlabs',
       voiceId: 'v1',
+      model: null,
       source: 'designed',
       sample: f.media({ mime: 'audio/wav' }),
       candidates: [],
@@ -828,6 +873,7 @@ describe('planApply', () => {
       description: 'warm',
       provider: 'elevenlabs',
       voiceId: 'v1',
+      model: null,
       source: 'designed',
       sample: f.media({ mime: 'audio/wav' }),
       candidates: [],
@@ -1182,6 +1228,7 @@ describe('planApply', () => {
       description: 'warm alto',
       provider: 'elevenlabs',
       voiceId: 'v-designed',
+      model: null,
       source: 'designed',
       sample: f.media({ mime: 'audio/mpeg' }),
       candidates: [],

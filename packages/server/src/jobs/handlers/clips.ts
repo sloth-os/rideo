@@ -33,6 +33,7 @@ import {
   videoFacts,
   voiceOf,
   voicesNotReady,
+  voiceWanted,
   wordsCapacity,
   workingBrief,
 } from '@rideo/shared';
@@ -493,7 +494,7 @@ export async function batchGenerate(deps: HandlerDeps, ctx: JobContext) {
       if (silent.length) {
         for (const c of silent) {
           const v = voiceOf(c);
-          if (deps.tts && !v.lock.locked && !v.voiceId && !v.sample && v.candidates.length === 0)
+          if (deps.tts && !v.lock.locked && voiceWanted(v, dialogueMode(docs.project.settings) === 'tts'))
             await deps.services.voices.design(ctx.actor, ctx.job.projectId, c.id);
         }
         stopReason = `voices need approval: ${silent.map((c) => c.name).join(', ')}`;

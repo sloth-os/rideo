@@ -3,15 +3,21 @@ import {
   deskUrlProblem,
   type EndpointStatus,
   endpointOfSetting,
+  type GatewayModelStatus,
+  gatewayModelOfSetting,
   type ResolvedEndpoints,
   resolveEndpoints,
   SETTING_ENDPOINTS,
   SETTING_FIELDS,
+  SETTING_GATEWAY_MODELS,
   SETTING_GROUPS,
+  SETTING_SHARED_MODELS,
   type SettingEndpointId,
   type SettingField,
+  type SettingGatewayModelId,
   type SettingGroupId,
   type SettingsView,
+  settingGatewayModel,
   settingVisible,
 } from '@rideo/shared';
 
@@ -79,11 +85,17 @@ export function applyChange(view: SettingsView, draft: Draft, env: string, value
 
 /** The label a field reads as out of its card (search results): "Text model · API key". */
 export function fullLabel(field: SettingField): string {
-  const ep = endpointOfSetting(field.env);
-  return ep ? `${ep.label} · ${field.label}` : field.label;
+  const card = endpointOfSetting(field.env) ?? gatewayModelOfSetting(field.env);
+  return card ? `${card.label} · ${field.label}` : field.label;
 }
 
-/** Whether a field matches a search: its label, card, variable, help, options or section. */
+/** What else runs on the endpoint a field belongs to ("Speaker check", on the audio-visual model). */
+function sharedUses(field: SettingField): string[] {
+  const ep = endpointOfSetting(field.env);
+  return ep ? SETTING_SHARED_MODELS.filter((s) => s.uses === ep.id).map((s) => s.label) : [];
+}
+
+/** Whether a field matches a search: its label, card, variable, help, options or section, or what runs on its model. */
 export function matches(field: SettingField, query: string): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
@@ -93,6 +105,7 @@ export function matches(field: SettingField, query: string): boolean {
     field.env,
     field.help ?? '',
     group,
+    ...sharedUses(field),
     ...(field.options ?? []),
     ...Object.values(field.optionLabels ?? {}),
   ]
@@ -111,6 +124,22 @@ export function needsAttention(status: EndpointStatus | undefined): boolean {
   return !!status?.on && ['missing', 'conflict', 'failed'].includes(status.proxy);
 }
 
+/** A gateway model that needs a person: one the gateway does not have. */
+export function modelNeedsAttention(status: GatewayModelStatus | undefined): boolean {
+  return !!status?.on && status.state === 'missing';
+}
+
+/** How many cards of a section need attention. */
+function attentionIn(view: SettingsView, group: SettingGroupId): number {
+  const endpoints = SETTING_ENDPOINTS.filter(
+    (e) => e.group === group && needsAttention(view.endpoints[e.id]),
+  );
+  const models = SETTING_GATEWAY_MODELS.filter(
+    (m) => m.group === group && modelNeedsAttention(view.gatewayModels[m.id]),
+  );
+  return endpoints.length + models.length;
+}
+
 /** Per section: unsaved changes, and whether something in it needs attention. */
 export function sectionStates(
   view: SettingsView,
@@ -120,26 +149,34 @@ export function sectionStates(
   const out = {} as Record<SettingGroupId, { changes: number; attention: boolean }>;
   for (const g of SETTING_GROUPS) {
     const fields = SETTING_FIELDS.filter((f) => f.group === g.id);
-    const endpoints = SETTING_ENDPOINTS.filter((e) => e.group === g.id);
     out[g.id] = {
       changes: fields.filter((f) => f.env in draft).length,
       attention:
         fields.some((f) => errors[f.env]) ||
-        endpoints.some((e) => needsAttention(view.endpoints[e.id])) ||
+        attentionIn(view, g.id) > 0 ||
         (g.id === 'gateway' && view.proxySync.status === 'failed'),
     };
   }
   return out;
 }
 
-/** The AI endpoints in one line for the status row. */
-export function aiSummary(view: SettingsView): { value: string; tone: 'success' | 'warning' | 'neutral' } {
-  if (!view.gateway) return { value: 'Off until mm-gateway is connected', tone: 'neutral' };
-  const on = SETTING_ENDPOINTS.map((e) => view.endpoints[e.id]).filter((s) => s?.on);
-  const attention = on.filter(needsAttention).length;
+/** The AI endpoints in one line for the status row, and the section to open: the first that needs attention. */
+export function aiSummary(view: SettingsView): {
+  value: string;
+  tone: 'success' | 'warning' | 'neutral';
+  group: SettingGroupId;
+} {
+  if (!view.gateway) return { value: 'Off until mm-gateway is connected', tone: 'neutral', group: 'ai' };
+  const waiting = (['ai', 'audio'] as const).map((group) => ({ group, n: attentionIn(view, group) }));
+  const attention = waiting.reduce((n, w) => n + w.n, 0);
   if (attention)
-    return { value: `${attention} need${attention === 1 ? 's' : ''} attention`, tone: 'warning' };
-  return { value: `${on.length} endpoint${on.length === 1 ? '' : 's'} ready`, tone: 'success' };
+    return {
+      value: `${attention} need${attention === 1 ? 's' : ''} attention`,
+      tone: 'warning',
+      group: waiting.find((w) => w.n)!.group,
+    };
+  const on = SETTING_ENDPOINTS.filter((e) => view.endpoints[e.id]?.on).length;
+  return { value: `${on} endpoint${on === 1 ? '' : 's'} ready`, tone: 'success', group: 'ai' };
 }
 
 const HTTP_URL = /^https?:\/\/[^\s/]+/i;
@@ -173,4 +210,10 @@ export function firstGroupWithError(errors: Record<string, string>): SettingGrou
 export function endpointDirty(id: SettingEndpointId, draft: Draft): boolean {
   const e = SETTING_ENDPOINTS.find((x) => x.id === id)!;
   return [e.provider, e.url, e.key, e.model].some((env) => !!env && env in draft);
+}
+
+/** The same for a gateway model's card. */
+export function gatewayModelDirty(id: SettingGatewayModelId, draft: Draft): boolean {
+  const m = settingGatewayModel(id);
+  return [m.model, ...m.fields].some((env) => env in draft);
 }

@@ -1,5 +1,6 @@
 import {
   type EndpointStatus,
+  gatewayModelStatus,
   plural,
   SETTING_ENDPOINT_IDS,
   SETTING_FIELDS,
@@ -14,16 +15,31 @@ import type { Principal } from '../auth/context';
 import { type Config, loadConfig, nonEmptyEnv, resolveStorageMode } from '../config';
 import type { Logger } from '../domain/deps';
 import { AppError } from '../errors';
-import { GatewayClient } from '../gateway/gateway-client';
+import { GatewayClient, LISTED_MODALITIES } from '../gateway/gateway-client';
 import { describeConfigError, embeddedHasProjects, type StudioHost } from '../http/host';
 import type { Metrics } from '../metrics';
 import { WebDavBackend } from '../storage/webdav';
 import { randomHex } from '../util/crypto';
-import { endpointStatus, probeEndpoint } from './probes';
+import { endpointStatus, probeEndpoint, probeSpeech, speechModelIds } from './probes';
 import type { SettingsStore } from './store';
 
 /** How long a save waits for the API keys to be registered in mm-gateway before answering. */
 const SYNC_WAIT_MS = 20_000;
+/** How long the view waits for the gateway's models when it has never listed them. */
+const MODELS_WAIT_MS = 3_000;
+
+/** What `p` gives, or null when that takes longer than `ms`. */
+async function within<T>(ms: number, p: Promise<T>): Promise<T | null> {
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<null>((resolve) => {
+    timer = setTimeout(resolve, ms, null);
+  });
+  try {
+    return await Promise.race([p, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 /** Settings are for administrators: the studio principal or an admin signed in; never an agent token. */
 function requireAdmin(p: Principal | null): Principal {
@@ -66,7 +82,18 @@ export class SettingsService {
     return nonEmptyEnv(this.deps.base.source.env);
   }
 
-  view(principal: Principal | null): SettingsView {
+  /**
+   * The speech models of the gateway: as it listed them last (an old list is asked for again behind the answer), or
+   * waited for briefly the first time; null when it has not answered.
+   */
+  private async speechModels(): Promise<string[] | null> {
+    const { gateway } = this.deps.host.studio.deps;
+    const listing = gateway.modelLimits('audio').catch(() => null);
+    const entries = gateway.listedModels('audio') ?? (await within(MODELS_WAIT_MS, listing));
+    return entries && speechModelIds(entries);
+  }
+
+  async view(principal: Principal | null): Promise<SettingsView> {
     requireAdmin(principal);
     const env = this.env();
     const stored = this.deps.store.values;
@@ -95,6 +122,7 @@ export class SettingsService {
       error: this.error,
       runningJobs: this.deps.host.studio.deps.jobs.runningCount(),
       endpoints,
+      gatewayModels: { tts: gatewayModelStatus(config.tts?.model ?? null, await this.speechModels()) },
       proxySync: proxies.state,
     };
   }
@@ -139,7 +167,7 @@ export class SettingsService {
     const changed = [...new Set([...Object.keys(before), ...Object.keys(next)])]
       .filter((k) => before[k] !== next[k])
       .sort();
-    if (!changed.length && !this.error) return { ...this.view(p), applied: false, changed };
+    if (!changed.length && !this.error) return { ...(await this.view(p)), applied: false, changed };
     const config = this.candidate(next);
     const previous = { values: before, actor: this.deps.store.updatedBy };
     await this.deps.store.save(next, p.actor);
@@ -159,23 +187,20 @@ export class SettingsService {
     this.deps.log.info({ keys: changed, durationMs: Date.now() - started }, 'settings applied');
     await this.deps.host.studio.deps.accounts.record(p, 'settings.update', { detail: { keys: changed } });
     // The new studio registers the API keys in mm-gateway; the answer says how that went (docs/design/settings.md)
-    let timer: NodeJS.Timeout | undefined;
-    await Promise.race([
-      this.deps.host.studio.deps.gatewayProxies.settled(),
-      new Promise((resolve) => {
-        timer = setTimeout(resolve, SYNC_WAIT_MS);
-      }),
-    ]);
-    clearTimeout(timer);
-    return { ...this.view(p), applied: true, changed };
+    await within(SYNC_WAIT_MS, this.deps.host.studio.deps.gatewayProxies.settled());
+    return { ...(await this.view(p)), applied: true, changed };
   }
 
   /**
-   * Tries a connection with the values as they would be saved (nothing is stored), or an AI endpoint with the saved
-   * settings (docs/design/settings.md#endpoint-status-and-tests).
+   * Tries a connection with the values as they would be saved (nothing is stored), or an AI endpoint or the dialogue
+   * voices with the saved settings (docs/design/settings.md#endpoint-status-and-tests, #gateway-models).
    */
   async test(principal: Principal | null, input: SettingsTestInput): Promise<SettingsTestResult> {
     requireAdmin(principal);
+    if (input.target === 'tts') {
+      const { config, gateway } = this.deps.host.studio.deps;
+      return probeSpeech(config, gateway);
+    }
     if (input.target !== 'webdav' && input.target !== 'gateway') {
       const { config, gatewayProxies, proxy } = this.deps.host.studio.deps;
       const ep = config.endpoints[input.target];
@@ -222,7 +247,7 @@ export class SettingsService {
       return { ok: false, detail: `mm-gateway at ${config.gateway.url} did not answer` };
     const models: Record<string, string[]> = {};
     const failures: string[] = [];
-    for (const modality of ['image', 'video', 'music'] as const) {
+    for (const modality of LISTED_MODALITIES) {
       try {
         models[modality] = (await gateway.modelLimits(modality)).map((m) => m.id);
       } catch (err) {
@@ -230,7 +255,7 @@ export class SettingsService {
       }
     }
     const count = Object.values(models).reduce((n, m) => n + m.length, 0);
-    return failures.length === 3
+    return failures.length === LISTED_MODALITIES.length
       ? { ok: false, detail: `The gateway answered but listed no models (${failures.join('; ')})` }
       : { ok: true, detail: `Connected: ${plural(count, 'model')}`, models };
   }

@@ -100,17 +100,25 @@ export const CharacterLockSchema = z.object({
   identityHash: z.string().optional(),
 });
 
-/** A designed preview the user can pick (docs/design/dialogue.md#voice-of-a-character). */
+export const VoiceSourceSchema = z.enum(['designed', 'cloned', 'preset']);
+export type VoiceSource = z.infer<typeof VoiceSourceSchema>;
+
+/** The `provider` of a voice of mm-gateway's speech API (docs/design/dialogue.md#the-speech-model). */
+export const GATEWAY_VOICES = 'mm-gateway';
+
+/** A voice the user can pick (docs/design/dialogue.md#voice-of-a-character): a finished voice with its preview. */
 export const VoiceCandidateSchema = z.object({
   id: IdSchema,
+  /** `mm-gateway`; null on previews made before voices came from its speech API. */
+  provider: z.string().max(40).nullable().default(null),
   voiceId: z.string().min(1).max(200),
+  /** The speech model that made it. */
+  model: z.string().max(200).nullable().default(null),
+  source: z.enum(['designed', 'preset']).default('designed'),
   sample: MediaRefSchema,
   createdAt: IsoDateSchema,
 });
 export type VoiceCandidate = z.infer<typeof VoiceCandidateSchema>;
-
-export const VoiceSourceSchema = z.enum(['designed', 'cloned', 'preset']);
-export type VoiceSource = z.infer<typeof VoiceSourceSchema>;
 
 /**
  * A character's voice: designed or cloned once, approved and locked like the face (rules V1–V6). `sample` is the
@@ -118,9 +126,11 @@ export type VoiceSource = z.infer<typeof VoiceSourceSchema>;
  */
 export const VoiceSchema = z.object({
   description: z.string().max(1000).default(''),
-  /** The TTS provider that owns `voiceId` (elevenlabs, openai). */
+  /** Who owns `voiceId`: mm-gateway (elevenlabs or openai on voices made before December 2026). */
   provider: z.string().max(40).nullable().default(null),
   voiceId: z.string().max(200).nullable().default(null),
+  /** The gateway speech model that made it: it speaks the voice when the studio's own model cannot. */
+  model: z.string().max(200).nullable().default(null),
   source: VoiceSourceSchema.nullable().default(null),
   sample: MediaRefSchema.nullable().default(null),
   candidates: z.array(VoiceCandidateSchema).max(8).default([]),
@@ -135,6 +145,7 @@ export function newVoice(description = ''): Voice {
     description,
     provider: null,
     voiceId: null,
+    model: null,
     source: null,
     sample: null,
     candidates: [],
@@ -147,12 +158,28 @@ export function voiceOf(c: Pick<Character, 'voice'>): Voice {
   return c.voice ?? newVoice();
 }
 
+/** Whether mm-gateway's speech API can speak a voice: one with an id of the gateway's. */
+export function voiceSpeakable(v: Pick<Voice, 'provider' | 'voiceId'>): boolean {
+  return v.provider === GATEWAY_VOICES && !!v.voiceId;
+}
+
 /**
- * Can this voice speak in a shot (rule V1)? Native audio needs the sample; TTS also needs the provider's voice.
+ * What keeps a voice from speaking in a shot (rule V1), or null when it can: native audio needs a locked sample, TTS
+ * also a voice of the gateway's. `outdated`: made before voices came from mm-gateway's speech API, which does not
+ * know its id (docs/design/dialogue.md#the-speech-model).
  */
-export function voiceReady(c: Pick<Character, 'voice'>, mode: 'tts' | 'native'): boolean {
+export function voiceGap(
+  c: Pick<Character, 'voice'>,
+  mode: 'tts' | 'native',
+): 'not_locked' | 'outdated' | null {
   const v = voiceOf(c);
-  return v.lock.locked && !!v.sample && (mode === 'native' || !!v.voiceId);
+  if (mode === 'tts' && v.voiceId && !voiceSpeakable(v)) return 'outdated';
+  return v.lock.locked && v.sample && (mode === 'native' || v.voiceId) ? null : 'not_locked';
+}
+
+/** Can this voice speak in a shot (rule V1)? */
+export function voiceReady(c: Pick<Character, 'voice'>, mode: 'tts' | 'native'): boolean {
+  return voiceGap(c, mode) === null;
 }
 
 export const CharacterSchema = z.object({

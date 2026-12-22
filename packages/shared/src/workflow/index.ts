@@ -2,7 +2,7 @@ import { reviewRequirement } from '../ai-review';
 import { clipBlockers, isAcceptable, takeState } from '../consistency';
 import { dialogueMode, speakingCharacters } from '../dialogue';
 import { previzEnabled, previzRequirement } from '../previz';
-import { approvedReferences, voiceReady } from '../schemas/character';
+import { approvedReferences, voiceGap } from '../schemas/character';
 import { clipPlannedDuration } from '../schemas/clip';
 import { type ProjectDocs, sortedClips } from '../schemas/documents';
 import { approvedElementReferences, type Element } from '../schemas/element';
@@ -354,12 +354,16 @@ const CHECKS: Record<RequirementId, Check> = {
   'voices.speakingLocked': (d) => {
     const mode = dialogueMode(d.project.settings);
     if (mode === 'off') return { ok: true, message: 'Dialogue audio is off' };
-    const missing = speakingCharacters(d).filter((c) => !voiceReady(c, mode));
+    const missing = speakingCharacters(d).filter((c) => voiceGap(c, mode));
+    const outdated = missing.filter((c) => voiceGap(c, mode) === 'outdated').length;
+    const unlocked = missing.length - outdated;
+    const problems = [
+      ...(unlocked ? [`${plural(unlocked, 'speaking character')} without a locked voice`] : []),
+      ...(outdated ? [`${plural(outdated, 'voice')} to design or clone again`] : []),
+    ];
     return {
       ok: missing.length === 0,
-      message: missing.length
-        ? `${plural(missing.length, 'speaking character')} without a locked voice`
-        : 'Every speaking character has a locked voice',
+      message: problems.join(', ') || 'Every speaking character has a locked voice',
       details: missing.map((c) => c.name),
     };
   },

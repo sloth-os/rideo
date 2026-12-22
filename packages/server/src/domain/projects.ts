@@ -89,7 +89,7 @@ export class ProjectService extends Service {
         // (docs/design/first-pass.md#the-staging-checks-reasoning-capped)
         stagingReasoning: 'short',
       },
-      // New projects speak their dialogue when the server has a TTS provider (docs/design/dialogue.md).
+      // New projects speak their dialogue when the server has a speech model (docs/design/dialogue.md).
       dialogue: { mode: c.tts ? 'tts' : 'off', lipSync: true },
       // and use continuity-aware prompts with every framing spelled out (docs/design/continuity.md#prompt-version);
       // a sequence whose split missed its cuts is rendered again (docs/design/multi-shot.md#splitting-and-verification);

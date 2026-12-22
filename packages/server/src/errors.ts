@@ -24,6 +24,7 @@ const STATUS: Record<ErrorCode, number> = {
   consent_required: 422,
   voice_not_locked: 409,
   voice_locked: 409,
+  voice_missing: 409,
   tts_unavailable: 422,
   sfx_unavailable: 422,
   isolation_unavailable: 422,

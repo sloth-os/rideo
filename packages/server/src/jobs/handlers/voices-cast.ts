@@ -1,4 +1,13 @@
-import { isTerminalJob, plural, speakingCharacters, voiceOf } from '@rideo/shared';
+import {
+  dialogueMode,
+  isTerminalJob,
+  plural,
+  speakingCharacters,
+  voiceChosen,
+  voiceOf,
+  voiceUsable,
+  voiceWanted,
+} from '@rideo/shared';
 import { AppError } from '../../errors';
 import type { JobContext } from '../queue';
 import { docsFor, type HandlerDeps } from './common';
@@ -19,14 +28,13 @@ export async function voicesCast(deps: HandlerDeps, ctx: JobContext) {
       (c) => (!characterIds?.length || characterIds.includes(c.id)) && !voiceOf(c).lock.locked,
     );
   let docs = await docsFor(deps, ctx);
+  const tts = dialogueMode(docs.project.settings) === 'tts';
   const cast = wanted(docs);
   ctx.progress(0, 3, `${plural(cast.length, 'voice')} to cast`);
   const designs = [];
-  for (const c of cast) {
-    const v = voiceOf(c);
-    if (!v.voiceId && !v.sample && v.candidates.length === 0)
+  for (const c of cast)
+    if (voiceWanted(voiceOf(c), tts))
       designs.push(await deps.services.voices.design(ctx.actor, projectId, c.id));
-  }
   if (designs.length) {
     const done = await ctx.waitFor(designs.map((j) => j.id));
     const failed = done.find((j) => isTerminalJob(j) && j.status !== 'succeeded');
@@ -42,13 +50,14 @@ export async function voicesCast(deps: HandlerDeps, ctx: JobContext) {
   for (const c of wanted(docs)) {
     let v = voiceOf(c);
     let picked = false;
-    if (pick && !v.voiceId && !v.sample && v.candidates[0]) {
-      const next = await deps.services.voices.select(ctx.actor, projectId, c.id, v.candidates[0].id);
+    const first = v.candidates.find((x) => voiceUsable(x, tts));
+    if (pick && first && !voiceChosen(v, tts)) {
+      const next = await deps.services.voices.select(ctx.actor, projectId, c.id, first.id);
       v = voiceOf(next);
       picked = true;
     }
     let locked = false;
-    if (lock && (v.voiceId || v.sample)) {
+    if (lock && voiceChosen(v, tts)) {
       await deps.services.voices.lock(ctx.actor, projectId, c.id);
       locked = true;
     }

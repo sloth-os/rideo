@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadConfig, normalizeBasePath, parseLanes, resolveStorageMode } from '../../src/config';
+import { loadConfig, normalizeBasePath, parseLanes, resolveStorageMode, sameModel } from '../../src/config';
 
 const GW = { MM_GATEWAY_URL: 'http://gateway.test' };
 
@@ -29,8 +29,13 @@ describe('config', () => {
     expect(c.watermark.strength).toBe(16);
     expect(c.lanes).toMatchObject({ control: 16, video: 2, media: 1 });
     // a whole scene in one HappyWan request took 20 minutes with four at once (docs/design/multi-shot.md#reference-mode)
-    expect(c.gateway.timeoutsSec).toEqual({ image: 300, video: 3600, music: 600 });
+    expect(c.gateway.timeoutsSec).toEqual({ image: 300, video: 3600, music: 600, audio: 600, voice: 600 });
     expect(loadConfig({ RIDEO_GATEWAY_TIMEOUT_VIDEO_SEC: '1200' }).gateway.timeoutsSec.video).toBe(1200);
+    // lines and voices share one setting (docs/design/dialogue.md#configuration)
+    expect(loadConfig({ RIDEO_GATEWAY_TIMEOUT_AUDIO_SEC: '90' }).gateway.timeoutsSec).toMatchObject({
+      audio: 90,
+      voice: 90,
+    });
     // videos to models as public links when the public URL can be reached (docs/design/public-links.md#videos-to-models)
     expect(c.gateway.videoLinks).toBe('auto');
     expect(loadConfig({ RIDEO_MODEL_VIDEO_LINKS: 'on' }).gateway.videoLinks).toBe('on');
@@ -44,15 +49,9 @@ describe('config', () => {
       enhance: 'auto',
       performance: 'auto',
     });
-    // Dialogue (docs/design/dialogue.md): no TTS until a provider is chosen; the speaker check follows vision.
+    // no dialogue voices until a speech model is named, and no model of the 3D-Editor's own: the text model blocks
     expect(c.tts).toBeUndefined();
-    expect(c.voiceJudge).toBeUndefined();
-    expect(loadConfig(GW).voiceJudge).toEqual({
-      provider: 'openai',
-      domain: 'api.openai.com',
-      prefix: null,
-      model: 'gpt-4o-audio-preview',
-    });
+    expect(c.deskLlm).toBeUndefined();
     expect(c.gateway.adminKey).toBeUndefined();
     expect(c.endpoints.llm).toMatchObject({ url: 'https://api.openai.com/v1', apiKey: undefined });
   });
@@ -93,34 +92,72 @@ describe('config', () => {
     expect(loadConfig({ ...GW, RIDEO_OMNI_PROVIDER: 'off', RIDEO_OMNI_MODEL: 'm' }).omni).toBeUndefined();
   });
 
-  it('configures TTS and the speaker check through the gateway proxy', () => {
-    expect(loadConfig({ ...GW, RIDEO_TTS_PROVIDER: 'elevenlabs' }).tts).toEqual({
-      provider: 'elevenlabs',
-      domain: 'api.elevenlabs.io',
-      prefix: null,
-      model: 'eleven_multilingual_v2',
+  it('reads the dialogue voices as a speech model of the gateway (docs/design/settings.md#gateway-models)', () => {
+    expect(loadConfig({ ...GW, RIDEO_TTS_MODEL: 'minimax-speech-2.8-hd' }).tts).toEqual({
+      model: 'minimax-speech-2.8-hd',
+      previews: 3,
     });
-    expect(
-      loadConfig({
-        ...GW,
-        RIDEO_TTS_PROVIDER: 'openai',
-        RIDEO_TTS_PROXY_DOMAIN: 'tts.internal',
-        RIDEO_TTS_MODEL: 'tts-1',
-      }).tts,
-    ).toEqual({ provider: 'openai', domain: 'tts.internal', prefix: null, model: 'tts-1' });
-    // Anthropic models do not take audio: no speaker check unless another provider is named.
-    expect(loadConfig({ ...GW, RIDEO_VISION_PROVIDER: 'anthropic' }).voiceJudge).toBeUndefined();
-    expect(
-      loadConfig({ ...GW, RIDEO_VISION_PROVIDER: 'anthropic', RIDEO_VOICE_JUDGE_PROVIDER: 'gemini' })
-        .voiceJudge,
-    ).toEqual({
-      provider: 'gemini',
-      domain: 'generativelanguage.googleapis.com',
-      prefix: null,
-      model: 'gemini-2.5-flash',
+    expect(loadConfig({ ...GW, RIDEO_TTS_MODEL: 'auto', RIDEO_TTS_PREVIEWS: '1' }).tts).toEqual({
+      model: 'auto',
+      previews: 1,
     });
-    expect(loadConfig({ RIDEO_VOICE_JUDGE_PROVIDER: 'off' }).voiceJudge).toBeUndefined();
-    expect(() => loadConfig({ RIDEO_TTS_PROVIDER: 'mystery' })).toThrow();
+    for (const off of ['', 'off', ' off '])
+      expect(loadConfig({ ...GW, RIDEO_TTS_MODEL: off }).tts).toBeUndefined();
+    // the provider's own settings are no longer read: naming one does not turn the voices on, nor break the start
+    expect(
+      loadConfig({ ...GW, RIDEO_TTS_PROVIDER: 'elevenlabs', RIDEO_TTS_API_KEY: 'sk-old' }).tts,
+    ).toBeUndefined();
+    expect(() => loadConfig({ RIDEO_TTS_PREVIEWS: '9' })).toThrow();
+  });
+
+  it('gives the 3D-Editor a model of its own, on the text model’s base URL and key (docs/design/previz.md#the-blocking)', () => {
+    const TEXT = {
+      ...GW,
+      RIDEO_LLM_PROXY_DOMAIN: 'https://ai.example.com/v1',
+      RIDEO_LLM_API_KEY: 'sk-text',
+      RIDEO_LLM_MODEL: 'qwen-max',
+    };
+    // empty: the text model's settings, one by one
+    expect(loadConfig(TEXT).deskLlm).toEqual(loadConfig(TEXT).llm);
+    const named = loadConfig({ ...TEXT, RIDEO_DESK_LLM_MODEL: 'kimi-k3.1-pro' });
+    expect(named.deskLlm).toEqual({
+      provider: 'openai',
+      domain: 'ai.example.com',
+      prefix: 'v1',
+      model: 'kimi-k3.1-pro',
+    });
+    expect(named.endpoints.desk).toMatchObject({ apiKey: 'sk-text', keyFrom: 'llm' });
+    expect(named.llm.model).toBe('qwen-max');
+    // another provider: its own address, model and key
+    const other = loadConfig({
+      ...TEXT,
+      RIDEO_DESK_LLM_PROVIDER: 'anthropic',
+      RIDEO_DESK_LLM_MODEL: 'claude-opus-5-6',
+      RIDEO_DESK_LLM_API_KEY: 'sk-desk',
+    });
+    expect(other.deskLlm).toEqual({
+      provider: 'anthropic',
+      domain: 'api.anthropic.com',
+      prefix: null,
+      model: 'claude-opus-5-6',
+    });
+    expect(other.endpoints.desk).toMatchObject({ apiKey: 'sk-desk' });
+    expect(other.endpoints.desk?.keyFrom).toBeUndefined();
+    expect(() => loadConfig({ RIDEO_DESK_LLM_PROVIDER: 'mystery' })).toThrow();
+    // the page of the desk (RIDEO_DESK_URL) is another setting
+    expect(other.desk).toBeNull();
+  });
+
+  it('tells when two endpoints are one model', () => {
+    const a = { provider: 'openai' as const, domain: 'ai.example.com', prefix: 'v1', model: 'm' };
+    expect(sameModel(a, { ...a })).toBe(true);
+    for (const other of [
+      { provider: 'gemini' as const },
+      { domain: 'b.example.com' },
+      { prefix: null },
+      { model: 'n' },
+    ])
+      expect(sameModel(a, { ...a, ...other })).toBe(false);
   });
 
   it('configures sound effects through the gateway proxy (docs/design/post-audio.md)', () => {
@@ -187,8 +224,6 @@ describe('config', () => {
       url: 'https://ark.example.cn/api/v3',
     });
     expect(c.endpoints.embeddings?.keyFrom).toBeUndefined();
-    // the speaker check follows the vision model's base URL for the same provider
-    expect(c.voiceJudge).toMatchObject({ provider: 'openai', domain: 'ai.example.com', prefix: 'v1' });
   });
 
   it('refuses base URLs that do not parse and two keyed origins on one domain', () => {

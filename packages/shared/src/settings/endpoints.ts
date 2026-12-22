@@ -5,7 +5,8 @@ import { withoutEdgeSlashes } from '../util/slashes';
  * The AI endpoints reached through the mm-gateway proxy and the provider APIs they speak
  * (docs/design/settings.md#provider-endpoints-and-api-keys): declared once, as data. The Settings page draws one card
  * per endpoint from this table; the server derives the endpoints, their API keys and the gateway proxies the studio
- * registers from it.
+ * registers from it. Beside it, two smaller tables declare the other cards: models of the gateway's own API
+ * (`SETTING_GATEWAY_MODELS`) and uses that run on another card's model (`SETTING_SHARED_MODELS`).
  */
 
 export interface ProviderApi {
@@ -69,13 +70,13 @@ export const SETTING_ENDPOINT_IDS = [
   'llm',
   'vision',
   'omni',
+  // The model that directs the 3D-Editor (docs/design/previz.md#the-blocking)
+  'desk',
   'stt',
   'embeddings',
-  'tts',
   'sfx',
   // Recorded sounds (docs/design/freesound.md)
   'soundLibrary',
-  'voiceJudge',
   // Fallbacks for an endpoint that is paused or overloaded (docs/design/ai-gateway.md#outages)
   'llmFallback',
   'visionFallback',
@@ -155,7 +156,7 @@ export const SETTING_ENDPOINTS: readonly SettingEndpoint[] = [
     id: 'omni',
     group: 'ai',
     label: 'Audio-visual model',
-    help: 'Watches video with its sound: checks that every take speaks its lines, and listens to the finished film for feedback.',
+    help: 'Watches video with its sound: checks that every take speaks its lines and in whose voice, and listens to the finished film for feedback.',
     provider: 'RIDEO_OMNI_PROVIDER',
     // Audio input: Anthropic models do not take it (no path)
     providerFrom: 'parent',
@@ -165,6 +166,20 @@ export const SETTING_ENDPOINTS: readonly SettingEndpoint[] = [
     inherits: 'vision',
     needsModel: true,
     paths: { openai: CHAT_PATHS.openai, gemini: CHAT_PATHS.gemini },
+    models: {},
+  },
+  {
+    id: 'desk',
+    group: 'ai',
+    label: '3D-Editor model',
+    help: 'Directs the 3D-Editor for the Director’s desk: where everyone stands and how they move in each shot of a staged scene. A project can name another model of this endpoint.',
+    provider: 'RIDEO_DESK_LLM_PROVIDER',
+    providerFrom: 'parent',
+    url: 'RIDEO_DESK_LLM_PROXY_DOMAIN',
+    key: 'RIDEO_DESK_LLM_API_KEY',
+    model: 'RIDEO_DESK_LLM_MODEL',
+    inherits: 'llm',
+    paths: CHAT_PATHS,
     models: {},
   },
   {
@@ -194,18 +209,6 @@ export const SETTING_ENDPOINTS: readonly SettingEndpoint[] = [
     models: { openai: 'text-embedding-3-small' },
   },
   {
-    id: 'tts',
-    group: 'audio',
-    label: 'Dialogue voices',
-    help: 'Designed and cloned character voices speaking the dialogue.',
-    provider: 'RIDEO_TTS_PROVIDER',
-    url: 'RIDEO_TTS_PROXY_DOMAIN',
-    key: 'RIDEO_TTS_API_KEY',
-    model: 'RIDEO_TTS_MODEL',
-    paths: { elevenlabs: 'v1/text-to-speech/{voice}', openai: 'v1/audio/speech' },
-    models: { elevenlabs: 'eleven_multilingual_v2', openai: 'gpt-4o-mini-tts' },
-  },
-  {
     id: 'sfx',
     group: 'audio',
     label: 'Sound effects',
@@ -229,20 +232,6 @@ export const SETTING_ENDPOINTS: readonly SettingEndpoint[] = [
     key: 'RIDEO_SOUND_LIBRARY_API_KEY',
     paths: { freesound: 'apiv2/search/' },
     models: {},
-  },
-  {
-    id: 'voiceJudge',
-    group: 'audio',
-    label: 'Speaker check',
-    help: 'An audio-capable model that checks who speaks in takes with native dialogue.',
-    provider: 'RIDEO_VOICE_JUDGE_PROVIDER',
-    providerFrom: 'parent',
-    url: 'RIDEO_VOICE_JUDGE_PROXY_DOMAIN',
-    key: 'RIDEO_VOICE_JUDGE_API_KEY',
-    model: 'RIDEO_VOICE_JUDGE_MODEL',
-    inherits: 'vision',
-    paths: { openai: CHAT_PATHS.openai, gemini: CHAT_PATHS.gemini },
-    models: { openai: 'gpt-4o-audio-preview', gemini: 'gemini-2.5-flash' },
   },
   {
     id: 'llmFallback',
@@ -301,6 +290,88 @@ export function settingEndpoint(id: SettingEndpointId): SettingEndpoint {
 export function endpointOfSetting(env: string): SettingEndpoint | undefined {
   return SETTING_ENDPOINTS.find((e) => [e.provider, e.url, e.key, e.model].includes(env));
 }
+
+/** Models of mm-gateway's own API with a card of their own (docs/design/settings.md#gateway-models). */
+export const SETTING_GATEWAY_MODEL_IDS = ['tts'] as const;
+export type SettingGatewayModelId = (typeof SETTING_GATEWAY_MODEL_IDS)[number];
+export const SettingGatewayModelIdSchema = z.enum(SETTING_GATEWAY_MODEL_IDS);
+
+export interface SettingGatewayModel {
+  id: SettingGatewayModelId;
+  group: SettingEndpoint['group'];
+  label: string;
+  /** What the studio uses it for. */
+  help: string;
+  /** The modality its models are listed under (`/v1/models?modality=…`). */
+  modality: 'audio';
+  /** The model setting: empty or `off`, `auto`, or a model id. */
+  model: string;
+  /** The other settings of its card. */
+  fields: readonly string[];
+  /** The gateway's API its calls go to (the card shows it). */
+  path: string;
+}
+
+export const SETTING_GATEWAY_MODELS: readonly SettingGatewayModel[] = [
+  {
+    id: 'tts',
+    group: 'audio',
+    label: 'Dialogue voices',
+    help: 'Designed and cloned character voices speaking the dialogue.',
+    modality: 'audio',
+    model: 'RIDEO_TTS_MODEL',
+    fields: ['RIDEO_TTS_PREVIEWS'],
+    path: '/v1/audio',
+  },
+];
+
+export function settingGatewayModel(id: SettingGatewayModelId): SettingGatewayModel {
+  return SETTING_GATEWAY_MODELS.find((m) => m.id === id)!;
+}
+
+/** The gateway model a setting belongs to (its card on the Settings page). */
+export function gatewayModelOfSetting(env: string): SettingGatewayModel | undefined {
+  return SETTING_GATEWAY_MODELS.find((m) => m.model === env || m.fields.includes(env));
+}
+
+/** A use without a model of its own: it runs on another card's (docs/design/settings.md#the-settings-page). */
+export interface SettingSharedModel {
+  id: string;
+  group: SettingEndpoint['group'];
+  label: string;
+  help: string;
+  /** The endpoint whose model it runs on. */
+  uses: SettingEndpointId;
+}
+
+export const SETTING_SHARED_MODELS: readonly SettingSharedModel[] = [
+  {
+    id: 'voiceJudge',
+    group: 'audio',
+    label: 'Speaker check',
+    help: 'Compares who speaks in takes with native dialogue with each character’s voice sample.',
+    uses: 'omni',
+  },
+];
+
+/** The model a gateway-model setting asks for: null when it is off, else `auto` or the model's id. */
+export function gatewayModelOf(value: string | null | undefined): string | null {
+  const v = value?.trim();
+  if (!v || v.toLowerCase() === 'off') return null;
+  return v.toLowerCase() === 'auto' ? 'auto' : v;
+}
+
+/** Settings that are no longer read, with what took their place (docs/design/settings.md#the-settings-table). */
+export const RETIRED_SETTINGS: readonly { env: string; now: string }[] = [
+  ...['PROVIDER', 'PROXY_DOMAIN', 'API_KEY'].map((x) => ({
+    env: `RIDEO_TTS_${x}`,
+    now: 'RIDEO_TTS_MODEL: dialogue voices are speech models of mm-gateway, which holds the provider and its key',
+  })),
+  ...['PROVIDER', 'PROXY_DOMAIN', 'API_KEY', 'MODEL'].map((x) => ({
+    env: `RIDEO_VOICE_JUDGE_${x}`,
+    now: `RIDEO_OMNI_${x}: the speaker check runs on the audio-visual model`,
+  })),
+];
 
 /** Whether an endpoint names a model (APIs like Freesound's have none). */
 export function endpointHasModel(e: SettingEndpoint): e is SettingEndpoint & { model: string } {
@@ -394,7 +465,7 @@ export function resolveEndpoints(values: Values, opts: { gateway: boolean }): Re
     else if (e.providerFrom === 'openai') provider = 'openai';
     // An endpoint that is off until it is given a key (the sound library)
     else if (e.providerFrom === 'key') provider = v(e.key) ? e.keyProvider : undefined;
-    // The speaker check and the audio-visual models need audio input, which Anthropic models do not take (no path)
+    // The audio-visual models need audio input, which Anthropic models do not take (no path)
     else if (e.providerFrom === 'parent') provider = parent?.provider;
     if (!provider || !e.paths[provider] || (e.needsModel && !v(e.model))) {
       out[e.id] = null;
@@ -510,6 +581,47 @@ export const EndpointStatusSchema = z.object({
   detail: z.string().nullable(),
 });
 export type EndpointStatus = z.infer<typeof EndpointStatusSchema>;
+
+/** Whether the gateway has the model a gateway-model card asks for (docs/design/settings.md#gateway-models). */
+export const GatewayModelStatusSchema = z.object({
+  on: z.boolean(),
+  /** `auto` or the model's id; null while it is off. */
+  model: z.string().nullable(),
+  state: z.enum(['off', 'served', 'missing', 'unknown']),
+  /** The gateway's models of this kind; null until it has answered. */
+  models: z.array(z.string()).nullable(),
+  detail: z.string().nullable(),
+});
+export type GatewayModelStatus = z.infer<typeof GatewayModelStatusSchema>;
+
+/**
+ * Where a gateway model stands: what the setting asks for (`gatewayModelOf`) against the models the gateway lists of
+ * its kind (null: it has not answered yet). Turned off it still says when the gateway has none to choose from.
+ */
+export function gatewayModelStatus(
+  model: string | null,
+  models: readonly string[] | null,
+): GatewayModelStatus {
+  const at = (state: GatewayModelStatus['state'], detail: string | null = null): GatewayModelStatus => ({
+    on: model !== null,
+    model,
+    state,
+    models: models && [...models],
+    detail,
+  });
+  const none =
+    models?.length === 0
+      ? 'mm-gateway has no speech model yet: add a speech backend to it (MiniMax, ElevenLabs, …)'
+      : null;
+  if (model === null) return at('off', none);
+  if (!models) return at('unknown');
+  if (none) return at('missing', none);
+  if (model === 'auto' || models.includes(model)) return at('served');
+  return at(
+    'missing',
+    `mm-gateway has no speech model “${model}”; it has ${models.slice(0, 8).join(', ')}${models.length > 8 ? ', …' : ''}`,
+  );
+}
 
 /** Why registering the API keys failed (docs/design/settings.md#registration-in-mm-gateway). */
 export const ProxySyncCodeSchema = z.enum([

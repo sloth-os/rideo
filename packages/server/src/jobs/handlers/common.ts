@@ -25,7 +25,7 @@ import type { StoryboardService } from '../../domain/storyboard';
 import type { VoiceService } from '../../domain/voices';
 import type { WorkflowService } from '../../domain/workflow';
 import { AppError } from '../../errors';
-import type { GenerateOptions } from '../../gateway/gateway-client';
+import type { GenerateOptions, Modality } from '../../gateway/gateway-client';
 import { LANE_PEAKS_PER_SEC, makePeaks, makeStrip } from '../../media/lanes';
 import { makePoster } from '../../media/poster';
 import { sleep } from '../../util/abort';
@@ -80,7 +80,7 @@ export function docsFor(deps: HandlerDeps, ctx: JobContext): Promise<ProjectDocs
 
 export function gatewayOptions(
   ctx: JobContext,
-  modality: 'image' | 'video' | 'music',
+  modality: Modality,
   step: string,
   attempt = 0,
 ): GenerateOptions {
@@ -89,8 +89,14 @@ export function gatewayOptions(
     idempotencyKey,
     signal: ctx.signal,
     metadata: { rideo_project: ctx.job.projectId, rideo_job: ctx.job.id, rideo_step: step },
-    onTask: (t: GatewayTask) =>
-      ctx.gatewayTask({ modality, id: t.id, status: t.status, idempotencyKey, model: t.model || undefined }),
+    onTask: (t: GatewayTask, key: string) =>
+      ctx.gatewayTask({
+        modality,
+        id: t.id,
+        status: t.status,
+        idempotencyKey: key,
+        model: t.model || undefined,
+      }),
   };
 }
 

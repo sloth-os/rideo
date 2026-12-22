@@ -423,8 +423,8 @@ export async function previzStage(deps: HandlerDeps, ctx: JobContext) {
             }
             const blockingModel = settings.model && settings.model !== 'auto' ? settings.model : undefined;
             try {
-              // Blocked, staged and checked; what the desk's checks say the blocking can fix goes back to the text
-              // model, up to PREVIZ_BLOCKING_CHECKS times (docs/design/previz.md#staging-a-scene)
+              // Blocked, staged and checked; what the desk's checks say the blocking can fix goes back to the model,
+              // up to PREVIZ_BLOCKING_CHECKS times (docs/design/previz.md#staging-a-scene)
               type Pass = { made: ReturnType<typeof blockingFromAnswer>; problems: string[] };
               let best: Pass | null = null;
               let last: Pass | null = null;
@@ -451,7 +451,7 @@ export async function previzStage(deps: HandlerDeps, ctx: JobContext) {
                   const answer = await deps.llm.blockScene(
                     previzBlockInput(docs, clip, brief, set, kinds, passNotes, previous, locked),
                     ctx.signal,
-                    // the project's blocking model (settings.previz.model), else the text model
+                    // the project's blocking model (settings.previz.model), else the studio's 3D-Editor model
                     blockingModel,
                   );
                   made = blockingFromAnswer(
@@ -575,7 +575,7 @@ export async function previzStage(deps: HandlerDeps, ctx: JobContext) {
                 );
               const planOf = new Map(brief.shots.map((s) => [s.id, previzShotPlan(s)]));
               blocking = {
-                model: blockingModel ?? deps.llm.text.model,
+                model: deps.llm.blockingModel(blockingModel),
                 // each shot with the plan it was blocked on, and whether it was kept as it was
                 shots: best!.made.marks.map((s) => ({
                   ...s,

@@ -12,11 +12,15 @@ lip sync, the speaker check, and how dialogue reaches the timeline.
 ```ts
 type Voice = {
   description: string;                  // "gravelly, gentle, Scottish lilt" — written by the screenwriter
-  provider: string | null;              // the TTS service that owns voiceId (elevenlabs, openai)
-  voiceId: string | null;               // the provider's voice id (designed, cloned or a preset)
+  provider: string | null;              // who owns voiceId: 'mm-gateway' (elevenlabs, openai: before December 2026)
+  voiceId: string | null;               // the gateway's voice id (voice_… designed or cloned, else a preset's name)
+  model: string | null;                 // the gateway speech model that made it
   source: 'designed' | 'cloned' | 'preset' | null;
   sample: MediaRef | null;              // a few seconds of this voice: reference audio and the speaker check's reference
-  candidates: { id: string; voiceId: string; sample: MediaRef; createdAt: string }[];   // designed previews
+  candidates: {                         // what the last design offered
+    id: string; provider: string | null; voiceId: string; model: string | null;
+    source: 'designed' | 'preset'; sample: MediaRef; createdAt: string;
+  }[];
   consent?: Consent;                    // cloned voices (docs/design/provenance.md#consent-records)
   lock: { locked: boolean; version: number; lockedAt?: string; lockedBy?: Actor; identityHash?: string };
 };
@@ -24,30 +28,73 @@ type Voice = {
 
 | Action | What happens |
 |---|---|
-| **Design** (`voice.design` job, lane `music`) | The TTS provider designs three previews from the description (or, without one, from the identity's age and gender and the personality), speaking the character's own lines padded to the provider minimum. They replace `voice.candidates`. |
-| **Pick** | The chosen preview becomes the voice (ElevenLabs saves it to the voice library with `POST /v1/text-to-voice`); its audio becomes `voice.sample`. The candidates stay, so the user can pick again until the voice is locked. |
-| **Clone** | An uploaded recording, with a consent record (`consent_required` otherwise), becomes an instant voice clone (`POST /v1/voices/add`, the whole recording). The sample is its first 20 s as mono WAV. A clone that `depictsRealPerson` turns on the export's [disclosure label](provenance.md#disclosure-label) like a real person's likeness. |
-| **Lock** | Needs a sample, and the provider's voice when the project uses TTS. `identityHash` covers the provider, voice id, sample hash and description, so relocking an unchanged voice keeps its version. |
+| **Design** (`voice.design` job, lane `music`) | mm-gateway designs `RIDEO_TTS_PREVIEWS` voices (3) from the description (or, without one, from the identity's age and gender and the personality), each reading the character's own lines cut or padded to 100–150 characters. They replace `voice.candidates`. |
+| **Pick** | The chosen preview becomes the voice: it is a finished voice already, so nothing is asked of the gateway. Its audio becomes `voice.sample`. The candidates stay, so the user can pick again until the voice is locked. |
+| **Clone** | An uploaded recording, with a consent record (`consent_required` otherwise), becomes a voice clone. The recording goes to the gateway as mono MP3, its first 4 min 50 s; providers want at least 10 s. The sample is its first 20 s as mono WAV. A clone that `depictsRealPerson` turns on the export's [disclosure label](provenance.md#disclosure-label) like a real person's likeness. |
+| **Lock** | Needs a sample, and a voice mm-gateway can speak when the project uses TTS. `identityHash` covers the provider, voice id, sample hash and description, so relocking an unchanged voice keeps its version. |
 
 The voice lock is independent of the face lock: relocking the voice does not touch takes where the character is
 silent, and the identity can be edited while the voice stays locked.
 
-### Providers
+### The speech model
 
-| `RIDEO_TTS_PROVIDER` | Proxy domain | Design | Clone | Speech |
-|---|---|---|---|---|
-| `elevenlabs` | `api.elevenlabs.io` | `POST v1/text-to-voice/design` (`eleven_multilingual_ttv_v2`, three previews) → `POST v1/text-to-voice` | `POST v1/voices/add` | `POST v1/text-to-speech/{voice_id}/with-timestamps` (`RIDEO_TTS_MODEL`, default `eleven_multilingual_v2`): audio and per-character timings |
-| `openai` | `api.openai.com` | three preset voices chosen from the seed, steered by the description as `instructions` | – (`tts_unavailable`) | `POST v1/audio/speech` (`gpt-4o-mini-tts`) |
-| `off` (default) | – | – | – | no dialogue audio |
+Voices and speech are mm-gateway's own API, through the `@sloth-os/mm-gateway-ts` SDK like images, video and music
+([AI gateway](ai-gateway.md#speech-and-voices)): Rideo names a model and a voice, and the gateway's operator decides
+which provider answers. One setting turns them on, *Settings → Voices and sound → Dialogue voices*
+([gateway models](settings.md#gateway-models)):
 
-All TTS traffic goes through the gateway proxy like every other non-generation AI call
-([ai-gateway](ai-gateway.md)); upstream keys stay in the gateway. Failures are `gateway_error` (retryable for
-429 and 5xx).
+| `RIDEO_TTS_MODEL` | |
+|---|---|
+| empty, `off` (default) | no dialogue voices: new projects have no dialogue audio |
+| `auto` | the gateway chooses a speech model that can do what is asked |
+| a model id (`minimax-speech-2.8-hd`, `eleven_multilingual_v2`) | that model |
+
+| | Request | Used when the model's limits say |
+|---|---|---|
+| Design | `POST /v1/voices/designs`, once per preview: the description (20–500 characters), `name`, `preview_text` (100–150) | `supports_voice_design`; `preview_text` unless `supports_preview_text: false` (Gemini writes its own) |
+| Design without a designing model | `POST /v1/audio` with the gateway's preset voices (`GET /v1/voices`), in an order the seed gives, up to the number of previews | no speech model that may be used designs voices (OpenAI, Azure) |
+| Clone | `POST /v1/voices`: the recording, `name`, `consent.granted` | `supports_voice_cloning`, else `tts_unavailable` |
+| Speech | `POST /v1/audio`: the line and `voice` | always |
+| … a fixed seed (V3) | `seed`, 0–65535 | `supports_seed` |
+| … the project's language | `language`, its ISO 639 code | `supports_language`, and `supported_languages` when listed has it |
+| … the time of every word | `timestamps: "word"` | `supports_word_timestamps` |
+| … the description, for a preset voice only | `instructions` | `supports_instructions`. A designed voice already is its description, and a clone is its recording |
+
+A designed voice that comes back without a preview reads the text once through `/v1/audio`, so every candidate can be
+heard. When some of the voices cannot be designed the others are offered, and the log says how many are missing.
+
+The gateway refuses a control a model does not take instead of dropping it, so Rideo reads
+`/v1/models/limits?modality=audio` and sends only what the model declares. A gateway older than December 22, 2026
+declares neither `supports_seed`, `supports_language` nor `supports_word_timestamps` for speech: lines are then spoken
+without a fixed seed, the provider detects the language, and captions time whole lines.
+
+**Which model speaks.** The model set in Settings; with `auto`, the model that made the voice (`voice.model`), so a
+character does not change sound from line to line as the gateway's routing changes its mind. A voice belongs to the
+provider that made it: when the model in Settings cannot speak one (another provider's, or a DashScope voice, which is
+bound to its model), the line is spoken by the model that made the voice, and the log says so (`the voice is spoken by
+the model that made it`). With `auto`, a voice whose model is gone from the gateway is spoken by the one the gateway
+chooses.
+
+**A voice lives in the gateway**, under the API key that made it, and the provider's own id never leaves it. Rideo
+keeps the gateway's id and the sample. mm-gateway keeps its voices across restarts from December 22, 2026 on
+(`voices.json` beside its management configuration); an older one forgets them when it restarts. A voice the gateway
+does not have, or that belongs to another key, fails with `voice_missing`, naming the character: design or clone it
+again. MiniMax deletes a voice that was never used for speech within seven days, and charges for a designed or cloned
+voice on its first use, not when it is made.
+
+**Voices made before December 2026** carry an ElevenLabs or OpenAI id that Rideo used through the gateway's proxy. The
+speech API does not know those ids, so such a voice counts as not ready for TTS dialogue (V1) and its panel asks for a
+new one; a candidate of that time can be heard but not picked. Its sample stays, and native audio keeps using it.
+
+**Failures.** A speech task that fails says only that it failed, whether the text was refused or the provider was at
+its rate limit, and the gateway never makes failed speech again by itself. So a line, and a design, is asked for up to
+three more times (after 2, 10 and 30 seconds) as a new task; then it fails as `gateway_error`. A clone is not repeated:
+its usual cause is the recording.
 
 ## From lines to audio
 
 `settings.dialogue = { mode: 'tts' | 'native' | 'off', lipSync: boolean }`. The schema default is `off` (so
-projects created before voices behave as before); a server with a TTS provider creates new projects with
+projects created before voices behave as before); a server with a speech model creates new projects with
 `tts`. A line is **voiced** when its `characterId` names a character; other lines stay captions.
 
 | Mode | The video model gets | The film's dialogue is |
@@ -82,14 +129,21 @@ first render. The take records `audio.lipSync: 'conditioned' | 'pass' | 'none'`.
 
 | # | Rule | Where |
 |---|---|---|
-| V1 | **Lock before use.** With dialogue on, generating a shot or clip fails with `voice_not_locked` if a speaker of the shot has no ready voice (locked with a sample; TTS also needs the provider's voice). TTS without a configured provider fails with `tts_unavailable`. | `assertVoicesReady` in `clip.generate`, `shot.generate`, `batch.generate` and the REST/MCP services |
+| V1 | **Lock before use.** With dialogue on, generating a shot or clip fails with `voice_not_locked` if a speaker of the shot has no ready voice (locked with a sample; TTS also needs a voice of mm-gateway's). TTS on a server without a speech model fails with `tts_unavailable`. | `assertVoicesReady` in `clip.generate`, `shot.generate`, `batch.generate` and the REST/MCP services |
 | V2 | **Locked is immutable.** Designing, picking, cloning or changing the description of a locked voice fails with `voice_locked`. Unlock → change → lock increments `voice.lock.version`. A screenplay written again keeps a locked voice as it is, even on a character the writer describes anew. | `VoiceService`, `StoryService.updateCharacter`, the writer's merge (`mergeCharacters`) |
-| V3 | **Deterministic speech.** Lines are spoken with the locked voice id and a fixed seed per line (`lineSeed(shot, line)`), so a regenerated shot speaks the same way. | `prepareDialogue` |
-| V4 | **Speaker check (`native`).** With `settings.consistency.judgeVoices` (default on), the take's sound is compared with each speaker's sample by the `voice.judge` task, an audio-capable LLM through the proxy (`RIDEO_VOICE_JUDGE_PROVIDER`: `openai` with `gpt-4o-audio-preview` or `gemini` with `gemini-2.5-flash`; by default the vision provider, none for Anthropic). A speaker who is missing or sounds different (score below the threshold) fails the take, which is retried like an identity failure; a silent take fails. Without a judge the take stays `unverified` (R9). TTS takes are the locked voices by construction and are not checked. | `verifyVoices` in the shot pipeline |
+| V3 | **Deterministic speech.** Lines are spoken with the locked voice id and, by models that take one, a fixed seed per line (`lineSeed(shot, line)`), so a regenerated shot speaks the same way. | `prepareDialogue` |
+| V4 | **Speaker check (`native`).** With `settings.consistency.judgeVoices` (default on), the take's sound is compared with each speaker's sample by the `voice.judge` task, on the **audio-visual model** (`RIDEO_OMNI_*`, [settings](settings.md#endpoints)), the one that also checks that every line is heard. A speaker who is missing or sounds different (score below the threshold) fails the take, which is retried like an identity failure; a silent take fails. Without an audio-visual model the take stays `unverified` (R9). TTS takes are the locked voices by construction and are not checked. | `verifyVoices` in the shot pipeline |
 | V6 | **Drift detection.** A take stores `audio.voiceLocks: {characterId: version}` for its speakers; relocking a voice with changes marks those takes stale. | shared `takeState()` / `staleVoices()` |
 
 R7–R9 apply unchanged: stale or failed takes block clip approval and export. Speaker verdicts are part of the
 take's consistency report (`consistency.voices`).
+
+**What the speaker check catches.** Measured on `qwen3.8-omni-flash` on December 22, 2026, with synthetic voices of 3.5
+to 8 seconds: the right voices scored 0.95 to 1.0, a speaker who never spoke came back `present: false`, and two
+speakers whose references were swapped scored 0.2 and 0.3. A reference shifted in pitch (×0.78 and ×1.3) went
+unnoticed. So it finds a missing speaker, swapped speakers and clearly different voices, not one similar voice in
+place of another. Asked to describe the voices first, or left to reason, the same model was less steady and took up to
+228 seconds, so the check asks for its verdict directly, without reasoning.
 
 ## Take audio
 
@@ -103,9 +157,9 @@ take.audio = {
 } | null;                               // null when the shot has no voiced line or dialogue is off
 ```
 
-Line times are on the take's clock: the line's offset in the mix plus the provider's alignment (the first and
-last character) when it returns one. With an alignment, every line also carries its **words** (`lines[].words`,
-runs of non-space characters with their times), which time word-level captions ([localization](localization.md#captions-and-word-timing)).
+Line times are on the take's clock: the line's offset in the mix plus the start of its first word and the end of its
+last, when the speech model times words. Every line then also carries its **words** (`lines[].words`, runs of non-space
+characters with their times), which time word-level captions ([localization](localization.md#captions-and-word-timing)).
 Native takes have no `lines` (their timing is the model's). Dubbing speaks translated lines the same way, with the
 same voices ([localization](localization.md#dubbing)).
 
@@ -138,8 +192,9 @@ locked.
 | `POST /api/projects/:id/characters/:cid/voice/lock` / `unlock` | `character_voice_lock` / `character_voice_unlock` |
 | `PATCH /api/projects/:id/characters/:cid` `{voice: {description}}` | `character_update` |
 
-`GET /api/config` reports `features.tts` (`{provider, clone}` or null) and `features.voiceJudge`. The MCP project
-snapshot shows each character's voice status, lock and candidates.
+`GET /api/config` reports `features.tts` (`{model, design, clone}` or null: whether the gateway's speech models, or the
+one set, can offer voices to choose from and clone a recording) and `features.voiceJudge` (an audio-visual model is
+set). The MCP project snapshot shows each character's voice status, lock and candidates.
 
 The Cast view has a **Voice** panel per character (description, design, listen to the previews, pick, clone with
 consent, lock); clip review shows each take's dialogue badge, its mix, line timings, lip-sync state and speaker
@@ -148,18 +203,26 @@ speaker check.
 
 ## Observability
 
-Metrics: `rideo_tts_requests_total{provider,op,outcome}`, `rideo_tts_characters_total{provider}`,
-`rideo_lipsync_passes_total{outcome}`, `rideo_voice_checks_total{result}`. Errors: `voice_not_locked`,
-`voice_locked`, `tts_unavailable` (409, 409, 422). Lip-sync failures and judge outages are logged with the job and
-project ids.
+Metrics: `rideo_tts_requests_total{model,op,outcome}` (`op`: `design`, `preset`, `clone`, `speak`; `outcome`: `ok`,
+`error`, `missing` for a voice the gateway does not have), `rideo_tts_characters_total{model}`,
+`rideo_lipsync_passes_total{outcome}`, `rideo_voice_checks_total{result}`; speech and voices also count among the
+gateway's tasks and usage (`modality="audio"` and `"voice"`; a failed task asked for once more is `status="again"`),
+and what they cost is in the project's usage as `speech` ([observability](observability.md#usage-ledger)). Errors:
+`voice_not_locked`, `voice_locked`, `voice_missing`, `tts_unavailable` (409, 409, 409, 422). Lip-sync failures, judge
+outages, repeated speech tasks and voices spoken by another model than the one set are logged with the job and project
+ids.
 
 ## Mock gateway
 
-The mock implements the ElevenLabs and OpenAI speech endpoints under its proxy. Every voice has a signature pitch
-(110–300 Hz) written into its id (`gv217x…` previews, `mv217x…` saved and cloned voices; a clone's pitch is
-measured from the recording); speech is a syllable-modulated tone at that pitch whose length follows the text,
-with linear character timings. `mock-video-v1` accepts reference audio and plays it as the video's sound;
-`mock-video-lite-v1` does not (its sound is a 330 Hz tone), so its TTS takes go through the lip-sync pass and its
-native takes fail the speaker check; `mock-lipsync-v1` (chosen by auto routing for `reference_video`) keeps the
-reference video and plays the reference audio. The mock `voice.judge` compares the reference pitch with the
-pitch of every 0.2 s window of the take.
+The mock implements the gateway's speech API: `/v1/audio`, `/v1/voices` and `/v1/voices/designs`, as strict as the
+gateway (an unknown field, or a control the model does not declare, is a `422`). `mock-speech-v1` designs voices (from
+20–500 characters, with previews of 100–150) and clones them (not a recording without sound), speaks its own voices and
+the `default` preset, takes a seed and a language and times words; `mock-speech-lite-v1` has preset voices only, steered
+by `instructions`. Every voice has a signature pitch (110–300 Hz), written into the id of a designed or cloned voice
+(`voice_217x…`; a clone's pitch is measured from the recording) and fixed for a preset; speech is a syllable-modulated
+tone at that pitch whose length follows the text, with evenly spread words. `forgetVoices()` drops the voices, as an
+older gateway does when it restarts, and `failSpeech(n)` fails the next n tasks of speech, designs or clones.
+`mock-video-v1` accepts reference audio and plays it as the video's sound; `mock-video-lite-v1` does not (its sound is a
+330 Hz tone), so its TTS takes go through the lip-sync pass and its native takes fail the speaker check;
+`mock-lipsync-v1` (chosen by auto routing for `reference_video`) keeps the reference video and plays the reference
+audio. The mock `voice.judge` compares the reference pitch with the pitch of every 0.2 s window of the take.

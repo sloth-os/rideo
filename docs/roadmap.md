@@ -114,12 +114,12 @@ items below are mostly Rideo-side work.
   deliverable. Kling binds voices to characters; Firefly and ElevenLabs offer expressive, directable speech.
 - *What:* a **voice lock** per character (designed or cloned voice, reference clip) next to the identity lock;
   dialogue lines become audio: shots with dialogue go to native-audio models with `include_audio` and the voice as
-  `reference_audio`; otherwise TTS through the gateway proxy (ElevenLabs v3) plus a lip-sync pass. Dialogue lands on a
+  `reference_audio`; otherwise TTS through the gateway's speech API plus a lip-sync pass. Dialogue lands on a
   dialogue track in the timeline; captions come from the same lines.
 - *Consistency:* extend the judge with a speaker-similarity check against the voice lock (R1/R6 apply to voices:
   relocking a voice marks dependent takes stale).
-- *Fits:* `CharacterSchema.voice` grows into a locked voice asset; `ShotSchema` gains `dialogueLineIds`; new TTS task
-  in `ai/` via the proxy; `Take` gains an audio stream flag; docs: character-consistency, generation-pipeline.
+- *Fits:* `CharacterSchema.voice` grows into a locked voice asset; `ShotSchema` gains `dialogueLineIds`; new speech
+  client in `ai/`; `Take` gains an audio stream flag; docs: character-consistency, generation-pipeline.
 
 **2. Elements library: locations, props, wardrobe states** (M) — *done:* [design/elements.md](design/elements.md)
 - *Why:* LTX Elements, Flow ingredients and Kling elements treat places and objects as saved references;

@@ -14,7 +14,7 @@ import {
   type ManagedKey,
   type ManagedProxy,
   ManagementApi,
-  type ManagementConfigOutput,
+  type ManagementConfig,
   type ManagementConfigResponse,
   MetaApi,
 } from '@sloth-os/mm-gateway-ts';
@@ -117,7 +117,7 @@ const sameNames = (a: Record<string, string> = {}, b: Record<string, string> = {
  * and everything sent back that the studio does not own keeps its `[redacted]` values, which the gateway restores.
  */
 export function planProxySync(
-  current: ManagementConfigOutput,
+  current: ManagementConfig,
   desired: ReadonlyMap<string, DesiredProxy>,
   identity: GatewayIdentity,
   opts: { rewriteKey?: boolean } = {},
@@ -411,7 +411,7 @@ export class GatewayProxies implements ProxyRoutes {
           rewriteKey = true;
           continue;
         }
-        let final: ManagementConfigOutput = read.data.config;
+        let final: ManagementConfig = read.data.config;
         try {
           for (const op of plan.ops) {
             if (this.stopped) return this.last;

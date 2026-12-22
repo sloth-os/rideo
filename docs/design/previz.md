@@ -49,8 +49,8 @@ one job: the look.
   `enabled` is off in the schema (stored projects keep their workflow) and on for new projects when the server has a
   3D-Editor ([configuration](#configuration)); `blocking` (on) lets a model [block](#the-blocking) each scene, else the
   3D-Editor's brief staging alone places the cast (no one moves); `model` is the model that blocks (`auto`, the
-  default: the text model; any other id is a model the text model's endpoint serves, such as `kimi-k3.1-pro`: the
-  blocking's own model, not the text model's); `look` is how the clips are [rendered](#the-render) (`colour`, the
+  default: the studio's 3D-Editor model, [below](#the-blocking); any other id is a model of the same endpoint, such as
+  `kimi-k3.1-pro`, for this project alone); `look` is how the clips are [rendered](#the-render) (`colour`, the
   default, or `clay`). A new model or look applies from the next staging.
 
 ## The section
@@ -90,13 +90,13 @@ previz yet), waits, then queues the [previz review](#the-review) once every scen
      it (`desk_stage_brief`): the set, its sun and landmarks, the cast on the opening marks of their planned layouts,
      the props, a shot per shot. With `settings.previz.blocking` on and a gateway, rideo then [blocks](#the-blocking)
      the scene: it reads the staging back (`desk.export_rideo_blocking`: the set, landmarks and props in metres), asks
-     the text model for each cast member's mark per shot, and stages the brief again in a fresh project with that
+     the 3D-Editor model for each cast member's mark per shot, and stages the brief again in a fresh project with that
      blocking (`desk_stage_brief {brief, blocking}`), every camera solved and fitted to the shot's planned layout.
      **Checked before it renders**: the desk's checks of that staging that the blocking can fix (its errors:
      `line_crossed`, `camera_inside`, `subject_out_of_frame`, `walks_on_water`, `stands_inside`, `subject_blocked` …,
      and its `plan_mismatch`, `actors_overlap` and `subjects_merged` warnings: two of the cast on one mark, which the
      review read as "Sammy steps through Rosie — same mark, merged silhouettes", and one in front of another in a
-     shot's picture, which it read as "Silhouettes merge at the cross") go back to the text model with its marks, as
+     shot's picture, which it read as "Silhouettes merge at the cross") go back to the model with its marks, as
      notes naming
      the shots ("S5: the camera crossed the line between Sammy and Rosie"), and the scene is blocked and staged again,
      up to twice (`PREVIZ_BLOCKING_CHECKS`); the staging with the fewest of them is the one rendered, and the warnings say how many
@@ -159,7 +159,12 @@ them back together.
 
 ## The blocking
 
-`previz.block` (`settings.previz.model` on the text model's endpoint; `auto`: the text model) blocks one scene in the
+**The model that directs the 3D-Editor** is the studio's *3D-Editor model* (Settings → Language, vision and speech;
+`RIDEO_DESK_LLM_PROVIDER`, `_PROXY_DOMAIN`, `_API_KEY`, `_MODEL`; the `desk` endpoint of
+[settings](settings.md#endpoints)). What is left empty comes from the text model, so with nothing set the text model
+blocks. A project may name another model of that endpoint (`settings.previz.model`; `auto`: the studio's).
+
+`previz.block` blocks one scene in the
 3D-Editor's coordinates: metres, x to the right and z toward the
 front of the set (the audience), `facingDeg` 0 toward the front, 90 to the right, 180 away, −90 to the left. It gets
 the film's tone and style, the scene (heading, time of day, continuity, summary), the set (its size, ground, interior,
@@ -243,11 +248,13 @@ falls, holds the pose: the hiking film's round 18 sat Sammy down on the root the
 gets no fall after its stumble, and one the answer gives is left out with a warning.
 
 The blocking model is asked as the text model is (streamed, with a reasoning budget), with room for a model that
-reasons past its budget: its calls may write up to 64,000 tokens (`PROJECT_MODEL_MAX_OUTPUT_TOKENS`, when
-`RIDEO_LLM_MAX_OUTPUT_TOKENS` is lower), and the blocking asks for all of it: 32,000 for its answer and twice its budget
-(kimi-k3.1-pro reasoned past 32,000 tokens on every pass of one scene and a ceiling of 32,000 cut its answers). The
-text model's calls keep the studio's ceiling. Its calls are their own endpoint for [pauses](ai-gateway.md#outages): one that keeps failing for load falls back to the text model; one the
-endpoint does not serve fails the staging with the endpoint's answer. The stored blocking names the model it asked.
+reasons past its budget: the calls of a model picked for the 3D-Editor, in Settings or by the project, may write up to
+64,000 tokens (`DESK_MODEL_MAX_OUTPUT_TOKENS`, when `RIDEO_LLM_MAX_OUTPUT_TOKENS` is lower), and the blocking asks for
+all of it: 32,000 for its answer and twice its budget (kimi-k3.1-pro reasoned past 32,000 tokens on every pass of one
+scene and a ceiling of 32,000 cut its answers). The text model, when it blocks, keeps the studio's ceiling. A picked
+model's calls are their own endpoint for [pauses](ai-gateway.md#outages): one that keeps failing for load falls back to
+the text model; one the endpoint does not serve fails the staging with the endpoint's answer. The stored blocking names
+the model it asked.
 
 ### Shot-scoped re-blocking
 
@@ -567,7 +574,8 @@ One 3D-Editor container serves the desk page to browsers (`RIDEO_DESK_URL`) and 
   state, the checked blocking, set pieces and beats, a scene's staging requests merged, a failed staging, a review
   round that restages, a revision that takes the framing its words lead with (the mock's fix for a "misframed" shot
   rewrites the words only) or, when it leaves them, the framing the shot's own words lead with, either on the
-  locked-off camera the words say (a tracking or dolly camera made static on `locked_off`), a restaging that keeps the shots its notes do not name, the blocking model and the look a
+  locked-off camera the words say (a tracking or dolly camera made static on `locked_off`), a restaging that keeps the
+  shots its notes do not name, the studio's 3D-Editor model on an endpoint of its own, the blocking model and the look a
   project sets, rendering a person's desk state, the gate and autopilot, and the stage skipped with the previz off;
   the 3D-Editor client against the fake MCP server (`desk-api.test.ts`); a previz used as the settings say: a loose
   poster or none, takes from the approved frame, routed, or re-rendered for the clip's motion alone
@@ -575,4 +583,5 @@ One 3D-Editor container serves the desk page to browsers (`RIDEO_DESK_URL`) and 
 - E2E (`e2e/previz.spec.ts`, desktop and mobile; the fake 3D-Editor served beside the mock desk page): the section,
   staging, the clips, the review, the gate, the blocking model and look and what the previz carries set in the
   settings dialog; the desk opened
-  from the section (`e2e/director-desk.spec.ts`).
+  from the section (`e2e/director-desk.spec.ts`); the 3D-Editor model's card on the Settings page
+  (`e2e/settings.spec.ts`).

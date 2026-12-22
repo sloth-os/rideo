@@ -11,13 +11,13 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   AnthropicAdapter,
   createAdapter,
+  DESK_MODEL_MAX_OUTPUT_TOKENS,
   GeminiAdapter,
   type LlmAdapter,
   LlmError,
   type LlmRequest,
   OpenAiAdapter,
   outputLimit,
-  PROJECT_MODEL_MAX_OUTPUT_TOKENS,
   retryAfterOf,
 } from '../../src/ai/llm';
 import { DEFAULT_PAUSES, EndpointPauses } from '../../src/ai/pauses';
@@ -243,18 +243,18 @@ describe('LLM adapters speak each upstream through the gateway proxy', () => {
       20_000,
     ).complete({ ...req, maxTokens: 8000 });
     expect(lower.calls[0]!.body.max_tokens).toBe(20_000);
-    // the previz's blocking (32,000 for its answer, a 16,000 budget its model may ignore): a project's own model has
+    // the previz's blocking (32,000 for its answer, a 16,000 budget its model may ignore): the 3D-Editor's model has
     // room for twice the budget on top (docs/design/previz.md#the-blocking); the text model keeps the studio's ceiling
     const blocking = { ...req, maxTokens: 32_000, reasoningBudget: 16_000 };
     expect(outputLimit(blocking)).toBe(32_000);
-    expect(outputLimit(blocking, PROJECT_MODEL_MAX_OUTPUT_TOKENS)).toBe(64_000);
+    expect(outputLimit(blocking, DESK_MODEL_MAX_OUTPUT_TOKENS)).toBe(64_000);
     const kimi = new FakeProxy(json);
     await new OpenAiAdapter(
       kimi as unknown as ProxyClient,
       'api.openai.com',
       'kimi-x',
       undefined,
-      PROJECT_MODEL_MAX_OUTPUT_TOKENS,
+      DESK_MODEL_MAX_OUTPUT_TOKENS,
     ).complete(blocking);
     expect(kimi.calls[0]!.body.max_tokens).toBe(64_000);
     const gemini = new FakeProxy({ candidates: [{ content: { parts: [{ text: '{}' }] } }] });
@@ -354,7 +354,7 @@ describe('LLM adapters speak each upstream through the gateway proxy', () => {
     ]);
   });
 
-  it("blocks a scene with the project's model on the text endpoint, the text model when it is busy (docs/design/previz.md#the-blocking)", async () => {
+  it("blocks a scene with the 3D-Editor's model or the one the project names, the text model when it is busy (docs/design/previz.md#the-blocking)", async () => {
     const answer = '{"pieces":[],"shots":[{"shot":"S1","marks":[]}],"notes":""}';
     const asked: string[] = [];
     const text = {
@@ -367,7 +367,7 @@ describe('LLM adapters speak each upstream through the gateway proxy', () => {
     };
     let busy = false;
     const made: string[] = [];
-    const textModel = (model: string) => {
+    const deskModel = (model: string) => {
       made.push(model);
       return {
         provider: 'fake',
@@ -379,7 +379,8 @@ describe('LLM adapters speak each upstream through the gateway proxy', () => {
         },
       };
     };
-    const tasks = new LlmTasks(text, text, { textModel, retry: { retries: 0, baseMs: 1, maxMs: 1 } });
+    const retry = { retries: 0, baseMs: 1, maxMs: 1 };
+    const tasks = new LlmTasks(text, text, { deskModel, retry });
     const input = { shots: [] } as never;
     await tasks.blockScene(input, undefined, 'kimi-k3.1-pro');
     await tasks.blockScene(input, undefined, 'kimi-k3.1-pro');
@@ -389,6 +390,10 @@ describe('LLM adapters speak each upstream through the gateway proxy', () => {
     expect(asked).toEqual(['kimi-k3.1-pro', 'kimi-k3.1-pro', 'qwen-text', 'qwen-text']);
     // one adapter per model
     expect(made).toEqual(['kimi-k3.1-pro']);
+    expect([tasks.blockingModel(), tasks.blockingModel('kimi-k3.1-pro')]).toEqual([
+      'qwen-text',
+      'kimi-k3.1-pro',
+    ]);
     // the blocking model turned away for load: the text model answers
     busy = true;
     asked.length = 0;
@@ -399,6 +404,48 @@ describe('LLM adapters speak each upstream through the gateway proxy', () => {
     asked.length = 0;
     await plain.blockScene(input, undefined, 'kimi-k3.1-pro');
     expect(asked).toEqual(['qwen-text']);
+    // a model of the studio's own for the 3D-Editor (Settings): it blocks unless the project names another
+    busy = false;
+    const studio = new LlmTasks(text, text, { desk: deskModel('claude-desk'), deskModel, retry });
+    asked.length = 0;
+    await studio.blockScene(input);
+    await studio.blockScene(input, undefined, 'kimi-k3.1-pro');
+    expect(asked).toEqual(['claude-desk', 'kimi-k3.1-pro']);
+    expect(studio.blockingModel()).toBe('claude-desk');
+    // and gives way to the text model when it is busy too
+    busy = true;
+    asked.length = 0;
+    await studio.blockScene(input);
+    expect(asked).toEqual(['claude-desk', 'qwen-text']);
+  });
+
+  it('checks voices with the audio-visual model, metered as vision, and not at all without one (docs/design/dialogue.md#rules)', async () => {
+    const seen: LlmRequest[] = [];
+    const model = (id: string) => ({
+      provider: 'fake',
+      model: id,
+      complete: async (r: LlmRequest) => {
+        if (id !== 'omni') throw new Error(`${id} was asked`);
+        seen.push(r);
+        return { text: '{"speakers":[{"characterId":"chr_1","present":true,"score":0.9,"issues":[]}]}' };
+      },
+    });
+    const meter = { llm: vi.fn() };
+    const input = { speakers: [{ characterId: 'chr_1', name: 'Mira', description: '' }], lines: [] };
+    const samples = new Map([['chr_1', Buffer.from('ref')]]);
+    const tasks = new LlmTasks(model('text'), model('vision'), {
+      omni: model('omni'),
+      meter: meter as never,
+    });
+    const out = await tasks.judgeVoices(input as never, samples, Buffer.from('take'));
+    expect(out.speakers[0]).toMatchObject({ characterId: 'chr_1', present: true, score: 0.9 });
+    expect(seen[0]!.parts.filter((p) => p.type === 'audio')).toHaveLength(2);
+    expect(seen[0]!.reasoning).toBe('off');
+    expect(meter.llm).toHaveBeenCalledWith(expect.objectContaining({ modality: 'vision', model: 'omni' }));
+    const without = new LlmTasks(model('text'), model('vision'));
+    await expect(without.judgeVoices(input as never, samples, Buffer.from('take'))).rejects.toThrow(
+      /audio-visual model/,
+    );
   });
 
   it('asks once more at temperature 0 when the provider refuses an answer, then fails as refused', async () => {

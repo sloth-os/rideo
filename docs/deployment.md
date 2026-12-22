@@ -196,7 +196,7 @@ that is set in the environment wins and shows locked there; one that is not can 
 | `MM_GATEWAY_ROUTING_PROFILE` | – | optional `routing.profile` |
 | `RIDEO_IMAGE_MODEL` / `RIDEO_VIDEO_MODEL` / `RIDEO_MUSIC_MODEL` | `auto` | default models (projects can override; the pilot pins them) |
 | `RIDEO_GATEWAY_POLL_MS` | `2000` | poll interval when there is no `Retry-After` |
-| `RIDEO_GATEWAY_TIMEOUT_IMAGE_SEC` / `_VIDEO_SEC` / `_MUSIC_SEC` | `300` / `3600` / `600` | task timeouts (a whole scene on HappyWan took 20 minutes with four at once) |
+| `RIDEO_GATEWAY_TIMEOUT_IMAGE_SEC` / `_VIDEO_SEC` / `_MUSIC_SEC` / `_AUDIO_SEC` | `300` / `3600` / `600` / `600` | task timeouts (a whole scene on HappyWan took 20 minutes with four at once); `_AUDIO_SEC` covers speech and making a voice |
 | `RIDEO_MODEL_VIDEO_LINKS` | `auto` | how a job hands a stored video to a model: `on`, a [public link](design/public-links.md#videos-to-models) the provider fetches (HappyWan takes reference videos only by URL; `RIDEO_PUBLIC_URL` must reach the studio from the provider, `/api/links/*` included); `off`, inline; `auto`, links when `RIDEO_PUBLIC_URL` is `https` on a public host |
 | `RIDEO_LLM_PROVIDER` | `openai` | `openai` (or compatible), `gemini`, `anthropic` |
 | `RIDEO_LLM_PROXY_DOMAIN` | provider default | the LLM's API base URL (`https://ai.example.com/v1`) or just its domain; the host is the gateway proxy ([API base URL](design/settings.md#api-base-url)) |
@@ -209,16 +209,16 @@ that is set in the environment wins and shows locked there; one that is not can 
 | `RIDEO_VISION_PROVIDER` / `_PROXY_DOMAIN` / `_API_KEY` / `_MODEL` | LLM values (the key of an endpoint with the same origin) | vision model for the judge and descriptions |
 | `RIDEO_STT_PROXY_DOMAIN` / `_API_KEY` / `RIDEO_STT_MODEL` | – / – / `whisper-1` | optional speech-to-text (OpenAI-style) |
 | `RIDEO_EMBEDDINGS_PROXY_DOMAIN` / `_API_KEY` / `RIDEO_EMBEDDINGS_MODEL` | – / – / `text-embedding-3-small` | optional caption embeddings: media search by meaning ([search](design/search.md)); without them it ranks by words |
-| `RIDEO_TTS_PROVIDER` | `off` | dialogue voices ([dialogue](design/dialogue.md)): `elevenlabs` (design, clone, speech with timings), `openai` (preset voices) or `off`; new projects speak their dialogue when set |
+| `RIDEO_TTS_MODEL` | `off` | dialogue voices ([dialogue](design/dialogue.md#the-speech-model)): a speech model of mm-gateway (`minimax-speech-2.8-hd`), `auto` (the gateway chooses) or `off`; new projects speak their dialogue when set. The gateway needs a speech backend (`models.audio`) |
+| `RIDEO_TTS_PREVIEWS` | `3` | voices a design offers to choose from (1–4); each is made in the provider's account |
 | `RIDEO_SFX_PROVIDER` | `off` | generated sound effects ([post audio](design/post-audio.md)): `elevenlabs` (sound generation through the proxy) or `off` (`sfx_unavailable`) |
 | `RIDEO_SFX_PROXY_DOMAIN` / `_API_KEY` / `RIDEO_SFX_MODEL` | `api.elevenlabs.io` / – / `eleven_text_to_sound_v2` | sound-effects endpoint behind the gateway proxy |
-| `RIDEO_TTS_PROXY_DOMAIN` / `_API_KEY` / `RIDEO_TTS_MODEL` | provider default (`api.elevenlabs.io` / `eleven_multilingual_v2`, `api.openai.com` / `gpt-4o-mini-tts`) | TTS endpoint behind the gateway proxy |
 | `RIDEO_EDIT_MODEL` | `auto` | video-to-video model of take edits ([take editing](design/take-editing.md)); projects can override `models.edit` |
 | `RIDEO_PERFORMANCE_MODEL` | `auto` | model of performance takes ([performance](design/performance.md)): `auto` picks the first gateway model with `supports_performance`, `off` disables them; projects can override `models.performance` |
 | `RIDEO_ENHANCE_MODEL` | `auto` | upscale and frame-interpolation model of exports ([finishing](design/finishing.md)): `auto` picks the first gateway model with the capabilities, `off` uses ffmpeg; projects can override `models.enhance` |
 | `RIDEO_LIPSYNC_MODEL` | `auto` | video model of the lip-sync pass (projects can override `models.lipSync`) |
-| `RIDEO_VOICE_JUDGE_PROVIDER` / `_PROXY_DOMAIN` / `_API_KEY` / `_MODEL` | the vision provider (none for Anthropic) / the vision base URL for the same provider, else the provider's / the key of an endpoint with the same origin / `gpt-4o-audio-preview` or `gemini-2.5-flash` | audio-capable model of the speaker check (rule V4); `off` disables it |
-| `RIDEO_OMNI_PROVIDER` / `_PROXY_DOMAIN` / `_API_KEY` / `_MODEL` | the vision provider (none for Anthropic) / the vision base URL for the same provider / the key of an endpoint with the same origin / none | audio-visual model that watches video with its sound (`qwen3.8-omni-flash`, `gemini-2.5-flash`): the [sound check](design/continuity.md#quality-checks-in-the-gate) of takes and [feedback](design/feedback.md#how-a-film-is-watched) that listens; off until a model is set, or with `off` |
+| `RIDEO_OMNI_PROVIDER` / `_PROXY_DOMAIN` / `_API_KEY` / `_MODEL` | the vision provider (none for Anthropic) / the vision base URL for the same provider / the key of an endpoint with the same origin / none | audio-visual model that watches video with its sound (`qwen3.8-omni-flash`, `gemini-2.5-flash`): the [sound check](design/continuity.md#quality-checks-in-the-gate) of takes, the [speaker check](design/dialogue.md#rules) (rule V4) and [feedback](design/feedback.md#how-a-film-is-watched) that listens; off until a model is set, or with `off` |
+| `RIDEO_DESK_LLM_PROVIDER` / `_PROXY_DOMAIN` / `_API_KEY` / `_MODEL` | the text model's / its base URL for the same provider / the key of an endpoint with the same origin / the text model | the model that directs the 3D-Editor: it blocks every scene staged for the [previz](design/previz.md#the-blocking); projects can name another model of the same endpoint |
 
 ### Consistency, jobs, watermark
 
