@@ -238,20 +238,6 @@ describe('the test of the dialogue voices (docs/design/settings.md#gateway-model
     );
   };
 
-  it('speaks one word and says what the model can do', async () => {
-    const auto = await probe({ RIDEO_TTS_MODEL: 'auto' });
-    expect(auto).toEqual({
-      ok: true,
-      detail: expect.stringMatching(
-        /^mock-speech-v1 spoke in (\d+ ms|\d+\.\d s): designs voices, clones voices, times words$/,
-      ),
-      latencyMs: expect.any(Number),
-    });
-    expect((await probe({ RIDEO_TTS_MODEL: 'mock-speech-lite-v1' })).detail).toMatch(
-      /^mock-speech-lite-v1 spoke in (\d+ ms|\d+\.\d s): speaks with the gateway’s preset voices$/,
-    );
-  });
-
   it('says what is wrong: off, no gateway, a model the gateway lacks, a failure', async () => {
     expect(await probe({})).toEqual({ ok: false, detail: 'Dialogue voices are off' });
     const none = loadConfig({ RIDEO_TTS_MODEL: 'auto' });

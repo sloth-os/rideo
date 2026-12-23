@@ -28,6 +28,10 @@ RIDEO_TEST_WEBDAV_URL=http://rideo:rideo@localhost:8080/ npx vitest run --projec
 
 ### Unit
 
+Unit tests run without ffmpeg, as CI's `unit` job does. `vitest.config.ts` points the `server-unit` project at an ffmpeg
+that does not exist, so a test whose mock gateway has to make a sound or a video fails on every machine and not only in
+CI: it is an integration test.
+
 - **shared**: every zod schema (including rejection cases); timeline reducer (every op, ripple and magnetic
   invariants, invalid ops); `activeAt` for transitions; story assembly (the project's names the writer is told,
   `existingNames`: one-line entries within their bounds, none for a new project; the writer's merge keeping the ids,
@@ -167,12 +171,10 @@ only those names as extras, and reading verdicts that name a character instead o
 (`judge.test.ts`); gateway output downloads made again after a dropped connection or a `5xx`, then a retryable
 `gateway_error`, and a `404` failing at once (`media-download.test.ts`); the scratch directory swept when the server
 starts, a file or a folder (by its newest file) more than a day old removed and the count logged, newer ones kept
-(`media-tmp.test.ts`); the speech client against the mock gateway and gateways that differ (`speech.test.ts`: voices
-  designed, the presets when no model designs, the same voices when a job runs again, a clone and what a recording lacks,
-  a line's seed, language and word times, the model that made a voice speaking for one that cannot, a voice that is gone,
-  a design without a preview, a gateway that lists no models, metrics and logs); the gateway client's speech and voices
-  (failed tasks asked for again under new keys and not at all for a test, a remembered failure passed over without a
-  wait, refusals passed on, a clone waiting for the speaker's verification, the kept list of models, `gateway.test.ts`);
+(`media-tmp.test.ts`); the speech client where gateways differ (`speech.test.ts`: one that lists no models, a design
+  that makes some of its voices or none, one without a preview, `auto` when the model that made a voice is gone, a voice
+  made with another API key, a request keyed by what it asks, a speaker the provider wants verified); the gateway
+  client not waiting for that verification, and its kept list of speech models (`gateway.test.ts`);
   the speaker-check merge (V4: same, different, missing and silent voices, no judge, judge outage); sound effects
   through a fake proxy (request shape, length clamp, retryable failures, `rideo_post_audio_total`) and the
   `RIDEO_SFX_*` config; finishing (enhancement planning by model
@@ -539,6 +541,12 @@ starts, a file or a folder (by its newest file) more than a day old removed and 
   speaker check passing and failing on the audio-visual model, unverified without one (V4); V1 and V6 (relock with
   another voice marks takes stale, regeneration speaks with the new voice); the Dialogue track and timed captions;
   dialogue off; a studio without a speech model (`tts_unavailable`).
+- **Speech** (`speech.test.ts`): the clients against the mock gateway's speech API, whose voices ffmpeg makes. The speech
+  client: voices designed, the presets when no model designs, the same voices when a job runs again, a model the gateway
+  lacks, a clone and what a recording lacks, a line's seed, language and word times, the model that made a voice speaking
+  for one that cannot, a voice that is gone, metrics and logs. The gateway client: a designed voice spoken, metered and
+  listed, failed tasks asked for again under new keys and not at all for a test, a remembered failure passed over
+  without a wait, refusals passed on. What the Settings test says a model can do.
 - **Directing** (`directing.test.ts`): moves, lens and aperture in the prompts and `camera_motion`, a fixed seed;
   a generated, verified end frame and an image end frame as `last_frame` (dropped for a model without last
   frames); an image start frame and a pose reference video; resource validation; variations with offset seeds
@@ -970,7 +978,7 @@ and `--until pilot` adds the pilot's video.
 | Job | Runs |
 |---|---|
 | `lint` | Biome + `tsc --noEmit` for every package |
-| `unit` | unit suites with coverage |
+| `unit` | unit suites with coverage, without ffmpeg (see [Unit](#unit)) |
 | `integration` | integration suites (ffmpeg installed via apt) |
 | `webdav-compat` | storage conformance against Apache httpd 2.4 + `mod_dav` (`scripts/webdav/run.sh`) |
 | `e2e` | Playwright desktop + mobile; traces and screenshots uploaded on failure |

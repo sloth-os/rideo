@@ -17,6 +17,8 @@ export default defineConfig({
           root: './packages/server',
           include: ['test/unit/**/*.test.ts'],
           environment: 'node',
+          // CI's unit job has no ffmpeg: what needs one is an integration test, here too (docs/testing.md#unit)
+          env: { RIDEO_FFMPEG_PATH: 'no-ffmpeg-in-unit-tests' },
         },
       },
       {
